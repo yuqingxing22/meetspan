@@ -13,6 +13,12 @@ describe("error reporting", () => {
     expect(isNoise("ResizeObserver loop completed with undelivered notifications.", "")).toBe(true);
     expect(isNoise("Script error.", "")).toBe(true);
     expect(isNoise("TypeError: x", "at chrome-extension://abc/content.js:1:1")).toBe(true);
+    expect(
+      isNoise(
+        "Error invoking postMessage: Java object is gone",
+        "at sendDataToNative (iabjs://navigation_performance_logger_android:1:11722)",
+      ),
+    ).toBe(true);
     expect(isNoise("TypeError: x is undefined", "at f (https://meetspan.app/assets/index.js:1:2)")).toBe(false);
   });
 });

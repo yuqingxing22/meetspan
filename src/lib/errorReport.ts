@@ -11,11 +11,14 @@ export function pagePath(hash: string): string {
   return (hash || "#/").replace(/\?.*$/, "").replace(/(#\/[op]\/)[^/]+/, "$1:id");
 }
 
-/** Noise we can't act on: browser extensions, cross-origin "Script error.", resize loops. */
+/**
+ * Noise we can't act on: browser extensions, scripts that in-app browsers
+ * (Facebook, Instagram: iabjs://) inject, cross-origin "Script error.", resize loops.
+ */
 export function isNoise(message: string, stack: string): boolean {
   if (/ResizeObserver loop/i.test(message)) return true;
   if (/^Script error\.?$/i.test(message) && !stack) return true;
-  return /(chrome|moz|safari(-web)?)-extension:\/\//i.test(stack);
+  return /(chrome|moz|safari(-web)?)-extension:\/\/|iabjs:\/\//i.test(stack);
 }
 
 function buildId(): string {
