@@ -7,6 +7,8 @@ import type { Session } from "../lib/overlap";
 import type { MeetingType, Participant, PollMeta } from "../lib/types";
 import { getLang, t as tr, type Lang } from "../lib/i18n";
 import { usePrefs } from "../lib/prefs";
+import { canAddToCalendar } from "../lib/native";
+import { addSessionsToCalendar } from "../lib/nativeCalendar";
 
 interface Props {
   meta: PollMeta;
@@ -279,6 +281,24 @@ export default function EmailModal({
             {tr("These are options, so nothing is locked in yet. Once people reply, tick the winning time and pick it to get a calendar file.")}
           </p>
         ) : (
+          canAddToCalendar ? (
+            <>
+              <div className="field-label">{tr("Add to your calendar")}</div>
+              <button
+                className="btn btn-block"
+                onClick={() =>
+                  void addSessionsToCalendar(meta, meetingName || meta.title || tr("Meeting"), sessions)
+                    .then((n) => n > 0 && show(tr("Added to your calendar")))
+                    .catch(() => {})
+                }
+              >
+                {tr("Add to Calendar")}
+              </button>
+              <p className="hint" style={{ marginTop: 8, marginBottom: 0 }}>
+                {tr("Guests get their own “Add to Calendar” button when they open the invite link.")}
+              </p>
+            </>
+          ) : (
           <>
           <div className="field-label">{tr("Add to everyone’s calendar")}</div>
           <button className="btn btn-block" onClick={saveIcs}>
@@ -292,6 +312,7 @@ export default function EmailModal({
             )}
           </p>
           </>
+          )
         )}
         {node}
       </div>

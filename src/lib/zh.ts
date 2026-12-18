@@ -652,6 +652,11 @@ export const ZH: Record<string, string> = {
   "Your template is used as written, in the version for this email's language.": "会按你写的模板原样生成，用的是这封邮件语言对应的版本。",
   "You edited this category in Settings, so your version for this language is used as written.": "你在设置里改过这个类别的这个语言版本，会按你的版本原样生成。",
 
+  "Saved on this device.": "保存在这台设备上。",
+  "Add to Calendar": "添加到日历",
+  "Add to your calendar": "添加到你的日历",
+  "Added to your calendar": "已添加到你的日历",
+  "Guests get their own “Add to Calendar” button when they open the invite link.": "参与者打开邀请链接时，也会看到自己的“添加到日历”按钮。",
   // Version 2: home page, navigation, dark mode, day band, reminders
   "+{n} more": "另有 {n} 个",
   "+{n} new": "新增 {n}",

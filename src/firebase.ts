@@ -2,6 +2,8 @@ import { initializeApp, type FirebaseApp } from "firebase/app";
 import { getFirestore, type Firestore } from "firebase/firestore";
 import {
   getAuth,
+  indexedDBLocalPersistence,
+  initializeAuth,
   onAuthStateChanged,
   onIdTokenChanged,
   signInAnonymously,
@@ -14,6 +16,7 @@ import {
   type User,
 } from "firebase/auth";
 import { sendWelcomeEmail } from "./lib/mailer";
+import { isNative } from "./lib/native";
 
 // The Firebase *web* config is public by design — it only identifies your
 // project. Real security is enforced by Firestore rules + Anonymous Auth
@@ -57,7 +60,9 @@ export let authReady: Promise<string | null> = Promise.resolve(null);
 if (isFirebaseConfigured) {
   app = initializeApp(firebaseConfig);
   dbInstance = getFirestore(app);
-  authInstance = getAuth(app);
+  // In the iPhone / iPad app getAuth() would wait forever for the browser-only
+  // popup helper; ask for plain on-device persistence instead.
+  authInstance = isNative ? initializeAuth(app, { persistence: indexedDBLocalPersistence }) : getAuth(app);
   authReady = signInAnonymously(authInstance)
     .then((cred) => cred.user.uid)
     .catch((e) => {

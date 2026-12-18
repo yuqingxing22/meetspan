@@ -1,4 +1,4 @@
-import { Capacitor } from "@capacitor/core";
+import { Capacitor, registerPlugin } from "@capacitor/core";
 import { Haptics, ImpactStyle, NotificationType } from "@capacitor/haptics";
 import { Share } from "@capacitor/share";
 
@@ -8,6 +8,13 @@ import { Share } from "@capacitor/share";
  * do, so pages call these without checking where they run.
  */
 export const isNative = Capacitor.isNativePlatform();
+
+/**
+ * Google sign-in and Google Calendar import use a browser popup, which the
+ * app's web view can't open. The first app version works without an account
+ * (like a visitor who never signs in on the web); these stay web-only.
+ */
+export const googleAvailable = !isNative;
 
 /**
  * The public site. Invite links always point here (never at the app's own
@@ -85,4 +92,40 @@ export async function shareLink(opts: { title: string; text: string; url: string
     return true;
   }
   return false;
+}
+
+/** MeetSpan's own native plugin (ios/App/App/CapacitorView.swift). */
+interface CalendarPlugin {
+  addEvent(opts: {
+    title: string;
+    notes?: string;
+    startMs: number;
+    endMs: number;
+    weekly?: boolean;
+    /** Weekly: stop after this many meetings… */
+    count?: number;
+    /** …or on this instant. Neither: no end. */
+    untilMs?: number;
+  }): Promise<{ saved: boolean }>;
+}
+
+const MeetSpanCalendar = registerPlugin<CalendarPlugin>("MeetSpanCalendar");
+
+/** True where "Add to Calendar" opens the system's own new-event sheet. */
+export const canAddToCalendar = isNative;
+
+/**
+ * Show the system's new-event sheet for each meeting, one after another.
+ * Resolves with how many the person added.
+ */
+export async function addToCalendar(
+  events: { title: string; notes?: string; startMs: number; endMs: number; weekly?: boolean; count?: number; untilMs?: number }[]
+): Promise<number> {
+  let saved = 0;
+  for (const e of events) {
+    const r = await MeetSpanCalendar.addEvent(e);
+    if (r.saved) saved++;
+  }
+  if (saved > 0) success();
+  return saved;
 }

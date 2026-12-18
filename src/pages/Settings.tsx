@@ -23,6 +23,7 @@ import { useToast } from "../lib/useToast";
 import { isFirebaseConfigured, signInWithGoogle } from "../firebase";
 import { t, useLang } from "../lib/i18n";
 import { startTour } from "../components/Tour";
+import { googleAvailable } from "../lib/native";
 
 type Tab = "prefs" | "schedule" | "templates" | "polls";
 
@@ -311,6 +312,8 @@ function Preferences() {
               <span>
                 {signedIn ? (
                   t("These settings are saved to your Google account and follow you to other devices.")
+                ) : !googleAvailable ? (
+                  t("Saved on this device.")
                 ) : (
                   <>
                     {t("Saved in this browser.")}{" "}

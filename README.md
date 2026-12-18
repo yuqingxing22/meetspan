@@ -16,7 +16,7 @@ sums the overlap, suggests alternatives if nothing fits, and drafts an email.
 
 ## How it works
 
-1. **Create a poll** — pick specific dates *or* weekdays, a daily time window,
+1. **Create a poll** (`#/new`) — pick specific dates *or* weekdays, a daily time window,
    slot size, and your timezone. You get two links:
    - a **participant invite link** (`#/p/<pollId>`) to share, and
    - a private **organizer link** (`#/o/<pollId>?k=<token>`) — your key.
@@ -118,34 +118,18 @@ Tradeoffs to know:
 
 ## Design
 
-The UI follows a **Cal.com-inspired** visual language (derived from
-[`awesome-design-md`](https://github.com/VoltAgent/awesome-design-md)) — a
-clean, calendar-software-first look: monochrome and confident, with a single
-blue accent reserved for scheduling data. All styling lives in
-[`src/styles.css`](./src/styles.css) as CSS custom properties + semantic
-classes; there are no hardcoded colors in the components.
+The look is called “Daylight”. MeetSpan is about one moment falling at different hours for different people, so besides the brand indigo there is a small time-of-day palette (night, dawn, day, dusk). It colours the **day band** (a whole day, midnight to midnight, with each person pinned where the meeting falls on their own clock), the comfort marks, and the faint sky behind every page.
 
-**Color roles** — one job per color, applied consistently:
+- [`src/styles.css`](./src/styles.css): the component styles.
+- [`src/styles/tokens.css`](./src/styles/tokens.css): every colour, radius, shadow and easing as a CSS custom property, in a light and a dark value. Dark mode is this file and nothing else. The Settings theme colours set `--accent-base`.
+- [`src/styles/shell.css`](./src/styles/shell.css): the app frame (top bar, phone tab bar, safe areas), the home page and the day band.
+- [`src/styles/motion.css`](./src/styles/motion.css): all animation. Things enter by rising and fading; touches answer within 120 ms; confetti is kept for the real “done” moments. Everything is off under `prefers-reduced-motion`.
 
-| Role | Token | Where |
-| --- | --- | --- |
-| Actions & headings | near-black `#111111` (`--ink`) | primary buttons, page/card titles |
-| **Availability data** | blue `#2563eb` (`--brand-600`) | your painted cells (solid) + group heatmap (light→dark ramp) |
-| Best time / success | emerald `#10b981` (`--good`) | chosen-window outline, "found a time" card |
-| Destructive | red `#ef4444` (`--danger`) | close poll |
-| Canvas / cards | soft-gray page, white cards, `#e5e7eb` hairlines | layout |
-| Footer | dark `#101010` | closes every page (a Cal.com signature) |
+Type is Geist (self-hosted). There are no hardcoded colours in components.
 
-**Type** — [Inter](https://fonts.google.com/specimen/Inter) throughout; display
-headings use weight 600 with negative letter-spacing (a Cal Sans substitute).
-Never bold display type past 600.
+## iPhone and iPad app
 
-**Radii** — 8px buttons/inputs · 12px cards · 6px inner elements. Elevation is
-soft (hairline borders + faint shadows), never heavy.
-
-To re-skin, swap the tokens in `:root` at the top of `styles.css`. The design
-language is derived from the Cal.com `DESIGN.md` in
-[VoltAgent/awesome-design-md](https://github.com/VoltAgent/awesome-design-md).
+The same web app wrapped with Capacitor. See [`docs/IOS.md`](./docs/IOS.md).
 
 ---
 
@@ -164,6 +148,7 @@ src/
     poll.ts              Firestore CRUD + live subscriptions (+ private emails)
     adminStore.ts        localStorage for organizer/participant identity
     useAuthState.ts      React hook: anonymous sign-in status
-  pages/                 Home (create), Participate, Organizer
+  lib/native.ts          share sheet, haptics, calendar: the bridge to the iOS app
+  pages/                 Home (your polls / landing), Create, Participate, Organizer, Settings
   components/            AvailabilityGrid, AvailabilityBoard, Heatmap, TimezonePicker, ResultPanel, EmailModal
 ```

@@ -17,7 +17,7 @@ const EN: Item[] = [
   },
   {
     q: "How do I create a poll and invite people?",
-    a: ["On the home page, enter a name for the meeting, pick the days (specific dates or a repeating week), set the hours and your timezone, then create the poll. You get an invite link to share with your group. Anyone with the link can add their times."],
+    a: ["Click “New poll” (the + button on a phone), enter a name for the meeting, pick the days (specific dates or a repeating week), set the hours and your timezone, then create the poll. You get an invite link to share with your group. Anyone with the link can add their times."],
   },
   {
     q: "What’s the difference between the invite link and the organizer link?",
@@ -37,7 +37,7 @@ const EN: Item[] = [
   },
   {
     q: "I lost my organizer link. What can I do?",
-    a: ["Polls you created are saved under “Your polls” in the browser you used (the menu shows the latest few; Settings → Your polls has them all). If you were signed in with Google when you created the poll, you can find it under “Your polls” on any device after signing in again. If neither works, contact support and include the invite link (never the organizer link). We can restore access only if we can confirm you created the poll, for example because you created it while signed in with Google using the email you write from."],
+    a: ["Polls you created are saved in the browser or app you used and listed on the home page (Settings → Your polls has them all). If you were signed in with Google when you created the poll, you can find it on the home page of any device after signing in again on the website. If neither works, contact support and include the invite link (never the organizer link). We can restore access only if we can confirm you created the poll, for example because you created it while signed in with Google using the email you write from."],
   },
   {
     q: "Who can see my replies?",
@@ -46,6 +46,18 @@ const EN: Item[] = [
   {
     q: "Does MeetSpan read my calendar?",
     a: ["Only if you choose “import from Google Calendar”. In that case it asks Google for your free/busy times only, never event titles or details, and uses them in your browser to pre-fill your availability."],
+  },
+  {
+    q: "Is there an iPhone or iPad app?",
+    a: ["Yes. The MeetSpan app does what the website does, and adds the system share sheet and an “Add to Calendar” button that opens your calendar’s new-event screen (MeetSpan never reads your calendar in the app). Invite links are the same everywhere: guests can open them in a browser without installing anything. The app works without an account; Google sign-in and Google Calendar import are on the website only for now, so polls made on the website while signed in don’t appear in the app by themselves. Open your private organizer link on the device to manage one there."],
+  },
+  {
+    q: "What do the colored band and the moon mean?",
+    a: ["The band is one whole day, midnight to midnight, shaded from night through daylight. Each person is pinned where the meeting falls on their own clock, so you can see at a glance when a time that suits you lands at 1 AM for someone else. A moon marks a time between 10 PM and 7 AM for that person."],
+  },
+  {
+    q: "How do I remind people who haven’t answered?",
+    a: ["On your organizer page, under People, click “Send a reminder”. On a phone it opens the share sheet; on a computer it copies a short message with the invite link, ready to paste into your group chat or email. MeetSpan doesn’t message anyone for you.", "When you come back to a poll, MeetSpan also tells you who has replied since your last visit. That count is kept in your browser only."],
   },
   {
     q: "Does MeetSpan send emails?",
@@ -80,7 +92,7 @@ const ZH: Item[] = [
   },
   {
     q: "怎么创建排期并邀请大家？",
-    a: ["在首页填写会议名称，选择日期（具体日期或每周重复），设置时段和你的时区，然后创建排期。你会得到一个邀请链接，发给大家即可，拿到链接的人都能填写自己的时间。"],
+    a: ["点击“新建排期”（手机上是底部的 + 按钮），填写会议名称，选择日期（具体日期或每周重复），设置时段和你的时区，然后创建排期。你会得到一个邀请链接，发给大家即可，拿到链接的人都能填写自己的时间。"],
   },
   {
     q: "邀请链接和组织者链接有什么区别？",
@@ -100,7 +112,7 @@ const ZH: Item[] = [
   },
   {
     q: "我弄丢了组织者链接怎么办？",
-    a: ["你创建的排期会保存在所用浏览器的“我的排期”里（菜单里显示最近几个，“设置 → 我的排期”里有全部）。如果创建时已经用 Google 登录，之后在任何设备上重新登录，也能在“我的排期”里找到。如果这两种办法都不行，请联系支持，并附上邀请链接（不要发组织者链接）。我们需要先确认排期是你创建的才能帮你恢复，比如你创建时用 Google 登录过，而且来信邮箱就是那个 Google 邮箱。"],
+    a: ["你创建的排期会保存在所用的浏览器或 App 里，并显示在首页（“设置 → 我的排期”里有全部）。如果创建时已经用 Google 登录，之后在任何设备的网站上重新登录，也能在首页找到。如果这两种办法都不行，请联系支持，并附上邀请链接（不要发组织者链接）。我们需要先确认排期是你创建的才能帮你恢复，比如你创建时用 Google 登录过，而且来信邮箱就是那个 Google 邮箱。"],
   },
   {
     q: "谁能看到我的回复？",
@@ -109,6 +121,18 @@ const ZH: Item[] = [
   {
     q: "MeetSpan 会读取我的日历吗？",
     a: ["只有你主动选择“从 Google 日历导入”时才会。这时它只向 Google 请求你的忙闲时间，不会读取日程标题和内容，并且只在你的浏览器里用来预填你的空闲时间。"],
+  },
+  {
+    q: "有 iPhone 或 iPad App 吗？",
+    a: ["有。MeetSpan App 的功能和网站一样，另外可以用系统的分享面板，并有“添加到日历”按钮，会打开系统日历的新建日程界面（在 App 里 MeetSpan 不会读取你的日历）。邀请链接在哪里都一样：参与者不用安装任何东西，用浏览器就能打开。App 不需要账号；Google 登录和 Google 日历导入目前只在网站上提供，所以登录后在网站上创建的排期不会自动出现在 App 里。要在 App 里管理，请在这台设备上打开你的私人组织者链接。"],
+  },
+  {
+    q: "彩色的时间带和月亮图标是什么意思？",
+    a: ["时间带代表完整的一天，从午夜到午夜，颜色从黑夜过渡到白天。每个人的头像钉在会议落在他们当地时间的位置上，所以一眼就能看出：对你合适的时间，对别人来说可能是凌晨 1 点。月亮表示这个时间在对方当地的 22:00 到 7:00 之间。"],
+  },
+  {
+    q: "怎么提醒还没填写的人？",
+    a: ["在组织者页面的“参与者”下点击“发送提醒”。在手机上会打开分享面板；在电脑上会复制一段带邀请链接的简短文字，粘贴到群聊或邮件里即可。MeetSpan 不会替你给任何人发消息。", "你再次打开排期时，MeetSpan 还会告诉你自上次查看以来有谁回复了。这个计数只保存在你的浏览器里。"],
   },
   {
     q: "MeetSpan 会发邮件吗？",

@@ -1,7 +1,7 @@
 {
   "name": "meetspan",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "type": "module",
   "description": "Cross-timezone meeting scheduler — share-link only, hosted on GitHub Pages + Firebase",
   "scripts": {
@@ -9,7 +9,11 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "ios:assets": "capacitor-assets generate --ios --assetPath resources",
+    "ios:sync": "tsc -b && vite build --mode ios && cap sync ios",
+    "ios:open": "cap open ios",
+    "ios:dev": "CAP_DEV_URL=http://localhost:5173 cap sync ios"
   },
   "dependencies": {
     "@capacitor/app": "^9.0.2",

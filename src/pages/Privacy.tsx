@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { getLang, t } from "../lib/i18n";
 
-const UPDATED = "2026-10-18";
+const UPDATED = "2026-12-18";
 const CONTACT = "privacy@meetspan.app";
 
 interface Section {
@@ -24,9 +24,10 @@ const EN: Section[] = [
       "Email addresses (optional): a participant can leave an email address so the organizer can contact them. Only the organizer of that poll can read it.",
       "Google sign-in (optional): if you connect a Google account, we receive your name, email address and profile photo from Google. We use them to show who you’re signed in as, to find your polls on other devices, and to send the emails described below.",
       "My schedule (optional): the weekly times you save under Settings → My schedule. They’re stored against your account if you’re signed in with Google, or against an anonymous ID in your browser if you’re not.",
-      "Settings (optional): what you choose on the Settings page, which is the name you want to be called, theme color, text size, time format, first day of the week, the timezone for new polls, your last few custom hours, and any email templates you write. They’re kept in your browser. If you’re signed in with Google, they’re also saved to your account so they work on your other devices. Only you can read them; your templates are used only to draft emails in your own browser.",
+      "Settings (optional): what you choose on the Settings page, which is the name you want to be called, light or dark appearance, theme color, text size, time format, first day of the week, the timezone for new polls, your last few custom hours, and any email templates you write. They’re kept in your browser. If you’re signed in with Google, they’re also saved to your account so they work on your other devices. Only you can read them; your templates are used only to draft emails in your own browser.",
       "Google Calendar (optional): if you choose to import from Google Calendar, MeetSpan asks Google only for free/busy information (the times you’re busy, not event titles or details). It is used in your browser to pre-fill your availability, and the calendar data itself isn’t stored by us. MeetSpan’s use and transfer of information received from Google APIs to any other app will adhere to the Google API Services User Data Policy, including the Limited Use requirements. We don’t use Google user data for advertising, and we don’t sell it or allow people to read it.",
-      "Technical data: an anonymous sign-in ID so that you can edit your own replies, and a few things kept in your browser (language, and which polls and replies are yours).",
+      "Your phone’s calendar (the iPhone and iPad app): “Add to Calendar” opens your device’s own new-event screen, filled in with the meeting time. You decide whether to save it. MeetSpan does not read, copy or upload anything from your calendar.",
+      "Technical data: an anonymous sign-in ID so that you can edit your own replies, and a few things kept in your browser or in the app on your device (language, which polls and replies are yours, and how many replies each of your polls had when you last looked, so MeetSpan can point out new ones).",
       "Error reports: if a page hits an error, your browser sends us the error message, which page it happened on (without poll IDs or links), and the browser and operating system name. They contain no names, emails or poll content, we use them only to fix bugs, and we delete them after 14 days.",
     ],
   },
@@ -74,9 +75,10 @@ const ZH_SECTIONS: Section[] = [
       "邮箱（可选）：参与者可以留下邮箱，方便组织者联系。只有该排期的组织者能看到。",
       "Google 登录（可选）：如果你连接 Google 账号，我们会从 Google 获得你的姓名、邮箱和头像。用途是显示你当前登录的账号、让你在其他设备上找回自己的排期，以及发送下面说明的邮件。",
       "我的常用时间（可选）：你在“设置 → 我的常用时间”里保存的每周时段。如果你用 Google 登录，它与你的账号关联；如果没有登录，它与你浏览器里的匿名 ID 关联。",
-      "设置（可选）：你在“设置”页面里选择的内容，包括你希望的称呼、主题色、字体大小、时间格式、每周从哪天开始、新排期的时区、最近用过的自定义时段，以及你写的邮件模板。它们保存在你的浏览器里；如果你用 Google 登录，也会保存到你的账号，方便在其他设备上使用。只有你自己能读取；邮件模板只用于在你自己的浏览器里起草邮件。",
+      "设置（可选）：你在“设置”页面里选择的内容，包括你希望的称呼、浅色或深色外观、主题色、字体大小、时间格式、每周从哪天开始、新排期的时区、最近用过的自定义时段，以及你写的邮件模板。它们保存在你的浏览器里；如果你用 Google 登录，也会保存到你的账号，方便在其他设备上使用。只有你自己能读取；邮件模板只用于在你自己的浏览器里起草邮件。",
       "Google 日历（可选）：如果你选择从 Google 日历导入，MeetSpan 只向 Google 请求忙闲信息（你什么时候忙，不包括日程标题和内容）。这些信息只在你的浏览器里用来预填你的空闲时间，我们不会保存日历数据本身。MeetSpan 对从 Google API 获得的信息的使用和转移，将遵守 Google API Services User Data Policy（Google API 服务用户数据政策），包括其中的 Limited Use（有限使用）要求。我们不会把 Google 用户数据用于广告，不会出售，也不允许他人阅读这些数据。",
-      "技术信息：一个匿名登录 ID，用来让你能修改自己的回复；以及保存在你浏览器里的少量信息（语言，以及哪些排期和回复是你的）。",
+      "手机日历（iPhone 和 iPad App）：“添加到日历”会打开设备自带的新建日程界面，并填好会议时间，由你决定是否保存。MeetSpan 不会读取、复制或上传你日历里的任何内容。",
+      "技术信息：一个匿名登录 ID，用来让你能修改自己的回复；以及保存在你的浏览器里或设备上的 App 里的少量信息（语言、哪些排期和回复是你的，以及你上次查看时每个排期有多少回复，用来提示新增的回复）。",
       "错误报告：如果页面出错，你的浏览器会把错误信息、出错的页面（不含排期 ID 和链接）以及浏览器和操作系统名称发给我们。其中不包含名字、邮箱或排期内容，只用于修复问题，14 天后删除。",
     ],
   },

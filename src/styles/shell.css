@@ -1382,3 +1382,14 @@ textarea {
 html[data-theme="dark"] .day-tab.on .day-tab-dot {
   background: var(--accent-base);
 }
+
+/* On phones and upright iPads the recommended time comes first, the people list after it. */
+@media (max-width: 900px) {
+  .org-results {
+    display: flex;
+    flex-direction: column;
+  }
+  .org-results > .people-card {
+    order: 5;
+  }
+}

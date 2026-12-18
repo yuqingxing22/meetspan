@@ -8,6 +8,7 @@ import {
   subscribeUser,
 } from "../firebase";
 import { t } from "../lib/i18n";
+import { googleAvailable } from "../lib/native";
 
 /**
  * Topbar account control. Everyone starts anonymous (no sign-in needed); this
@@ -20,7 +21,7 @@ export default function AccountMenu() {
 
   useEffect(() => subscribeUser(setUser), []);
 
-  if (!isFirebaseConfigured || !user) return null;
+  if (!isFirebaseConfigured || !user || !googleAvailable) return null;
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);

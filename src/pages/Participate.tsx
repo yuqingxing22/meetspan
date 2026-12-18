@@ -8,7 +8,8 @@ import CalendarImport from "../components/CalendarImport";
 import Icon from "../components/Icon";
 import DayBand from "../components/DayBand";
 import Confetti from "../components/Confetti";
-import { success } from "../lib/native";
+import { canAddToCalendar, success } from "../lib/native";
+import { addSessionsToCalendar } from "../lib/nativeCalendar";
 import { detectTz, formatRange, formatSlot, tzInfo } from "../lib/slots";
 import {
   setParticipantEmail,
@@ -295,9 +296,19 @@ function Participate() {
                 {finalSessions.length > 1 ? `Google Calendar · ${i + 1}` : t("Add to Google Calendar")}
               </a>
             ))}
+            {canAddToCalendar && (
+              <button
+                type="button"
+                className="btn btn-on-dark"
+                onClick={() => void addSessionsToCalendar(meta, finalTitle, finalSessions).catch(() => {})}
+              >
+                <Icon name="calendar" /> {t("Add to Calendar")}
+              </button>
+            )}
             <button
               type="button"
               className="btn btn-ghost-dark"
+              hidden={canAddToCalendar}
               onClick={() =>
                 downloadICS(
                   `${finalTitle.replace(/[^\w-]+/g, "-").replace(/^-+|-+$/g, "").toLowerCase() || "meeting"}.ics`,

@@ -27,7 +27,7 @@ import { copyText, useToast } from "../lib/useToast";
 import { emailOrganizerLink, mailerEnabled } from "../lib/mailer";
 import type { Granularity, PollMeta, RepeatEnd } from "../lib/types";
 import Confetti from "../components/Confetti";
-import { canShare, inviteLink, organizerLink as buildOrganizerLink, isNative, shareLink, success, tap } from "../lib/native";
+import { canShare, googleAvailable, inviteLink, organizerLink as buildOrganizerLink, isNative, shareLink, success, tap } from "../lib/native";
 import { getLang, t } from "../lib/i18n";
 import { rememberCustomHours, setPrefs, usePrefs } from "../lib/prefs";
 
@@ -347,7 +347,7 @@ export default function Create() {
           </button>
         </div>
       );
-    } else if (mailerEnabled) {
+    } else if (mailerEnabled && googleAvailable) {
       mailNote = (
         <div className="notice notice-info notice-row">
           <span>{t("Sign in with Google and MeetSpan will email you this link. Or copy it and keep it somewhere safe.")}</span>

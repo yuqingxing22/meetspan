@@ -8,7 +8,7 @@ routes = [{ pattern = "mail-api.meetspan.app", custom_domain = true }]
 [vars]
 FIREBASE_PROJECT_ID = "meetspan"
 SITE_URL = "https://meetspan.app"
-ALLOWED_ORIGINS = "https://meetspan.app,https://yuqingxing22.github.io,http://localhost:5173"
+ALLOWED_ORIGINS = "https://meetspan.app,https://yuqingxing22.github.io,http://localhost:5173,capacitor://localhost"
 SENDER_EMAIL = "noreply@meetspan.app"
 REPLY_TO_EMAIL = "hello@meetspan.app"
 # Daily cleanup of polls with no activity for 12 months. Set to "false" for a dry run that only logs.
