@@ -4,6 +4,7 @@ import { DateTime } from "luxon";
 import Icon from "../components/Icon";
 import PollList from "../components/PollList";
 import TimezonePicker from "../components/TimezonePicker";
+import MeetingLinkField from "../components/MeetingLinkField";
 import MySchedule from "./MySchedule";
 import SettingsTemplates from "./SettingsTemplates";
 import {
@@ -133,6 +134,22 @@ function Preferences() {
             placeholder={googleFirstName(user) || t("e.g. Alex")}
             onChange={(e) => setPrefs({ name: e.target.value })}
             onBlur={(e) => e.target.value !== e.target.value.trim() && setPrefs({ name: e.target.value.trim() })}
+          />
+        </Row>
+      </section>
+
+      <section className="card settings-card">
+        <h2>{t("Meetings")}</h2>
+        <Row
+          id="link-label"
+          label={t("Your usual meeting link")}
+          note={t("For example your Zoom personal room. New polls start with it; you can change it for any one poll.")}
+        >
+          <MeetingLinkField
+            id="settings-link"
+            className="setting-link"
+            value={prefs.meetingLink}
+            onChange={(meetingLink) => meetingLink !== prefs.meetingLink && setPrefs({ meetingLink })}
           />
         </Row>
       </section>

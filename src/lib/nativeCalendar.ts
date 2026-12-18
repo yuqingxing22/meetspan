@@ -22,7 +22,8 @@ export function addSessionsToCalendar(
   return addToCalendar(
     sessions.map((s) => ({
       title,
-      notes,
+      notes: meta.meetingLink ? `${notes}\n${meta.meetingLink}` : notes,
+      ...(meta.meetingLink ? { location: meta.meetingLink } : {}),
       startMs: toFirstWeek(meta, s.startMs),
       endMs: toFirstWeek(meta, s.endMs),
       weekly,

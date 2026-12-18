@@ -65,6 +65,7 @@ export function buildICS(input: IcsInput, nowMs: number): string {
       `Proposed with MeetSpan.`,
       names ? `Attendees: ${names}.` : "",
       meta.organizerName ? `Organizer: ${meta.organizerName}.` : "",
+      meta.meetingLink ? `Join: ${meta.meetingLink}` : "",
     ]
       .filter(Boolean)
       .join(" ");
@@ -75,6 +76,11 @@ export function buildICS(input: IcsInput, nowMs: number): string {
     lines.push(`DTEND:${stamp(s.endMs)}`);
     lines.push(fold(`SUMMARY:${esc(title)}`));
     if (desc) lines.push(fold(`DESCRIPTION:${esc(desc)}`));
+    if (meta.meetingLink) {
+      // Calendar apps show LOCATION up front and make a link in it tappable.
+      lines.push(fold(`LOCATION:${esc(meta.meetingLink)}`));
+      lines.push(fold(`URL:${meta.meetingLink}`));
+    }
     if (recurring) lines.push(weeklyRRule(meta));
     lines.push("END:VEVENT");
   });
@@ -93,15 +99,17 @@ export function googleCalendarLink(
   startMs: number,
   endMs: number,
   details: string,
-  recur?: string
+  recur?: string,
+  location?: string
 ): string {
   const q = new URLSearchParams({
     action: "TEMPLATE",
     text: title,
     dates: `${stamp(startMs)}/${stamp(endMs)}`,
-    details,
+    details: location ? `${details}\n${location}` : details,
   });
   if (recur) q.set("recur", recur);
+  if (location) q.set("location", location);
   return `https://calendar.google.com/calendar/render?${q.toString()}`;
 }
 

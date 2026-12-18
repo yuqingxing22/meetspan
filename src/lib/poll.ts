@@ -161,12 +161,15 @@ export async function updatePoll(
   > & {
     /** null removes the end (the meeting repeats with no end date). */
     repeatEnd?: RepeatEnd | null;
+    /** "" removes the link. */
+    meetingLink?: string;
   }
 ): Promise<void> {
-  const { repeatEnd, ...rest } = patch;
+  const { repeatEnd, meetingLink, ...rest } = patch;
   await updateDoc(pollRef(pollId), {
     ...rest,
     ...(repeatEnd === null ? { repeatEnd: deleteField() } : repeatEnd ? { repeatEnd } : {}),
+    ...(meetingLink === undefined ? {} : { meetingLink: meetingLink || deleteField() }),
     lastActivityAt: Date.now(),
   });
 }

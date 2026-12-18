@@ -99,6 +99,8 @@ interface CalendarPlugin {
   addEvent(opts: {
     title: string;
     notes?: string;
+    /** Shown as the event's location and link (the meeting link). */
+    location?: string;
     startMs: number;
     endMs: number;
     weekly?: boolean;
@@ -119,7 +121,7 @@ export const canAddToCalendar = isNative;
  * Resolves with how many the person added.
  */
 export async function addToCalendar(
-  events: { title: string; notes?: string; startMs: number; endMs: number; weekly?: boolean; count?: number; untilMs?: number }[]
+  events: { title: string; notes?: string; location?: string; startMs: number; endMs: number; weekly?: boolean; count?: number; untilMs?: number }[]
 ): Promise<number> {
   let saved = 0;
   for (const e of events) {

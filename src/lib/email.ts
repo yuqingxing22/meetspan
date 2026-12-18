@@ -214,8 +214,19 @@ export function generateEmail(input: EmailInput): GeneratedEmail {
     input = { ...input, sessions: input.sessions.map((s) => sessionInFirstWeek(input.meta, s)) };
   // Dates in the email follow the email's language, not the interface's.
   const text = input.template && templateTextFor(input.template, lang);
-  if (text) return withLang(lang, () => fromTemplate(input, text.text, lang));
-  return withLang(lang, () => (lang === "zh" ? generateZh(input) : generateEn(input)));
+  const email = text
+    ? withLang(lang, () => fromTemplate(input, text.text, lang))
+    : withLang(lang, () => (lang === "zh" ? generateZh(input) : generateEn(input)));
+  return withMeetingLink(email, input.meta.meetingLink);
+}
+
+/** The "[add video call link]" blanks the built-in emails (and starter templates) leave for the organizer. */
+const LINK_BLANK =
+  /\[(add video call link|add room or video link|add link|填写视频会议链接|填写教室或视频会议链接|填写链接)\]/g;
+
+/** Fill those blanks with the poll's meeting link, when it has one. */
+function withMeetingLink(email: GeneratedEmail, link: string | undefined): GeneratedEmail {
+  return link ? { ...email, body: email.body.replace(LINK_BLANK, link) } : email;
 }
 
 // ---- The user's own templates ----------------------------------------------
@@ -228,6 +239,7 @@ export const TEMPLATE_FIELDS = [
   { key: "frequency", zh: "频率", label: "How often (weekly meetings)" },
   { key: "start", zh: "开始", label: "Start week and time-change note (weekly meetings)" },
   { key: "organizer", zh: "称呼", label: "Your name" },
+  { key: "link", zh: "链接", label: "Meeting link (from the poll's settings)" },
 ] as const;
 
 export type TemplateValues = Record<(typeof TEMPLATE_FIELDS)[number]["key"], string>;
@@ -258,6 +270,7 @@ function templateValues(input: EmailInput, lang: Lang): TemplateValues {
     frequency: weekly ? freqLabel(input.sessionsPerWeek, lang) : "",
     start: [startLine(input, lang), dstLine(input, lang)].filter(Boolean).join("\n"),
     organizer: input.meta.organizerName || (lang === "zh" ? "[你的名字]" : "[your name]"),
+    link: input.meta.meetingLink || (lang === "zh" ? "[填写链接]" : "[add link]"),
   };
 }
 
@@ -404,6 +417,7 @@ export function sampleTemplateValues(lang: Lang): TemplateValues {
         frequency: "每周 1 次",
         start: "从 10月19日 那周开始。",
         organizer: "Alex",
+        link: "https://zoom.us/j/1234567890",
       }
     : {
         meeting: "Weekly research sync",
@@ -412,6 +426,7 @@ export function sampleTemplateValues(lang: Lang): TemplateValues {
         frequency: "once a week",
         start: "Starting the week of Oct 19.",
         organizer: "Alex",
+        link: "https://zoom.us/j/1234567890",
       };
 }
 

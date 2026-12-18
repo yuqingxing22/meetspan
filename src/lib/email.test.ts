@@ -53,6 +53,15 @@ describe("generateEmail languages", () => {
   ];
   const base = { meta, meetingName: "Sync", durationMin: 60, sessionsPerWeek: 1, type: "team" as const, sessions, participants };
 
+  it("puts the poll's meeting link where the blank was, in both languages", async () => {
+    const { generateEmail } = await import("./email");
+    const linked = { ...base, meta: { ...meta, meetingLink: "https://zoom.us/j/42" } };
+    expect(generateEmail({ ...base, lang: "en" }).body).toContain("Meeting link: [add video call link]");
+    expect(generateEmail({ ...linked, lang: "en" }).body).toContain("Meeting link: https://zoom.us/j/42");
+    expect(generateEmail({ ...linked, lang: "zh" }).body).toContain("会议链接：https://zoom.us/j/42");
+    expect(generateEmail({ ...linked, type: "study", lang: "en" }).body).toContain("Location / link: https://zoom.us/j/42");
+  });
+
   it("writes a Chinese email with Chinese dates", async () => {
     const { generateEmail } = await import("./email");
     const e = generateEmail({ ...base, lang: "zh" });
@@ -169,6 +178,7 @@ describe("custom email templates", () => {
     frequency: "",
     start: "",
     organizer: "Kyra",
+    link: "https://zoom.us/j/1",
   };
 
   it("fills English and Chinese placeholders and leaves unknown ones", async () => {

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { MEETING_TYPES, type MeetingType } from "./types";
+import { cleanMeetingLink } from "./meetingLink";
 
 /**
  * Personal settings (Settings page): look and feel, plus a few things
@@ -58,6 +59,8 @@ export interface Prefs {
   tz: string;
   /** Custom daily hours used for recent polls, newest first, at most MAX_CUSTOM_HOURS. */
   customHours: CustomHours[];
+  /** The meeting link new polls start with (the user's usual Zoom room, say); "" for none. */
+  meetingLink: string;
   /** The user's own email categories and templates. */
   templates: EmailTemplate[];
   /** When these were last changed (ms); the newer copy wins when syncing. */
@@ -80,6 +83,7 @@ export const DEFAULT_PREFS: Prefs = {
   weekStart: 0,
   tz: "",
   customHours: [],
+  meetingLink: "",
   templates: [],
   updatedAt: 0,
 };
@@ -116,6 +120,7 @@ export function cleanPrefs(raw: unknown): Prefs {
       )
       .slice(0, MAX_CUSTOM_HOURS)
       .map(({ start, end }) => ({ start, end })),
+    meetingLink: (typeof r.meetingLink === "string" && cleanMeetingLink(r.meetingLink)) || "",
     templates: templates
       .filter((x): x is EmailTemplate => !!x && typeof (x as EmailTemplate).id === "string")
       // Room for an edited copy of each built-in category on top of the user's own.

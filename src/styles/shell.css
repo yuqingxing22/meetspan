@@ -1393,3 +1393,114 @@ html[data-theme="dark"] .day-tab.on .day-tab-dot {
     order: 5;
   }
 }
+
+/* ---------- Meeting link ---------- */
+.link-field {
+  min-width: 0;
+}
+.link-input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 46px;
+  padding: 0 6px 0 12px;
+  border: 1px solid var(--border-input);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text-faint);
+  transition: border-color var(--dur-1) ease, box-shadow var(--dur-2) var(--ease-out);
+}
+.link-input:focus-within {
+  border-color: var(--brand);
+  box-shadow: var(--ring);
+}
+.link-input.bad {
+  border-color: var(--danger);
+}
+.link-input input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0 !important;
+  outline: 0;
+  box-shadow: none !important;
+  background: transparent;
+  color: var(--ink);
+  font-size: 15px;
+}
+.link-input .icon-btn {
+  width: 30px;
+  height: 30px;
+  background: transparent;
+}
+.link-service {
+  flex: none;
+  animation: pop 0.24s var(--ease-spring) backwards;
+}
+.field-note {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--text-faint);
+}
+.setting-link {
+  width: min(420px, 100%);
+}
+/* The big "Join" row on the guests' page once the time is set */
+.join-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 14px 0 2px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--on-inverse) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--on-inverse) 22%, transparent);
+  color: var(--on-inverse);
+  text-decoration: none;
+  transition: background var(--dur-1) ease, transform var(--dur-1) var(--ease-out);
+}
+.join-link:hover {
+  background: color-mix(in srgb, var(--on-inverse) 20%, transparent);
+  color: var(--on-inverse);
+}
+.join-link:active {
+  transform: scale(0.985);
+}
+.join-text {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+}
+.join-text b {
+  font-weight: 620;
+}
+.join-text span {
+  font-size: 13px;
+  color: var(--on-inverse-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.locked-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--on-inverse-dim);
+}
+.locked-link a {
+  color: var(--on-inverse);
+  font-weight: 600;
+}
+.locked-link-add {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--on-inverse);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}

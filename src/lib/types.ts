@@ -66,6 +66,11 @@ export interface PollMeta {
   deadline?: string;
   /** Names the organizer expects to hear from, to show who hasn't replied. */
   expected?: string[];
+  /**
+   * The organizer's own meeting link (Zoom, Meet, Teams…), an http(s) address.
+   * Guests see it once a time is confirmed; it goes into the email and invites.
+   */
+  meetingLink?: string;
   /** Organizer's interface language when the poll was created; picks the email language. */
   lang?: "en" | "zh";
   /** Last time the organizer changed the poll (ms). Used with replies to decide when a poll is inactive. */

@@ -63,6 +63,10 @@ public class MeetSpanCalendarPlugin: CAPPlugin, CAPBridgedPlugin, EKEventEditVie
         let event = EKEvent(eventStore: store)
         event.title = call.getString("title") ?? ""
         event.notes = call.getString("notes")
+        if let location = call.getString("location"), !location.isEmpty {
+            event.location = location
+            event.url = URL(string: location)
+        }
         event.startDate = Date(timeIntervalSince1970: startMs / 1000)
         event.endDate = Date(timeIntervalSince1970: endMs / 1000)
         if call.getBool("weekly") ?? false {

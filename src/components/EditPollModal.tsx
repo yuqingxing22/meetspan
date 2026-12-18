@@ -6,6 +6,7 @@ import RepeatEndField from "./RepeatEndField";
 import { firstWeekMonday, repeatEndError } from "../lib/repeat";
 import Icon from "./Icon";
 import TimezonePicker from "./TimezonePicker";
+import MeetingLinkField from "./MeetingLinkField";
 import { buildSlots, enumerateDateRange, tzInfo } from "../lib/slots";
 import { updatePoll } from "../lib/poll";
 import type { PollMeta, RepeatEnd } from "../lib/types";
@@ -45,6 +46,8 @@ export default function EditPollModal({ pollId, meta, responses, onClose, onSave
   const [tz, setTz] = useState(meta.organizerTz);
   const [deadline, setDeadline] = useState(meta.deadline ?? "");
   const [expected, setExpected] = useState((meta.expected ?? []).join("\n"));
+  const [meetingLink, setMeetingLink] = useState(meta.meetingLink ?? "");
+  const [linkOk, setLinkOk] = useState(true);
   const [dates, setDates] = useState<string[]>(meta.dates);
   const [lastPick, setLastPick] = useState<string | null>(null);
   const [weekdays, setWeekdays] = useState<number[]>(meta.weekdays);
@@ -79,7 +82,7 @@ export default function EditPollModal({ pollId, meta, responses, onClose, onSave
         .toISODate()!
     : undefined;
   const endError = weekly ? repeatEndError(repeatEnd, firstMeetingDay) : "";
-  const canSave = !busy && !!tz && !badRange && !endError && resolvedDates.length > 0;
+  const canSave = !busy && !!tz && !badRange && !endError && linkOk && resolvedDates.length > 0;
 
   function pickDay(iso: string, shift: boolean) {
     if (shift && lastPick && lastPick !== iso) {
@@ -100,6 +103,7 @@ export default function EditPollModal({ pollId, meta, responses, onClose, onSave
         title: title.trim(),
         organizerName: organizerName.trim(),
         deadline,
+        ...(meetingLink !== (meta.meetingLink ?? "") ? { meetingLink } : {}),
         expected: expected
           .split(/[\n,]/)
           .map((n) => n.trim())
@@ -180,6 +184,11 @@ export default function EditPollModal({ pollId, meta, responses, onClose, onSave
         <p className="hint">
           {t("With names listed, the dashboard shows who hasn't responded yet (matched by the name they enter).")}
         </p>
+
+        <div className="field">
+          <label className="field-label" htmlFor="edit-link">{t("Meeting link (optional)")}</label>
+          <MeetingLinkField id="edit-link" value={meetingLink} onChange={setMeetingLink} onValidity={setLinkOk} />
+        </div>
 
         <div className="divider" />
 

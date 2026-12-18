@@ -42,6 +42,16 @@ function baseMeta(over: Partial<PollMeta> = {}): PollMeta {
 }
 
 describe("buildICS", () => {
+  it("carries the meeting link as the location", () => {
+    const ics = buildICS(
+      { meta: baseMeta({ meetingLink: "https://zoom.us/j/42?pwd=a,b" }), meetingName: "Sync", sessions: [session], participants, recurring: false },
+      NOW
+    );
+    expect(ics).toContain("LOCATION:https://zoom.us/j/42?pwd=a\\,b");
+    expect(ics).toContain("URL:https://zoom.us/j/42?pwd=a,b");
+    expect(ics).toContain("Join: https://zoom.us/j/42");
+  });
+
   it("emits a valid single event in UTC with CRLF lines", () => {
     const ics = buildICS(
       { meta: baseMeta(), meetingName: "Research sync", sessions: [session], participants, recurring: false },

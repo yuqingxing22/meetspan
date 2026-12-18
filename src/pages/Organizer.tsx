@@ -52,6 +52,7 @@ import type { MeetingType, Participant, ParticipantEmail, PollMeta } from "../li
 import waitArt from "../assets/illustrations/wait-in-line.svg";
 import { joinNames, t } from "../lib/i18n";
 import { pollDatesLabel } from "../lib/pollLabel";
+import { meetingService } from "../lib/meetingLink";
 import { usePrefs } from "../lib/prefs";
 
 const DURATIONS = [
@@ -857,6 +858,21 @@ function Organizer() {
               <div className="locked-sub">
                 {t("Send the final time to everyone who left an email, or download a calendar invite.")}
               </div>
+              {meta.meetingLink ? (
+                <div className="locked-link">
+                  <Icon name="video" size={15} />
+                  <a href={meta.meetingLink} target="_blank" rel="noopener noreferrer">
+                    {meetingService(meta.meetingLink)}
+                  </a>
+                  <span>{t("is in the email, the invite and on your guests' page.")}</span>
+                </div>
+              ) : (
+                isAdmin && (
+                  <button type="button" className="locked-link locked-link-add" onClick={() => setEditOpen(true)}>
+                    <Icon name="video" size={15} /> {t("Add a meeting link (Zoom, Meet, Teams…)")}
+                  </button>
+                )
+              )}
             </div>
             <button type="button" className="btn btn-on-dark" onClick={() => setShowEmail(true)}>
               <Icon name="mail" /> {t("Email & calendar invite")}

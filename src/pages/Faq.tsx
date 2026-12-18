@@ -48,6 +48,10 @@ const EN: Item[] = [
     a: ["Only if you choose “import from Google Calendar”. In that case it asks Google for your free/busy times only, never event titles or details, and uses them in your browser to pre-fill your availability."],
   },
   {
+    q: "Can I add a Zoom, Google Meet or Teams link?",
+    a: ["Yes. Paste your own meeting link when you create a poll, or later under the poll’s settings (the gear button). You can paste a whole invitation and MeetSpan keeps just the link. Once you confirm a time, the link is filled into the email draft and the calendar invite, and guests see a “Join” button on the invite page. To reuse the same link every time, save it under Settings → Meetings.", "MeetSpan doesn’t create meetings on Zoom or any other service and doesn’t connect to your account there. It only passes along the link you paste."],
+  },
+  {
     q: "Is there an iPhone or iPad app?",
     a: ["Yes. The MeetSpan app does what the website does, and adds the system share sheet and an “Add to Calendar” button that opens your calendar’s new-event screen (MeetSpan never reads your calendar in the app). Invite links are the same everywhere: guests can open them in a browser without installing anything. The app works without an account; Google sign-in and Google Calendar import are on the website only for now, so polls made on the website while signed in don’t appear in the app by themselves. Open your private organizer link on the device to manage one there."],
   },
@@ -121,6 +125,10 @@ const ZH: Item[] = [
   {
     q: "MeetSpan 会读取我的日历吗？",
     a: ["只有你主动选择“从 Google 日历导入”时才会。这时它只向 Google 请求你的忙闲时间，不会读取日程标题和内容，并且只在你的浏览器里用来预填你的空闲时间。"],
+  },
+  {
+    q: "可以加上 Zoom、腾讯会议、Google Meet 或 Teams 的链接吗？",
+    a: ["可以。创建排期时粘贴你自己的会议链接，或者之后在排期设置（齿轮按钮）里添加。可以直接粘贴整段会议邀请，MeetSpan 会自动只保留链接。确定时间后，链接会填进邮件草稿和日历邀请，参与者在邀请页面上也会看到“加入”按钮。如果每次都用同一个链接，可以在“设置 → 会议”里保存。", "MeetSpan 不会在 Zoom 或其他平台上创建会议，也不会连接你在这些平台的账号，只是把你粘贴的链接带给大家。"],
   },
   {
     q: "有 iPhone 或 iPad App 吗？",

@@ -32,6 +32,7 @@ import { useMySchedule } from "../lib/useMySchedule";
 import type { Participant, PollMeta } from "../lib/types";
 import { t } from "../lib/i18n";
 import { pollDatesLabel } from "../lib/pollLabel";
+import { meetingService } from "../lib/meetingLink";
 import { getPrefs } from "../lib/prefs";
 
 type SaveState = "idle" | "saving" | "saved" | "error";
@@ -274,6 +275,16 @@ function Participate() {
               {meta.dateMode === "weekly" ? ` · ${t("repeats every week")}` : ""}
               {meta.dateMode === "weekly" && meta.repeatEnd ? ` · ${repeatEndLabel(meta.repeatEnd)}` : ""}
             </div>
+            {meta.meetingLink && (
+              <a className="join-link" href={meta.meetingLink} target="_blank" rel="noopener noreferrer">
+                <Icon name="video" size={18} />
+                <span className="join-text">
+                  <b>{t("Join on {service}", { service: meetingService(meta.meetingLink) })}</b>
+                  <span>{meta.meetingLink.replace(/^https?:\/\//, "")}</span>
+                </span>
+                <Icon name="arrowRight" size={16} />
+              </a>
+            )}
           </div>
           <div className="btn-row final-actions">
             {finalSessions.map((s, i) => (
@@ -287,7 +298,8 @@ function Participate() {
                   meta.organizerName
                     ? t("Scheduled with MeetSpan by {name}.", { name: meta.organizerName })
                     : t("Scheduled with MeetSpan."),
-                  meta.dateMode === "weekly" ? weeklyRRule(meta) : undefined
+                  meta.dateMode === "weekly" ? weeklyRRule(meta) : undefined,
+                  meta.meetingLink
                 )}
                 target="_blank"
                 rel="noopener noreferrer"

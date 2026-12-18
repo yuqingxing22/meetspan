@@ -9,6 +9,7 @@ import { repeatEndError, repeatEndLabel } from "../lib/repeat";
 import Icon from "../components/Icon";
 import InviteQR from "../components/InviteQR";
 import TitleInput from "../components/TitleInput";
+import MeetingLinkField from "../components/MeetingLinkField";
 import {
   buildSlots,
   detectTz,
@@ -90,6 +91,9 @@ export default function Create() {
   const [preset, setPreset] = useState<string>("work");
   const [startHour, setStartHour] = useState(9);
   const [endHour, setEndHour] = useState(17);
+  // Starts as the usual link from Settings; can be changed or emptied for this poll.
+  const [meetingLink, setMeetingLink] = useState(prefs.meetingLink);
+  const [linkOk, setLinkOk] = useState(true);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState<"" | "invite" | "organizer">("");
   const user = useUser();
@@ -156,6 +160,7 @@ export default function Create() {
         setEndHour(old.dailyWindow.endHour);
         const p = PRESETS.find((x) => x.start === old.dailyWindow.startHour && x.end === old.dailyWindow.endHour);
         setPreset(p ? p.id : "custom");
+        if (old.meetingLink) setMeetingLink(old.meetingLink);
         if (old.dateMode === "weekly") {
           setPickMode("weekly");
           if (old.weekdays.length) setWeekdays(old.weekdays);
@@ -222,7 +227,7 @@ export default function Create() {
   const endError =
     pickMode === "weekly" ? repeatEndError(repeatEnd, [...resolvedDates].sort()[0]) : "";
   const canCreate =
-    isFirebaseConfigured && Boolean(uid) && !badRange && !endError && resolvedDates.length > 0 && !busy;
+    isFirebaseConfigured && Boolean(uid) && !badRange && !endError && linkOk && resolvedDates.length > 0 && !busy;
 
   let createLabel = t("Create poll & get link");
   if (busy) createLabel = t("Creating…");
@@ -230,6 +235,7 @@ export default function Create() {
     createLabel = pickMode === "dates" ? t("Pick at least one day to continue") : t("Pick at least one weekday");
   else if (badRange) createLabel = t("Fix the hours to continue");
   else if (endError) createLabel = t("Fix the end date to continue");
+  else if (!linkOk) createLabel = t("Fix the meeting link to continue");
   else if (isFirebaseConfigured && auth === "loading") createLabel = t("Connecting…");
 
   const zone = tzInfo(tz);
@@ -274,6 +280,7 @@ export default function Create() {
         weekdays: pickMode === "weekly" ? weekdays : [],
         slots,
         ...(deadline ? { deadline } : {}),
+        ...(meetingLink ? { meetingLink } : {}),
         ...(pickMode === "weekly" && repeatEnd ? { repeatEnd } : {}),
         lang: getLang(),
       };
@@ -566,6 +573,17 @@ export default function Create() {
             <div className="field field-narrow">
               <label className="field-label" htmlFor="poll-deadline">{t("Respond by (optional)")}</label>
               <DateField id="poll-deadline" value={deadline} onChange={setDeadline} tz={tz} />
+            </div>
+            <div className="field">
+              <label className="field-label" htmlFor="poll-link">{t("Meeting link (optional)")}</label>
+              <MeetingLinkField
+                // Remount when the saved default arrives from the account, so it shows.
+                key={prefs.meetingLink}
+                id="poll-link"
+                value={meetingLink}
+                onChange={setMeetingLink}
+                onValidity={setLinkOk}
+              />
             </div>
           </section>
 
