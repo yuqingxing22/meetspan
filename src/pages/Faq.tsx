@@ -53,7 +53,7 @@ const EN: Item[] = [
   },
   {
     q: "Is there an iPhone or iPad app?",
-    a: ["Yes. The MeetSpan app does what the website does, and adds the system share sheet and an “Add to Calendar” button that opens your calendar’s new-event screen (MeetSpan never reads your calendar in the app). Invite links are the same everywhere: guests can open them in a browser without installing anything. The app works without an account; Google sign-in and Google Calendar import are on the website only for now, so polls made on the website while signed in don’t appear in the app by themselves. Open your private organizer link on the device to manage one there."],
+    a: ["It’s on its way to the App Store; it isn’t available yet. The MeetSpan app does what the website does, and adds the system share sheet and an “Add to Calendar” button that opens your calendar’s new-event screen (MeetSpan never reads your calendar in the app). Invite links are the same everywhere: guests can open them in a browser without installing anything. The app works without an account; Google sign-in and Google Calendar import are on the website only for now, so polls made on the website while signed in don’t appear in the app by themselves. Open your private organizer link on the device to manage one there."],
   },
   {
     q: "What do the colored band and the moon mean?",
@@ -132,7 +132,7 @@ const ZH: Item[] = [
   },
   {
     q: "有 iPhone 或 iPad App 吗？",
-    a: ["有。MeetSpan App 的功能和网站一样，另外可以用系统的分享面板，并有“添加到日历”按钮，会打开系统日历的新建日程界面（在 App 里 MeetSpan 不会读取你的日历）。邀请链接在哪里都一样：参与者不用安装任何东西，用浏览器就能打开。App 不需要账号；Google 登录和 Google 日历导入目前只在网站上提供，所以登录后在网站上创建的排期不会自动出现在 App 里。要在 App 里管理，请在这台设备上打开你的私人组织者链接。"],
+    a: ["正在准备上架 App Store，目前还不能下载。MeetSpan App 的功能和网站一样，另外可以用系统的分享面板，并有“添加到日历”按钮，会打开系统日历的新建日程界面（在 App 里 MeetSpan 不会读取你的日历）。邀请链接在哪里都一样：参与者不用安装任何东西，用浏览器就能打开。App 不需要账号；Google 登录和 Google 日历导入目前只在网站上提供，所以登录后在网站上创建的排期不会自动出现在 App 里。要在 App 里管理，请在这台设备上打开你的私人组织者链接。"],
   },
   {
     q: "彩色的时间带和月亮图标是什么意思？",
