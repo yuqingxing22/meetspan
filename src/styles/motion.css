@@ -1,0 +1,420 @@
+/* ============================================================================
+   MeetSpan — motion
+   Rules of thumb: things enter by rising a few pixels and fading in (220 to
+   420 ms, ease-out); things you touch answer within 120 ms; only the few real
+   "done" moments get a spring or confetti. Everything here is switched off
+   for people who asked their device for less motion (bottom of the file).
+   ========================================================================== */
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes pop-loop {
+  0%,
+  8% {
+    transform: scale(0.7);
+    opacity: 0.4;
+  }
+  16%,
+  88% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(0.7);
+    opacity: 0.4;
+  }
+}
+@keyframes cell-in {
+  from {
+    transform: scale(0.72);
+    opacity: 0.4;
+  }
+}
+@keyframes heat-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.98);
+  }
+}
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+  }
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 14px) scale(0.96);
+  }
+}
+@keyframes pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(var(--brand-rgb), 0.5);
+  }
+  70%,
+  100% {
+    box-shadow: 0 0 0 9px rgba(var(--brand-rgb), 0);
+  }
+}
+@keyframes glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgba(245, 158, 11, 0.28);
+  }
+}
+@keyframes float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+@keyframes draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes confetti {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--x), calc(var(--y) + 130px)) rotate(var(--r));
+  }
+}
+@keyframes confetti-life {
+  to {
+    visibility: hidden;
+  }
+}
+@keyframes bar-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes pin-drop {
+  0% {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.5);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes saved-flash {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--good) 45%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 10px transparent;
+  }
+}
+@keyframes wiggle {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-4px);
+  }
+  75% {
+    transform: translateX(4px);
+  }
+}
+
+/* ---------- Pages and lists ---------- */
+.page-enter {
+  animation: rise var(--dur-3) var(--ease-out) backwards;
+}
+/* Children arrive one after another. */
+.stagger > * {
+  animation: rise 0.5s var(--ease-out) backwards;
+}
+.stagger > *:nth-child(1) {
+  animation-delay: 40ms;
+}
+.stagger > *:nth-child(2) {
+  animation-delay: 100ms;
+}
+.stagger > *:nth-child(3) {
+  animation-delay: 160ms;
+}
+.stagger > *:nth-child(4) {
+  animation-delay: 220ms;
+}
+.stagger > *:nth-child(5) {
+  animation-delay: 280ms;
+}
+.stagger > *:nth-child(6) {
+  animation-delay: 340ms;
+}
+.stagger > *:nth-child(n + 7) {
+  animation-delay: 400ms;
+}
+.landing-demo {
+  animation: rise 0.7s var(--ease-out) backwards 0.18s;
+}
+
+/* The create form's cards and the dashboard's columns. */
+.create-main > .card,
+.org-results > *,
+.poll-side > .card,
+.settings-stack > .card,
+.stats > .stat {
+  animation: rise 0.45s var(--ease-out) backwards;
+}
+.create-main > .card:nth-child(2),
+.org-results > *:nth-child(2),
+.poll-side > .card:nth-child(2),
+.settings-stack > .card:nth-child(2),
+.stats > .stat:nth-child(2) {
+  animation-delay: 70ms;
+}
+.create-main > .card:nth-child(3),
+.org-results > *:nth-child(3),
+.poll-side > .card:nth-child(3),
+.settings-stack > .card:nth-child(3),
+.stats > .stat:nth-child(3) {
+  animation-delay: 140ms;
+}
+.create-main > .card:nth-child(n + 4),
+.org-results > *:nth-child(n + 4),
+.settings-stack > .card:nth-child(n + 4) {
+  animation-delay: 210ms;
+}
+
+/* ---------- Overlays ---------- */
+.modal-backdrop {
+  animation: fade var(--dur-2) ease backwards;
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+}
+.modal {
+  animation: modal-in 0.34s var(--ease-out) backwards;
+}
+.menu,
+.share-menu,
+.tz-pop,
+.cal-pop {
+  animation: menu-in 0.18s var(--ease-out) backwards;
+  transform-origin: top right;
+}
+.toast {
+  animation: toast-in 0.32s var(--ease-spring) backwards;
+}
+.notice {
+  animation: rise 0.36s var(--ease-out) backwards;
+}
+
+/* ---------- The grid ---------- */
+.cell {
+  transition: background-color 0.14s ease;
+}
+.cell.sel,
+.cell.maybe {
+  animation: cell-in 0.16s var(--ease-out);
+}
+.cell.heat {
+  animation: fade 0.5s ease backwards;
+}
+.cell.best {
+  transition: box-shadow var(--dur-2) ease, background-color 0.14s ease;
+}
+.grid-paint .cell:hover:not(.empty) {
+  filter: brightness(0.96);
+}
+.slot-row {
+  transition: background var(--dur-1) ease, border-color var(--dur-1) ease, transform var(--dur-1) var(--ease-out);
+}
+.slot-row:active {
+  transform: scale(0.985);
+}
+.slot-check {
+  transition: background var(--dur-1) ease, box-shadow var(--dur-1) ease, transform var(--dur-2) var(--ease-spring);
+}
+.slot-row.on .slot-check {
+  transform: scale(1.08);
+}
+.day-tab {
+  transition: background var(--dur-2) var(--ease-out), color var(--dur-1) ease, border-color var(--dur-1) ease,
+    transform var(--dur-1) var(--ease-out);
+}
+.day-tab:active {
+  transform: scale(0.94);
+}
+.day-tab-dot {
+  animation: pop 0.3s var(--ease-spring) backwards;
+}
+
+/* ---------- Small things that confirm ---------- */
+.chip,
+.preset,
+.weekday-tile,
+.cal-day,
+.seg button,
+.req-toggle,
+.swatch-btn {
+  transition: background var(--dur-1) ease, border-color var(--dur-1) ease, color var(--dur-1) ease,
+    box-shadow var(--dur-2) var(--ease-out), transform var(--dur-1) var(--ease-out);
+}
+.cal-day.sel {
+  animation: pop 0.22s var(--ease-spring);
+}
+.chips .chip.on {
+  animation: pop 0.24s var(--ease-spring) backwards;
+}
+.cal-day:not(:disabled):active {
+  transform: scale(0.9);
+}
+.bar > span,
+.slot-bar > span {
+  transform-origin: left;
+  animation: bar-grow 0.6s var(--ease-out) backwards 0.1s;
+  transition: width 0.5s var(--ease-out);
+}
+.save-pill {
+  transition: background var(--dur-2) ease, color var(--dur-2) ease;
+}
+.save-pill.ok {
+  animation: saved-flash 0.7s var(--ease-out);
+}
+.save-pill.busy .dot {
+  animation: pulse 1.1s ease-out infinite;
+}
+.save-pill.warn {
+  animation: wiggle 0.3s ease 1;
+}
+.status-pill.ok .dot {
+  animation: pulse 2.4s var(--ease-out) infinite;
+}
+.btn-success {
+  animation: pop 0.28s var(--ease-spring);
+}
+.option-card,
+.stat {
+  transition: transform var(--dur-2) var(--ease-out), box-shadow var(--dur-2) var(--ease-out), border-color var(--dur-2) ease;
+}
+.option-card:hover {
+  transform: translateY(-2px);
+}
+.locked-banner {
+  animation: modal-in 0.5s var(--ease-out) backwards;
+}
+.dayband-dot {
+  animation: pin-drop 0.5s var(--ease-spring) backwards;
+}
+.dayband-pin:nth-child(3) .dayband-dot {
+  animation-delay: 70ms;
+}
+.dayband-pin:nth-child(4) .dayband-dot {
+  animation-delay: 140ms;
+}
+.dayband-pin:nth-child(n + 5) .dayband-dot {
+  animation-delay: 210ms;
+}
+.mini-cell {
+  animation: heat-in 0.3s var(--ease-out) backwards;
+}
+.mini-col:nth-child(2) .mini-cell {
+  animation-delay: 30ms;
+}
+.mini-col:nth-child(3) .mini-cell {
+  animation-delay: 60ms;
+}
+.mini-col:nth-child(4) .mini-cell {
+  animation-delay: 90ms;
+}
+.mini-col:nth-child(n + 5) .mini-cell {
+  animation-delay: 120ms;
+}
+details.more-settings[open] > *:not(summary) {
+  animation: rise 0.28s var(--ease-out) backwards;
+}
+
+/* ---------- Phone sheets: dialogs come up from the bottom ---------- */
+@media (max-width: 640px) {
+  .modal-backdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+  .modal {
+    max-width: none;
+    max-height: calc(100dvh - 24px - var(--safe-top));
+    overflow-y: auto;
+    border-radius: 24px 24px 0 0;
+    padding: 12px 18px calc(20px + var(--safe-bottom));
+    animation: sheet-up 0.42s var(--ease-out) backwards;
+  }
+  .modal::before {
+    content: "";
+    display: block;
+    width: 38px;
+    height: 5px;
+    margin: 0 auto 12px;
+    border-radius: 999px;
+    background: var(--border-input);
+  }
+}
+
+/* ---------- Less motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+  .confetti {
+    display: none;
+  }
+}

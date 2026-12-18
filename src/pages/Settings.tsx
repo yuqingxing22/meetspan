@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { DateTime } from "luxon";
 import Icon from "../components/Icon";
 import PollList from "../components/PollList";
@@ -15,6 +15,7 @@ import {
   type Accent,
   type Clock,
   type TextSize,
+  type Theme,
 } from "../lib/prefs";
 import { useMyPolls } from "../lib/useMyPolls";
 import { googleFirstName, useUser } from "../lib/useUser";
@@ -46,6 +47,12 @@ const SIZE_LABELS: Record<TextSize, string> = {
   lg: "Large",
   xl: "Extra large",
 };
+
+const THEMES: { id: Theme; label: string }[] = [
+  { id: "auto", label: "Automatic" },
+  { id: "light", label: "Light" },
+  { id: "dark", label: "Dark" },
+];
 
 const CLOCKS: { id: Clock; label: string }[] = [
   { id: "auto", label: "Automatic" },
@@ -131,6 +138,22 @@ function Preferences() {
 
       <section className="card settings-card">
         <h2>{t("Appearance")}</h2>
+        <Row id="theme-label" label={t("Light or dark")} note={t("Automatic follows your device.")}>
+          <div className="seg" role="radiogroup" aria-labelledby="theme-label">
+            {THEMES.map((x) => (
+              <button
+                type="button"
+                key={x.id}
+                role="radio"
+                aria-checked={prefs.theme === x.id}
+                className={prefs.theme === x.id ? "active" : ""}
+                onClick={() => setPrefs({ theme: x.id })}
+              >
+                {t(x.label)}
+              </button>
+            ))}
+          </div>
+        </Row>
         <Row id="accent-label" label={t("Theme color")}>
           <div className="swatches" role="radiogroup" aria-labelledby="accent-label">
             {ACCENTS.map((a) => (
@@ -265,14 +288,14 @@ function Preferences() {
             type="button"
             className="btn btn-sm"
             onClick={() => {
-              nav("/");
+              nav("/new");
               startTour();
             }}
           >
             <Icon name="help" /> {t("Show the tutorial")}
           </button>
         </Row>
-        <Row id="reset-label" label={t("Reset")} note={t("Theme color, text size, time format and week start go back to the defaults.")}>
+        <Row id="reset-label" label={t("Reset")} note={t("Light or dark, theme color, text size, time format and week start go back to the defaults.")}>
           <button
             type="button"
             className="btn btn-sm"
@@ -301,6 +324,27 @@ function Preferences() {
             </p>
           </Row>
         )}
+      </section>
+
+      <section className="card settings-card">
+        <h2>{t("About")}</h2>
+        <nav className="about-links" aria-label={t("About")}>
+          <Link to="/faq">
+            {t("FAQ")} <Icon name="chevronRight" size={16} />
+          </Link>
+          <Link to="/support">
+            {t("Support")} <Icon name="chevronRight" size={16} />
+          </Link>
+          <Link to="/about">
+            {t("About MeetSpan")} <Icon name="chevronRight" size={16} />
+          </Link>
+          <Link to="/privacy">
+            {t("Privacy policy")} <Icon name="chevronRight" size={16} />
+          </Link>
+          <Link to="/terms">
+            {t("Terms of use")} <Icon name="chevronRight" size={16} />
+          </Link>
+        </nav>
       </section>
     </div>
   );

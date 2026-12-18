@@ -2,11 +2,11 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { t } from "../lib/i18n";
 
-/** Fired on window to start the tutorial (the home page listens). */
+/** Fired on window to start the tutorial (the app shell listens, on the create page). */
 export const TOUR_EVENT = "meetspan:tour";
 
 export function startTour(): void {
-  // After navigation, so the home page has rendered its targets.
+  // After navigation, so the create page has rendered its targets.
   window.setTimeout(() => window.dispatchEvent(new Event(TOUR_EVENT)), 50);
 }
 
@@ -46,12 +46,12 @@ const STEPS: Step[] = [
   {
     target: "polls",
     title: "Your polls",
-    body: "Your latest polls are here. Use “Batch actions” to close or delete several at once, and “More” to see them all.",
+    body: "Your polls live on the home page, with replies and the final time at a glance. To close or delete several at once, go to Settings → Your polls.",
   },
   {
     target: "settings",
     title: "Settings",
-    body: "Change the theme color, text size and clock, set your usual weekly times, and manage all your polls.",
+    body: "Switch between light and dark, change the theme color, text size and clock, set your usual weekly times, and manage all your polls.",
   },
 ];
 
@@ -74,7 +74,10 @@ const lerp = (a: Rect, b: Rect, k: number): Rect => ({
 });
 
 function targetOf(step: Step | undefined): Element | null {
-  return step ? document.querySelector(`[data-tour="${step.target}"]`) : null;
+  if (!step) return null;
+  // The same target can exist twice (top bar on wide screens, tab bar on phones): take the one on screen.
+  const all = Array.from(document.querySelectorAll(`[data-tour="${step.target}"]`));
+  return all.find((el) => (el as HTMLElement).offsetParent !== null || el.getClientRects().length > 0) ?? null;
 }
 
 function padded(el: Element): Rect {
@@ -83,7 +86,7 @@ function padded(el: Element): Rect {
 }
 
 /**
- * A step-by-step spotlight over the home page. Esc or “Skip” ends it.
+ * A step-by-step spotlight over the create page. Esc or “Skip” ends it.
  *
  * Positions are set straight on the elements every animation frame (no React
  * re-render), so the spotlight follows the page while it scrolls, and glides
@@ -111,8 +114,8 @@ export default function Tour({ onClose }: { onClose: () => void }) {
       move.current = { from: shown.current ?? to, to, start: performance.now(), scrollTop };
     };
 
-    if (el.closest(".topbar")) {
-      // The top bar never scrolls away.
+    if (el.closest(".topbar, .tabbar")) {
+      // The top bar and tab bar never scroll away.
       placement.current = "below";
       glide(padded(el), window.scrollY);
       return;

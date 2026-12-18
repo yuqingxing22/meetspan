@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { renderToString } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
 import Home from "./Home";
+import Create from "./Create";
 import Participate from "./Participate";
 import Organizer from "./Organizer";
 
@@ -9,7 +10,16 @@ import Organizer from "./Organizer";
 // it renders without throwing. Effects don't run under renderToString, so no
 // network calls happen — this just catches render-time crashes.
 describe("page render smoke tests", () => {
-  it("Home renders the create form", () => {
+  it("Create renders the create form", () => {
+    const html = renderToString(
+      <MemoryRouter initialEntries={["/new"]}>
+        <Create />
+      </MemoryRouter>
+    );
+    expect(html).toContain("Which days?");
+  });
+
+  it("Home renders the landing page for a first-time visitor", () => {
     const html = renderToString(
       <MemoryRouter>
         <Home />

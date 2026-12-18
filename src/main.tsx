@@ -4,6 +4,7 @@ import ReactDOM from "react-dom/client";
 import { HashRouter, Navigate, Routes, Route } from "react-router-dom";
 import App from "./App";
 import Home from "./pages/Home";
+import Create from "./pages/Create";
 import Participate from "./pages/Participate";
 import Organizer from "./pages/Organizer";
 import Settings from "./pages/Settings";
@@ -16,6 +17,9 @@ import ErrorBoundary from "./components/ErrorBoundary";
 import { installErrorReporting } from "./lib/errorReport";
 import "./fonts.css";
 import "./styles.css";
+import "./styles/tokens.css";
+import "./styles/shell.css";
+import "./styles/motion.css";
 
 installErrorReporting();
 
@@ -28,6 +32,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
         <Routes>
           <Route element={<App />}>
             <Route index element={<Home />} />
+            <Route path="new" element={<Create />} />
             <Route path="p/:pollId" element={<Participate />} />
             <Route path="o/:pollId" element={<Organizer />} />
             <Route path="settings" element={<Settings />} />

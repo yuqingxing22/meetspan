@@ -127,7 +127,7 @@ a:hover {
   gap: 12px 16px;
   padding: 12px 24px;
   min-height: 64px;
-  background: rgba(255, 255, 255, 0.92);
+  background: var(--glass);
   backdrop-filter: saturate(180%) blur(12px);
   border-bottom: 1px solid var(--border);
   position: sticky;
@@ -223,7 +223,7 @@ a:hover {
 .avatar-stack .avatar {
   width: 30px;
   height: 30px;
-  border: 2px solid #fff;
+  border: 2px solid var(--surface);
 }
 .avatar-stack .avatar + .avatar {
   margin-left: -8px;
@@ -411,7 +411,7 @@ a:hover {
 .banner-warn {
   background: var(--warn-soft);
   color: var(--warn-ink);
-  border-bottom: 1px solid #fde3b8;
+  border-bottom: 1px solid var(--warn-line);
 }
 .banner code {
   background: rgba(120, 53, 15, 0.1);
@@ -516,7 +516,7 @@ a:hover {
   flex: none;
 }
 .icon-warm {
-  color: #b45309;
+  color: var(--warn-dot);
   flex: none;
 }
 
@@ -785,15 +785,15 @@ div.field.tz-field {
   white-space: normal;
 }
 .btn-dark {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: #fff;
+  background: var(--inverse);
+  border-color: var(--inverse);
+  color: var(--on-inverse);
   font-weight: 600;
 }
 .btn-dark:hover {
-  background: #2a2c35;
-  border-color: #2a2c35;
-  color: #fff;
+  background: var(--inverse-hover);
+  border-color: var(--inverse-hover);
+  color: var(--on-inverse);
 }
 .btn-success,
 .btn-success:hover {
@@ -823,9 +823,9 @@ div.field.tz-field {
   color: var(--brand-hover);
 }
 .btn-on-dark {
-  background: #fff;
-  border-color: #fff;
-  color: var(--ink);
+  background: var(--on-inverse);
+  border-color: var(--on-inverse);
+  color: var(--inverse);
   font-weight: 600;
 }
 .btn-sm {
@@ -877,7 +877,7 @@ div.field.tz-field {
   background: var(--surface-2);
 }
 .icon-btn:disabled {
-  color: #c9ccd6;
+  color: var(--disabled);
   cursor: default;
 }
 .icon-btn-lg {
@@ -886,8 +886,8 @@ div.field.tz-field {
 }
 .icon-btn-danger:hover:not(:disabled) {
   color: var(--danger);
-  border-color: #f6c9c4;
-  background: #fdecea;
+  border-color: var(--danger-line);
+  background: var(--danger-soft);
 }
 .icon-btn-quiet {
   border-color: transparent;
@@ -974,12 +974,12 @@ div.field.tz-field {
   color: var(--text-body);
 }
 .chip-night {
-  background: #fff1e0 !important;
+  background: var(--warn-soft) !important;
   color: #8a3b12 !important;
 }
 .chip-edge {
-  background: #fdf7e8 !important;
-  color: #7a5a12 !important;
+  background: var(--edge-soft) !important;
+  color: var(--edge-ink) !important;
 }
 .chip-flag {
   margin-left: 4px;
@@ -995,7 +995,7 @@ div.field.tz-field {
   align-items: center;
   gap: 2px;
   margin-left: 2px;
-  color: #b45309;
+  color: var(--warn-dot);
   font-size: 11px;
   font-weight: 600;
 }
@@ -1016,7 +1016,7 @@ div.field.tz-field {
   font-weight: 500;
 }
 .comfort-edge {
-  color: #7a5a12;
+  color: var(--edge-ink);
 }
 .people-sub .comfort {
   margin-left: 6px;
@@ -1316,7 +1316,7 @@ div.field.tz-field {
   width: 8px;
   height: 8px;
   border-radius: 999px;
-  box-shadow: inset 0 0 0 1.5px #c9ccd6;
+  box-shadow: inset 0 0 0 1.5px var(--disabled);
 }
 .weekday-tile.on .tile-dot {
   background: var(--brand);
@@ -1626,8 +1626,8 @@ div.field.tz-field {
   max-width: min(300px, calc(100vw - 48px));
   padding: 8px 10px;
   border-radius: var(--radius-sm);
-  background: var(--ink);
-  color: #fff;
+  background: var(--inverse);
+  color: var(--on-inverse);
   font-size: 13px;
   line-height: 1.45;
   white-space: normal;
@@ -1692,11 +1692,11 @@ div.field.tz-field {
 }
 .cal-day:disabled {
   background: transparent;
-  color: #b8bac3;
+  color: var(--disabled);
   cursor: default;
 }
 .cal-day.today:not(.sel) {
-  background: #fff;
+  background: var(--surface);
   color: var(--brand);
   box-shadow: inset 0 0 0 1.5px var(--brand);
 }
@@ -1745,11 +1745,11 @@ div.field.tz-field {
 }
 .cal-month:disabled {
   background: transparent;
-  color: #b8bac3;
+  color: var(--disabled);
   cursor: default;
 }
 .cal-month.today:not(.sel) {
-  background: #fff;
+  background: var(--surface);
   color: var(--brand);
   box-shadow: inset 0 0 0 1.5px var(--brand);
 }
@@ -2047,7 +2047,7 @@ div.field.tz-field {
 .cell {
   min-width: var(--cellw);
   height: var(--cellh);
-  background: #fff;
+  background: var(--cell-bg);
   border-left: 1px solid var(--grid-line);
   border-top: 1px dashed var(--grid-line-soft); /* half-hour divider */
   cursor: pointer;
@@ -2091,17 +2091,17 @@ div.field.tz-field {
 }
 /* Taken on the viewer's Google Calendar (My schedule, after an import) */
 .cell.busy {
-  background: #e4e5ea;
+  background: var(--busy);
 }
 .swatch-busy {
-  background: #e4e5ea;
-  box-shadow: inset 0 0 0 1px #d2d4db;
+  background: var(--busy);
+  box-shadow: inset 0 0 0 1px var(--border-input);
 }
 .slot-row.busy {
-  background: #f1f2f4;
+  background: var(--surface-3);
 }
 .slot-tag-busy {
-  background: #e4e5ea;
+  background: var(--busy);
   color: var(--text-dim);
 }
 .swatch-maybe {
@@ -2220,9 +2220,9 @@ div.field.tz-field {
   padding: 0;
 }
 .day-tab.on {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: #fff;
+  background: var(--inverse);
+  border-color: var(--inverse);
+  color: var(--on-inverse);
 }
 .day-tab-dow {
   font-size: 11px;
@@ -2286,7 +2286,7 @@ div.field.tz-field {
   align-items: center;
   justify-content: center;
   color: transparent;
-  box-shadow: inset 0 0 0 1.5px #c9ccd6;
+  box-shadow: inset 0 0 0 1.5px var(--disabled);
 }
 .slot-row.on .slot-check {
   background: var(--brand);
@@ -2553,8 +2553,8 @@ div.field.tz-field {
   padding: 16px 18px;
   margin-bottom: 16px;
   border-radius: 14px;
-  background: var(--ink);
-  color: #fff;
+  background: var(--inverse);
+  color: var(--on-inverse);
 }
 .locked-icon {
   width: 34px;
@@ -2576,7 +2576,7 @@ div.field.tz-field {
 }
 .locked-sub {
   font-size: 13px;
-  color: #c9cbd3;
+  color: var(--on-inverse-dim);
 }
 /* People card: required toggles + who hasn't replied */
 .people-card {
@@ -2638,7 +2638,7 @@ div.field.tz-field {
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: #a5f3c0;
+  color: var(--good-on-inverse);
   margin-bottom: 2px;
 }
 .final-actions {
@@ -2647,13 +2647,13 @@ div.field.tz-field {
 }
 .btn-ghost-dark {
   background: transparent;
-  border-color: #3d4049;
-  color: #fff;
+  border-color: var(--inverse-line);
+  color: var(--on-inverse);
 }
 .btn-ghost-dark:hover {
-  background: #2a2c35;
-  border-color: #3d4049;
-  color: #fff;
+  background: var(--inverse-hover);
+  border-color: var(--inverse-line);
+  color: var(--on-inverse);
 }
 .org-layout {
   display: flex;
@@ -3032,7 +3032,7 @@ div.field.tz-field {
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(20, 21, 26, 0.5);
+  background: var(--scrim);
   display: flex;
   align-items: flex-start;
   justify-content: center;
@@ -3109,8 +3109,8 @@ div.field.tz-field {
   bottom: 24px;
   left: 50%;
   transform: translateX(-50%);
-  background: var(--ink);
-  color: #fff;
+  background: var(--inverse);
+  color: var(--on-inverse);
   padding: 11px 18px;
   border-radius: 999px;
   font-size: 14px;
@@ -3506,8 +3506,8 @@ html[data-textsize="xl"] .app {
   color: var(--danger);
 }
 .btn-danger-ghost:hover:not(:disabled) {
-  background: #fdecea;
-  border-color: #f6c9c4;
+  background: var(--danger-soft);
+  border-color: var(--danger-line);
 }
 .menu-link {
   display: inline-flex;

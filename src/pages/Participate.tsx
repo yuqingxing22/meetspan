@@ -6,6 +6,9 @@ import TimezonePicker from "../components/TimezonePicker";
 import ScheduleFill from "../components/ScheduleFill";
 import CalendarImport from "../components/CalendarImport";
 import Icon from "../components/Icon";
+import DayBand from "../components/DayBand";
+import Confetti from "../components/Confetti";
+import { success } from "../lib/native";
 import { detectTz, formatRange, formatSlot, tzInfo } from "../lib/slots";
 import {
   setParticipantEmail,
@@ -20,13 +23,14 @@ import { avatarColor, initial } from "../lib/avatar";
 import { comfortLabel, windowComfort } from "../lib/comfort";
 import { finalizedSessions } from "../lib/finalized";
 import { buildICS, downloadICS, googleCalendarLink } from "../lib/ics";
-import { repeatEndLabel, toFirstWeek, weeklyRangeLabel, weeklyRRule } from "../lib/repeat";
+import { repeatEndLabel, toFirstWeek, weeklyRRule } from "../lib/repeat";
 import { isFirebaseConfigured } from "../firebase";
 import { useAuthState } from "../lib/useAuthState";
 import { googleFirstName } from "../lib/useUser";
 import { useMySchedule } from "../lib/useMySchedule";
 import type { Participant, PollMeta } from "../lib/types";
-import { getLang, t } from "../lib/i18n";
+import { t } from "../lib/i18n";
+import { pollDatesLabel } from "../lib/pollLabel";
 import { getPrefs } from "../lib/prefs";
 
 type SaveState = "idle" | "saving" | "saved" | "error";
@@ -59,6 +63,9 @@ function Participate() {
   const [saveState, setSaveState] = useState<SaveState>(stored ? "saved" : "idle");
   const [focusMs, setFocusMs] = useState<number | null>(null);
   const inited = useRef(false);
+  // The first save on this device gets a small "you're in" moment.
+  const everSaved = useRef(!!stored);
+  const [justJoined, setJustJoined] = useState(false);
   const { user } = useMySchedule();
 
   // Signed in with Google and no name yet: suggest their first name.
@@ -120,6 +127,11 @@ function Participate() {
         savedEmailKey.current = key;
       }
       setSaveState("saved");
+      if (!everSaved.current) {
+        everSaved.current = true;
+        setJustJoined(true);
+        success();
+      }
     } catch (e) {
       console.error("Save failed", e);
       setSaveState("error");
@@ -189,20 +201,7 @@ function Participate() {
     };
   }
 
-  const datesLabel =
-    meta.dateMode === "weekly"
-      ? t("{days}, every week", {
-          days: meta.weekdays
-            .map((w) => DateTime.fromObject({ weekday: w as 1 }).toFormat("ccc"))
-            .join(getLang() === "zh" ? "、" : ", "),
-        }) + `${getLang() === "zh" ? "，" : ", "}${weeklyRangeLabel(meta)}`
-      : meta.dates.length > 1
-      ? `${DateTime.fromISO(meta.dates[0]).toFormat("ccc, LLL d")} – ${DateTime.fromISO(
-          meta.dates[meta.dates.length - 1]
-        ).toFormat("ccc, LLL d")}`
-      : meta.dates.length === 1
-      ? DateTime.fromISO(meta.dates[0]).toFormat("cccc, LLL d")
-      : "";
+  const datesLabel = pollDatesLabel(meta);
   const respondedCount = others.length + (meIn ? 1 : 0);
   const finalSessions = finalizedSessions(meta, participants);
   const deadlinePassed =
@@ -262,6 +261,13 @@ function Participate() {
                 {formatRange(s.startMs, s.endMs, tz, meta.dateMode === "weekly")}
               </div>
             ))}
+            {participants.length > 1 && (
+              <DayBand
+                compact
+                startMs={finalSessions[0].startMs}
+                people={participants.map((p) => ({ id: p.id, name: p.codename, tz: p.tz }))}
+              />
+            )}
             <div className="locked-sub">
               {finalTitle} · {t("in your timezone")}
               {meta.dateMode === "weekly" ? ` · ${t("repeats every week")}` : ""}
@@ -311,6 +317,20 @@ function Participate() {
               <Icon name="download" /> .ics
             </button>
           </div>
+        </div>
+      )}
+
+      {justJoined && !closed && (
+        <div className="notice notice-ok joined-note" role="status">
+          <Confetti count={20} />
+          <Icon name="check" strokeWidth={2.6} />
+          <span>
+            <b>{t("You're in, {name}.", { name: codename.trim() })}</b>{" "}
+            {t("Your times save by themselves. Come back to this link any time to change them.")}
+          </span>
+          <button type="button" className="icon-btn icon-btn-quiet" aria-label={t("Dismiss")} onClick={() => setJustJoined(false)}>
+            <Icon name="x" size={14} />
+          </button>
         </div>
       )}
 
@@ -415,6 +435,16 @@ function Participate() {
               <div className="side-sub">
                 {t("{n} of {total} free", { n: everyone.filter((p) => p.slots.has(focusMs)).length, total: everyone.length })}
               </div>
+              <DayBand
+                startMs={focusMs}
+                people={everyone.map((p) => ({
+                  id: p.id,
+                  name: p.name,
+                  tz: p.tz,
+                  away: !p.slots.has(focusMs) && !p.maybe.has(focusMs),
+                  color: p.isMe ? "var(--inverse)" : undefined,
+                }))}
+              />
               <ul className="people">
                 {everyone.map((p) => {
                   const free = p.slots.has(focusMs);
@@ -424,7 +454,7 @@ function Participate() {
                   const comfort = windowComfort(focusMs, focusMs + 30 * 60_000, p.tz);
                   return (
                     <li key={p.id}>
-                      <span className="avatar" style={{ background: p.isMe ? "#14151A" : avatarColor(p.id) }}>
+                      <span className="avatar" style={p.isMe ? { background: "var(--inverse)", color: "var(--on-inverse)" } : { background: avatarColor(p.id) }}>
                         {initial(p.name)}
                       </span>
                       <span className="people-main">
@@ -476,7 +506,7 @@ function Participate() {
               <ul className="people">
                 {everyone.map((p) => (
                   <li key={p.id}>
-                    <span className="avatar" style={{ background: p.isMe ? "#14151A" : avatarColor(p.id) }}>
+                    <span className="avatar" style={p.isMe ? { background: "var(--inverse)", color: "var(--on-inverse)" } : { background: avatarColor(p.id) }}>
                       {initial(p.name)}
                     </span>
                     <span className="people-name people-main">{p.name}</span>

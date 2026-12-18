@@ -1,0 +1,245 @@
+/* ============================================================================
+   MeetSpan — design tokens, version 2 ("Daylight")
+
+   Loaded after styles.css, so these values win. The idea behind the look:
+   MeetSpan is about one moment falling at different hours of the day for
+   different people. So besides the brand indigo there is a small time-of-day
+   palette (night, dawn, day, dusk) that colours everything about *when* it is
+   for someone: the day band, comfort marks, the page's faint sky.
+
+   Every colour used by a component is a token here, in a light and a dark
+   value, so dark mode is this file and nothing else.
+   ========================================================================== */
+:root {
+  color-scheme: light;
+
+  /* Accent base: the Settings theme colour. --brand is derived from it per theme. */
+  --accent-base: #4f46e5;
+
+  /* Surfaces */
+  --bg: #f7f7fb;
+  --surface: #ffffff;
+  --surface-2: #f5f5fa;
+  --surface-3: #eeeff5;
+  --glass: rgba(255, 255, 255, 0.78);
+  --cell-bg: #ffffff;
+  --busy: #e4e5ea;
+
+  /* Hairlines */
+  --border: #e4e5ee;
+  --border-card: #e9eaf2;
+  --border-input: #d9dbe6;
+  --grid-line: #dfe1ea;
+  --grid-line-soft: #ebecf3;
+
+  /* Text */
+  --ink: #12131a;
+  --text: #12131a;
+  --text-body: #3a3d4a;
+  --text-dim: #5a5e6e;
+  --text-faint: #6c7082;
+  --disabled: #c2c5d2;
+
+  /* Inverse surfaces (dark buttons, toasts, the locked-in banner) */
+  --inverse: #14151f;
+  --inverse-hover: #272a3a;
+  --inverse-line: #3b3f52;
+  --on-inverse: #ffffff;
+  --on-inverse-dim: #c4c7d6;
+  --good-on-inverse: #9af0b8;
+  --on-brand: #ffffff;
+  --scrim: rgba(14, 15, 24, 0.48);
+
+  /* Semantic */
+  --good: #23784a;
+  --good-soft: #e5f6ec;
+  --good-line: #b9e3c9;
+  --warn-ink: #8a4a0b;
+  --warn-soft: #fff3e2;
+  --warn-line: #fbdcae;
+  --warn-dot: #c96a08;
+  --edge-soft: #fdf6e3;
+  --edge-ink: #74560f;
+  --amber: #f59e0b;
+  --danger: #b42318;
+  --danger-soft: #fdecea;
+  --danger-line: #f6c9c4;
+
+  /* Time of day */
+  --tod-night: #1d1b4a;
+  --tod-night-2: #2c2a6e;
+  --tod-dawn: #f6a67a;
+  --tod-day: #ffd978;
+  --tod-sky: #9ed8ff;
+  --tod-dusk: #b98cf2;
+
+  /* Shape */
+  --radius-lg: 20px;
+  --radius: 14px;
+  --radius-sm: 11px;
+  --radius-xs: 8px;
+
+  /* Elevation */
+  --shadow: 0 1px 1px rgba(18, 19, 26, 0.03), 0 8px 24px -6px rgba(18, 19, 26, 0.06);
+  --shadow-md: 0 2px 4px rgba(18, 19, 26, 0.04), 0 14px 34px -8px rgba(18, 19, 26, 0.12);
+  --shadow-lg: 0 4px 10px rgba(18, 19, 26, 0.06), 0 24px 60px -12px rgba(18, 19, 26, 0.24);
+  --ring: 0 0 0 4px rgba(var(--brand-rgb), 0.16);
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-1: 120ms;
+  --dur-2: 220ms;
+  --dur-3: 420ms;
+
+  /* Layout: safe areas (notch, home indicator) and the phone tab bar */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --tabbar-h: 0px;
+}
+
+html[data-accent="blue"] {
+  --accent-base: #2563eb;
+}
+html[data-accent="teal"] {
+  --accent-base: #0f766e;
+}
+html[data-accent="violet"] {
+  --accent-base: #7c3aed;
+}
+html[data-accent="rose"] {
+  --accent-base: #e11d48;
+}
+
+/* "Others are free" tints and the "if needed" hatch follow the accent. */
+:root {
+  --ghost-1: color-mix(in srgb, var(--brand) 6%, var(--cell-bg));
+  --ghost-2: color-mix(in srgb, var(--brand) 12%, var(--cell-bg));
+  --ghost-3: color-mix(in srgb, var(--brand) 18%, var(--cell-bg));
+  --ghost-4: color-mix(in srgb, var(--brand) 24%, var(--cell-bg));
+  --ghost-5: color-mix(in srgb, var(--brand) 31%, var(--cell-bg));
+  --hatch-a: color-mix(in srgb, var(--brand) 38%, var(--cell-bg));
+  --hatch-b: color-mix(in srgb, var(--brand) 17%, var(--cell-bg));
+}
+.cell.g1 {
+  background: var(--ghost-1);
+}
+.cell.g2 {
+  background: var(--ghost-2);
+}
+.cell.g3 {
+  background: var(--ghost-3);
+}
+.cell.g4 {
+  background: var(--ghost-4);
+}
+.cell.g5 {
+  background: var(--ghost-5);
+}
+.cell.maybe {
+  background: repeating-linear-gradient(-45deg, var(--hatch-a) 0 4px, var(--hatch-b) 4px 8px);
+}
+.swatch-maybe,
+.slot-row.maybe .slot-check {
+  background: repeating-linear-gradient(-45deg, var(--hatch-a) 0 3px, var(--hatch-b) 3px 6px);
+}
+.slot-row.maybe {
+  border-color: var(--hatch-a);
+  background: var(--brand-softer);
+}
+.slot-tag {
+  background: var(--brand-soft);
+}
+
+/* ---------- Dark ---------- */
+html[data-theme="dark"] {
+  color-scheme: dark;
+
+  --brand: color-mix(in srgb, var(--accent-base) 74%, #ffffff);
+  --brand-hover: color-mix(in srgb, var(--accent-base) 62%, #ffffff);
+  --brand-ink: color-mix(in srgb, var(--accent-base) 32%, #ffffff);
+  --brand-soft: color-mix(in srgb, var(--accent-base) 26%, #161822);
+  --brand-softer: color-mix(in srgb, var(--accent-base) 14%, #161822);
+  --brand-line: color-mix(in srgb, var(--accent-base) 46%, #161822);
+
+  --bg: #0d0e14;
+  --surface: #161822;
+  --surface-2: #1b1e2a;
+  --surface-3: #232735;
+  --glass: rgba(15, 16, 23, 0.74);
+  --cell-bg: #12141c;
+  --busy: #2a2d3a;
+
+  --border: #272a38;
+  --border-card: #242735;
+  --border-input: #343849;
+  --grid-line: #2a2d3c;
+  --grid-line-soft: #1f2230;
+
+  --ink: #f4f5fa;
+  --text: #f4f5fa;
+  --text-body: #cdd0dc;
+  --text-dim: #a2a7b8;
+  --text-faint: #8a8fa3;
+  --disabled: #4a4e60;
+
+  --inverse: #f1f2f8;
+  --inverse-hover: #ffffff;
+  --inverse-line: #c9ccd8;
+  --on-inverse: #12131a;
+  --on-inverse-dim: #4b4f60;
+  --good-on-inverse: #1c6b40;
+  --scrim: rgba(4, 5, 10, 0.66);
+
+  --good: #63d695;
+  --good-soft: #12281d;
+  --good-line: #1f4a33;
+  --warn-ink: #f5c27a;
+  --warn-soft: #2a2010;
+  --warn-line: #4a3716;
+  --warn-dot: #f0a341;
+  --edge-soft: #262210;
+  --edge-ink: #e3c877;
+  --danger: #ff8478;
+  --danger-soft: #2c1513;
+  --danger-line: #5a2621;
+
+  --h0: #171a24;
+  --h1: color-mix(in srgb, var(--accent-base) 22%, #151722);
+  --h2: color-mix(in srgb, var(--accent-base) 40%, #151722);
+  --h3: color-mix(in srgb, var(--accent-base) 60%, #151722);
+  --h4: color-mix(in srgb, var(--accent-base) 82%, #151722);
+  --h5: color-mix(in srgb, var(--accent-base) 80%, #ffffff);
+
+  --shadow: 0 1px 1px rgba(0, 0, 0, 0.3), 0 10px 26px -8px rgba(0, 0, 0, 0.5);
+  --shadow-md: 0 2px 4px rgba(0, 0, 0, 0.3), 0 16px 36px -8px rgba(0, 0, 0, 0.6);
+  --shadow-lg: 0 6px 14px rgba(0, 0, 0, 0.4), 0 28px 64px -12px rgba(0, 0, 0, 0.7);
+  --ring: 0 0 0 4px rgba(var(--brand-rgb), 0.34);
+}
+
+/* The few places that assumed a light page. */
+html[data-theme="dark"] .brand-mark {
+  border-color: transparent;
+}
+html[data-theme="dark"] img.hero-art,
+html[data-theme="dark"] .created-art,
+html[data-theme="dark"] .empty-mini img {
+  filter: brightness(0.92) contrast(1.02);
+}
+html[data-theme="dark"] .cell.sel {
+  border-top-color: rgba(0, 0, 0, 0.22);
+}
+html[data-theme="dark"] .locked-banner {
+  background: linear-gradient(135deg, #20224a, #171833);
+  color: #fff;
+  border: 1px solid #2f3166;
+  --on-inverse: #ffffff;
+  --inverse: #1b1c3d;
+  --on-inverse-dim: #b9bde0;
+  --good-on-inverse: #9af0b8;
+  --inverse-hover: #2a2c5c;
+  --inverse-line: #474a86;
+}

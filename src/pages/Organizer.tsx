@@ -5,6 +5,10 @@ import AvailabilityBoard from "../components/AvailabilityBoard";
 import ResultPanel from "../components/ResultPanel";
 import EmailModal from "../components/EmailModal";
 import Icon from "../components/Icon";
+import DayBand from "../components/DayBand";
+import Confetti from "../components/Confetti";
+import CountUp from "../components/CountUp";
+import { canShare, inviteLink, shareLink, success, tap } from "../lib/native";
 import InviteQR from "../components/InviteQR";
 import EditPollModal from "../components/EditPollModal";
 import DeletePollModal from "../components/DeletePollModal";
@@ -26,14 +30,15 @@ import {
 import {
   loadAdminToken,
   loadParticipant,
+  loadSeenReplies,
   removeMyPoll,
   saveAdminToken,
   saveParticipant,
+  saveSeenReplies,
 } from "../lib/adminStore";
 import { newParticipantId } from "../lib/ids";
 import { computeSchedule, type Session } from "../lib/overlap";
 import { formatRange, formatSlot, tzInfo } from "../lib/slots";
-import { weeklyRangeLabel } from "../lib/repeat";
 import { commonWindows } from "../lib/best";
 import { sessionAt } from "../lib/finalized";
 import { mergeSessions } from "../lib/ranges";
@@ -45,7 +50,8 @@ import { copyText, useToast } from "../lib/useToast";
 import { MEETING_TYPES } from "../lib/types";
 import type { MeetingType, Participant, ParticipantEmail, PollMeta } from "../lib/types";
 import waitArt from "../assets/illustrations/wait-in-line.svg";
-import { getLang, t } from "../lib/i18n";
+import { joinNames, t } from "../lib/i18n";
+import { pollDatesLabel } from "../lib/pollLabel";
 import { usePrefs } from "../lib/prefs";
 
 const DURATIONS = [
@@ -147,6 +153,12 @@ function Organizer() {
   // Ticked times sent as choices (more than the meetings per week), not locked in.
   const [optionSessions, setOptionSessions] = useState<Session[] | null>(null);
   const qrRef = useRef<HTMLDivElement>(null);
+  // Replies seen on the last visit (-1: first visit), to point out the new ones.
+  const seenAtOpen = useRef(loadSeenReplies(pollId));
+  const [participantsLoaded, setParticipantsLoaded] = useState(false);
+  const [freshDismissed, setFreshDismissed] = useState(false);
+  // Set when a time is picked in this visit, for the one-time celebration.
+  const [justLocked, setJustLocked] = useState(false);
 
   // The organizer's own availability — stored as a participant so it counts in
   // the overlap and the computed schedule, just like everyone else.
@@ -163,7 +175,10 @@ function Organizer() {
     if (!isFirebaseConfigured || !pollId || !uid) return;
     if (params.get("k")) saveAdminToken(pollId, params.get("k")!);
     const unsubA = subscribePoll(pollId, setMeta);
-    const unsubB = subscribeParticipants(pollId, setParticipants);
+    const unsubB = subscribeParticipants(pollId, (list) => {
+      setParticipants(list);
+      setParticipantsLoaded(true);
+    });
     // Only the organizer's uid can read this; others get an empty list.
     const unsubC = subscribeEmails(pollId, setEmails);
     return () => {
@@ -203,6 +218,11 @@ function Organizer() {
       availInited.current = true;
     }
   }, [participants, myId]);
+
+  // Remember how many replies the organizer has now seen (the home page counts from here).
+  useEffect(() => {
+    if (participantsLoaded && isAdmin) saveSeenReplies(pollId, participants.length);
+  }, [participantsLoaded, isAdmin, participants.length, pollId]);
 
   // Close the QR popover on an outside click.
   useEffect(() => {
@@ -363,6 +383,8 @@ function Organizer() {
   async function onUse(sessions: Session[]) {
     setChosen(sessions);
     setShowEmail(true);
+    setJustLocked(true);
+    success();
     try {
       await finalizePoll(pollId, {
         meetingName,
@@ -377,10 +399,11 @@ function Organizer() {
     }
   }
 
+  const invite = inviteLink(pollId);
   function copyInvite() {
-    const base = window.location.href.split("#")[0];
-    copyText(`${base}#/p/${pollId}`);
+    copyText(invite);
     setCopied(true);
+    tap();
     window.setTimeout(() => setCopied(false), 1600);
   }
 
@@ -404,20 +427,7 @@ function Organizer() {
   const hoursLabel = `${DateTime.fromObject({ hour: win.startHour % 24 }).toFormat("h a")} – ${DateTime.fromObject({
     hour: win.endHour % 24,
   }).toFormat("h a")}`;
-  const datesLabel =
-    meta.dateMode === "weekly"
-      ? t("{days}, every week", {
-          days: meta.weekdays
-            .map((w) => DateTime.fromObject({ weekday: w as 1 }).toFormat("ccc"))
-            .join(getLang() === "zh" ? "、" : ", "),
-        }) + `${getLang() === "zh" ? "，" : ", "}${weeklyRangeLabel(meta)}`
-      : meta.dates.length > 1
-      ? `${DateTime.fromISO(meta.dates[0]).toFormat("ccc, LLL d")} – ${DateTime.fromISO(
-          meta.dates[meta.dates.length - 1]
-        ).toFormat("ccc, LLL d")}`
-      : meta.dates.length === 1
-      ? DateTime.fromISO(meta.dates[0]).toFormat("cccc, LLL d")
-      : "";
+  const datesLabel = pollDatesLabel(meta);
 
   // Header stats.
   const zones = Array.from(new Set(participants.map((p) => p.tz)));
@@ -437,6 +447,31 @@ function Organizer() {
   const norm = (n: string) => n.trim().toLowerCase();
   const answered = new Set(participants.map((p) => norm(p.codename)));
   const waitingOn = (meta.expected ?? []).filter((n) => !answered.has(norm(n)));
+
+  // New since the last visit: the people who answered most recently.
+  const freshCount =
+    participantsLoaded && isAdmin && seenAtOpen.current >= 0
+      ? Math.max(0, participants.length - seenAtOpen.current)
+      : 0;
+  const freshNames = [...participants]
+    .sort((a, b) => b.updatedAt - a.updatedAt)
+    .slice(0, freshCount)
+    .map((p) => p.codename);
+
+  /** A nudge for people who haven't answered: the share sheet where there is one, else the clipboard. */
+  async function remind() {
+    const name = meta!.title || t("our meeting");
+    const text = meta!.deadline
+      ? t("Reminder: please add your times for {title} by {date}.", {
+          title: name,
+          date: DateTime.fromISO(meta!.deadline).toFormat("cccc, LLL d"),
+        })
+      : t("Reminder: please add your times for {title}.", { title: name });
+    tap();
+    if (canShare && (await shareLink({ title: name, text, url: invite }))) return;
+    await copyText(`${text}\n${invite}`);
+    show(t("Reminder copied. Paste it into your group chat or email."));
+  }
 
   function toggleRequired(id: string) {
     const next = requiredIds.includes(id)
@@ -501,6 +536,11 @@ function Organizer() {
             </div>
           </div>
         )}
+        {canEdit && (
+          <button type="button" className="btn btn-sm remind-btn" onClick={() => void remind()}>
+            <Icon name="bell" /> {t("Send a reminder")}
+          </button>
+        )}
       </div>
     ) : null;
 
@@ -545,6 +585,24 @@ function Organizer() {
             <Icon name={copied ? "check" : "copy"} />
             <span className="hide-narrow">{copied ? t("Copied") : t("Copy invite link")}</span>
           </button>
+          {canShare && (
+            <button
+              type="button"
+              className="icon-btn icon-btn-lg"
+              aria-label={t("Share invite link")}
+              title={t("Share invite link")}
+              onClick={() => {
+                tap();
+                void shareLink({
+                  title: meta.title || t("Meeting poll"),
+                  text: t("Mark when you're free (it shows in your own timezone, no sign-up needed):"),
+                  url: invite,
+                });
+              }}
+            >
+              <Icon name="share" size={18} />
+            </button>
+          )}
           <div className="menu-root" ref={qrRef}>
             <button
               type="button"
@@ -558,7 +616,7 @@ function Organizer() {
             {qrOpen && (
               <div className="menu menu-wide menu-pad">
                 <InviteQR
-                  url={`${window.location.href.split("#")[0]}#/p/${pollId}`}
+                  url={invite}
                   title={meta.title}
                 />
               </div>
@@ -624,6 +682,18 @@ function Organizer() {
       {isAdmin === false && (
         <div className="notice notice-warn">
           {t("You're viewing without the organizer key, so controls are disabled. Open your private organizer link to manage this poll.")}
+        </div>
+      )}
+
+      {freshCount > 0 && !freshDismissed && (
+        <div className="notice notice-info fresh-note" role="status">
+          <span className="fresh-badge">{t("+{n} new", { n: freshCount })}</span>
+          <span>
+            {t("{names} replied since your last visit.", { names: joinNames(freshNames) })}
+          </span>
+          <button type="button" className="icon-btn icon-btn-quiet" aria-label={t("Dismiss")} onClick={() => setFreshDismissed(true)}>
+            <Icon name="x" size={14} />
+          </button>
         </div>
       )}
 
@@ -716,7 +786,9 @@ function Organizer() {
             <div className="stat">
               <div className="stat-label">{t("Responses")}</div>
               <div className="stat-row">
-                <span className="stat-value">{participants.length}</span>
+                <span className="stat-value">
+                  <CountUp value={participants.length} />
+                </span>
                 <span className="avatar-stack">
                   {participants.slice(0, 6).map((p) => (
                     <span
@@ -744,7 +816,9 @@ function Organizer() {
             </div>
             <div className="stat">
               <div className="stat-label">{t("Timezones")}</div>
-              <div className="stat-value">{zones.length}</div>
+              <div className="stat-value">
+                <CountUp value={zones.length} />
+              </div>
               <div className="stat-sub">
                 {offsets.length > 1
                   ? t("{a} to {b} · {n} hours apart", {
@@ -762,11 +836,24 @@ function Organizer() {
 
         {lockedSessions.length > 0 && (
           <div className="locked-banner">
+            {justLocked && <Confetti />}
             <span className="locked-icon">
               <Icon name="check" size={18} strokeWidth={2.6} />
             </span>
             <div className="locked-text">
               <div className="locked-title">{t("Locked in: {time}", { time: lockedLabel })}</div>
+              {participants.length > 1 && (
+                <DayBand
+                  compact
+                  startMs={lockedSessions[0].startMs}
+                  people={participants.map((p) => ({
+                    id: p.id,
+                    name: p.codename,
+                    tz: p.tz,
+                    away: lockedSessions[0].missing.includes(p.id),
+                  }))}
+                />
+              )}
               <div className="locked-sub">
                 {t("Send the final time to everyone who left an email, or download a calendar invite.")}
               </div>

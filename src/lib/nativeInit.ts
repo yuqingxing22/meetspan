@@ -1,0 +1,51 @@
+import { App } from "@capacitor/app";
+import { Keyboard } from "@capacitor/keyboard";
+import { SplashScreen } from "@capacitor/splash-screen";
+import { StatusBar, Style } from "@capacitor/status-bar";
+import { isNative, routeFromUrl } from "./native";
+import { resolvedTheme, subscribePrefs } from "./prefs";
+
+/**
+ * One-time setup inside the iPhone / iPad app; does nothing on the website.
+ * `go` navigates to a MeetSpan route when an invite link is opened from
+ * Messages, Mail or a QR code while the app is installed.
+ */
+export function startNative(go: (route: string) => void): () => void {
+  if (!isNative) return () => {};
+  const root = document.documentElement;
+  root.classList.add("native");
+
+  // Status bar text: dark on the light theme, light on the dark one.
+  const paint = () =>
+    void StatusBar.setStyle({ style: resolvedTheme() === "dark" ? Style.Dark : Style.Light }).catch(() => {});
+  paint();
+  const offPrefs = subscribePrefs(paint);
+  const media = window.matchMedia("(prefers-color-scheme: dark)");
+  media.addEventListener("change", paint);
+
+  const handles: Promise<{ remove: () => Promise<void> }>[] = [
+    App.addListener("appUrlOpen", ({ url }) => {
+      const route = routeFromUrl(url);
+      if (route) go(route);
+    }),
+    // The tab bar would otherwise ride up on top of the keyboard.
+    Keyboard.addListener("keyboardWillShow", () => root.classList.add("kb-open")),
+    Keyboard.addListener("keyboardWillHide", () => root.classList.remove("kb-open")),
+  ];
+
+  // The app was opened by tapping a link while it was closed.
+  void App.getLaunchUrl()
+    .then((launch) => {
+      const route = launch?.url ? routeFromUrl(launch.url) : null;
+      if (route) go(route);
+    })
+    .catch(() => {});
+
+  void SplashScreen.hide({ fadeOutDuration: 250 }).catch(() => {});
+
+  return () => {
+    offPrefs();
+    media.removeEventListener("change", paint);
+    handles.forEach((h) => void h.then((x) => x.remove()).catch(() => {}));
+  };
+}

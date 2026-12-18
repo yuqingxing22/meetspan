@@ -62,6 +62,13 @@ export function subscribePoll(
   });
 }
 
+/** Everyone who has answered, read once (the home page's poll cards). */
+export async function getParticipants(pollId: string): Promise<Participant[]> {
+  const snap = await getDocs(participantsRef(pollId));
+  const list = snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Participant, "id">) }));
+  return list.sort((a, b) => a.updatedAt - b.updatedAt);
+}
+
 /** Live subscription to all participants. Returns an unsubscribe fn. */
 export function subscribeParticipants(
   pollId: string,

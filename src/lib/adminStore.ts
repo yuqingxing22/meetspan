@@ -96,6 +96,51 @@ export function loadParticipant(pollId: string): StoredParticipant | null {
   }
 }
 
+/** Polls this browser has answered as a guest (its saved identity per poll). */
+export function listAnsweredPolls(): { pollId: string; codename: string }[] {
+  const out: { pollId: string; codename: string }[] = [];
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key?.startsWith(PART_PREFIX)) continue;
+      const p = JSON.parse(localStorage.getItem(key) ?? "null") as StoredParticipant | null;
+      if (p?.id) out.push({ pollId: key.slice(PART_PREFIX.length), codename: p.codename });
+    }
+  } catch {
+    /* private mode */
+  }
+  return out;
+}
+
+/** Forget this browser's answer identity for a poll (e.g. the poll was deleted). */
+export function forgetParticipant(pollId: string): void {
+  try {
+    localStorage.removeItem(PART_PREFIX + pollId);
+  } catch {
+    /* ignore */
+  }
+}
+
+const SEEN_PREFIX = "meetspan.seen.";
+
+/** How many replies the organizer had seen when they last looked at this poll (-1: never looked). */
+export function loadSeenReplies(pollId: string): number {
+  try {
+    const n = Number(localStorage.getItem(SEEN_PREFIX + pollId));
+    return localStorage.getItem(SEEN_PREFIX + pollId) !== null && Number.isFinite(n) ? n : -1;
+  } catch {
+    return -1;
+  }
+}
+
+export function saveSeenReplies(pollId: string, n: number): void {
+  try {
+    localStorage.setItem(SEEN_PREFIX + pollId, String(n));
+  } catch {
+    /* ignore */
+  }
+}
+
 /** What to call this person (Settings → Preferences), used to prefill names. */
 export function loadMyName(): string {
   return getPrefs().name;

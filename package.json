@@ -12,6 +12,15 @@
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/browser": "^9.0.2",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/haptics": "^9.0.0",
+    "@capacitor/ios": "^9.2.0",
+    "@capacitor/keyboard": "^9.0.0",
+    "@capacitor/share": "^9.0.2",
+    "@capacitor/splash-screen": "^9.0.2",
+    "@capacitor/status-bar": "^9.0.2",
     "firebase": "^11.1.0",
     "luxon": "^3.5.0",
     "nanoid": "^5.0.9",
@@ -21,6 +30,8 @@
     "react-router-dom": "^6.28.0"
   },
   "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^9.2.0",
     "@types/luxon": "^3.4.2",
     "@types/react": "^18.3.17",
     "@types/react-dom": "^18.3.5",

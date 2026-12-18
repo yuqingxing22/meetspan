@@ -1,5 +1,6 @@
 import { DateTime } from "luxon";
 import Icon from "./Icon";
+import DayBand from "./DayBand";
 import { formatRange } from "../lib/slots";
 import { windowComfort, type Comfort } from "../lib/comfort";
 import type { ComputeResult, Session } from "../lib/overlap";
@@ -84,6 +85,10 @@ function OptionCard({
           style={{ width: `${(minFree / Math.max(total, 1)) * 100}%` }}
         />
       </div>
+      <DayBand
+        startMs={first.startMs}
+        people={participants.map((p) => ({ id: p.id, name: p.codename, tz: p.tz, away: missing.includes(p.id) }))}
+      />
       <div className="chips chips-sm">
         {participants.map((p) => {
           const ok = !missing.includes(p.id);

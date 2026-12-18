@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import { buildGridModel } from "../lib/slots";
+import { tick } from "../lib/native";
 
 interface Props {
   slots: number[];
@@ -55,6 +56,7 @@ export default function AvailabilityGrid({
       if (next.size !== yes.size) {
         working.current = next;
         onChange(next);
+        tick();
       }
       return;
     }
@@ -73,6 +75,7 @@ export default function AvailabilityGrid({
     working.current = nextYes;
     workingMaybe.current = nextMaybe;
     onChange(nextYes, nextMaybe);
+    tick();
   }
 
   function slotAtPoint(x: number, y: number): number | null {

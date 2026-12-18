@@ -1,0 +1,88 @@
+import { Capacitor } from "@capacitor/core";
+import { Haptics, ImpactStyle, NotificationType } from "@capacitor/haptics";
+import { Share } from "@capacitor/share";
+
+/**
+ * The thin layer between the web app and the iPhone / iPad app (Capacitor).
+ * On the website every function here quietly falls back to what a browser can
+ * do, so pages call these without checking where they run.
+ */
+export const isNative = Capacitor.isNativePlatform();
+
+/**
+ * The public site. Invite links always point here (never at the app's own
+ * capacitor:// address), so they open for people who don't have the app.
+ */
+export const SITE_URL = "https://meetspan.app/";
+
+/** Base for links to share: this page on the web, the public site inside the app. */
+export function linkBase(): string {
+  if (isNative || typeof window === "undefined") return SITE_URL;
+  return window.location.href.split("#")[0];
+}
+
+export function inviteLink(pollId: string): string {
+  return `${linkBase()}#/p/${pollId}`;
+}
+
+export function organizerLink(pollId: string, token: string): string {
+  return `${linkBase()}#/o/${pollId}?k=${token}`;
+}
+
+/** Pull a MeetSpan route ("/p/abc", "/o/abc?k=…") out of a link opened from outside the app. */
+export function routeFromUrl(url: string): string | null {
+  try {
+    const u = new URL(url);
+    if (u.hash.startsWith("#/")) return u.hash.slice(1);
+    // meetspan://p/abc and https://meetspan.app/p/abc
+    const path = u.protocol === "meetspan:" ? `/${u.host}${u.pathname}` : u.pathname;
+    const m = path.match(/^\/(p|o)\/([\w-]+)/);
+    return m ? `/${m[1]}/${m[2]}${u.search}` : null;
+  } catch {
+    return null;
+  }
+}
+
+function reducedMotion(): boolean {
+  return typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+}
+
+/** A light tick, e.g. each block painted or a switch flipped. */
+export function tick(): void {
+  if (isNative) void Haptics.selectionChanged().catch(() => {});
+}
+
+/** A soft tap for a button that commits something. */
+export function tap(): void {
+  if (isNative) void Haptics.impact({ style: ImpactStyle.Light }).catch(() => {});
+}
+
+/** The "done" buzz: poll created, time locked in. */
+export function success(): void {
+  if (isNative) void Haptics.notification({ type: NotificationType.Success }).catch(() => {});
+  else if (!reducedMotion()) navigator.vibrate?.(12);
+}
+
+export const canShare =
+  isNative || (typeof navigator !== "undefined" && typeof navigator.share === "function");
+
+/**
+ * Open the system share sheet. Resolves false when there is none (desktop
+ * browsers), so the caller can show its own menu.
+ */
+export async function shareLink(opts: { title: string; text: string; url: string }): Promise<boolean> {
+  try {
+    if (isNative) {
+      await Share.share({ title: opts.title, text: opts.text, url: opts.url, dialogTitle: opts.title });
+      return true;
+    }
+    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+      await navigator.share(opts);
+      return true;
+    }
+  } catch {
+    // Closing the sheet is not an error.
+    return true;
+  }
+  return false;
+}

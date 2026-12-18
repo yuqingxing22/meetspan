@@ -8,6 +8,8 @@ import { MEETING_TYPES, type MeetingType } from "./types";
  */
 export type Accent = "indigo" | "blue" | "teal" | "violet" | "rose";
 export type TextSize = "sm" | "md" | "lg" | "xl";
+/** "auto" follows the device's light or dark appearance. */
+export type Theme = "auto" | "light" | "dark";
 /** "auto" follows the language: 12-hour in English, 24-hour in Chinese. */
 export type Clock = "auto" | "12" | "24";
 
@@ -47,6 +49,7 @@ export interface Prefs {
   /** What to call the user: the default organizer name and answer name. */
   name: string;
   accent: Accent;
+  theme: Theme;
   textSize: TextSize;
   clock: Clock;
   /** First day of the week in calendars: 0 = Sunday, 1 = Monday. */
@@ -71,6 +74,7 @@ export const MAX_TEMPLATE_TEXT = 2500;
 export const DEFAULT_PREFS: Prefs = {
   name: "",
   accent: "indigo",
+  theme: "auto",
   textSize: "md",
   clock: "auto",
   weekStart: 0,
@@ -95,6 +99,7 @@ export function cleanPrefs(raw: unknown): Prefs {
   return {
     name: str(r.name, 80),
     accent: ACCENTS.includes(r.accent as Accent) ? (r.accent as Accent) : DEFAULT_PREFS.accent,
+    theme: r.theme === "light" || r.theme === "dark" ? r.theme : "auto",
     textSize: TEXT_SIZES.includes(r.textSize as TextSize) ? (r.textSize as TextSize) : DEFAULT_PREFS.textSize,
     clock: r.clock === "12" || r.clock === "24" ? r.clock : "auto",
     weekStart: r.weekStart === 1 ? 1 : 0,
@@ -176,6 +181,8 @@ export function setPrefs(patch: Partial<Prefs>, opts: { fromAccount?: boolean } 
     /* private mode: settings last for this visit */
   }
   applyPrefs(current);
+  listeners.forEach((fn) => fn(current, !!opts.fromAccount));
+}
 
 // Settings changed in another tab (e.g. a template added in Settings while an
 // email draft is open) show up here too.
@@ -190,8 +197,6 @@ if (typeof window !== "undefined") {
     applyPrefs(current);
     listeners.forEach((fn) => fn(current, true));
   });
-}
-  listeners.forEach((fn) => fn(current, !!opts.fromAccount));
 }
 
 export function subscribePrefs(fn: Listener): () => void {
@@ -217,12 +222,29 @@ export function rememberCustomHours(h: CustomHours): void {
   setPrefs({ customHours: withCustomHours(current.customHours, h) });
 }
 
-/** Theme colour and text size live on <html> as data attributes (see styles.css). */
+/** Theme colour, light/dark and text size live on <html> as data attributes (see styles.css). */
 export function applyPrefs(p: Prefs): void {
   if (typeof document === "undefined") return;
   const el = document.documentElement;
   el.dataset.accent = p.accent;
   el.dataset.textsize = p.textSize;
+  const dark = p.theme === "dark" || (p.theme === "auto" && systemDark());
+  el.dataset.theme = dark ? "dark" : "light";
+  // The browser chrome (and the iOS status bar area) follows the page.
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#0e0f15" : "#f7f7fb");
+}
+
+function systemDark(): boolean {
+  return typeof window !== "undefined" && !!window.matchMedia?.("(prefers-color-scheme: dark)").matches;
+}
+
+/** Light or dark, as shown right now. */
+export function resolvedTheme(): "light" | "dark" {
+  return current.theme === "dark" || (current.theme === "auto" && systemDark()) ? "dark" : "light";
 }
 
 applyPrefs(current);
+// "Automatic" follows the device when it switches at sunset.
+if (typeof window !== "undefined") {
+  window.matchMedia?.("(prefers-color-scheme: dark)").addEventListener?.("change", () => applyPrefs(current));
+}
