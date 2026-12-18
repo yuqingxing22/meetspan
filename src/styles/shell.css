@@ -1504,3 +1504,28 @@ html[data-theme="dark"] .day-tab.on .day-tab-dot {
   text-underline-offset: 3px;
   cursor: pointer;
 }
+
+/* ---------- Create in Google Calendar (confirmation dialog) ---------- */
+.gcal-box .btn {
+  margin-top: 10px;
+}
+.check-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 14.5px;
+  color: var(--ink);
+  cursor: pointer;
+}
+.check-row input {
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  accent-color: var(--brand);
+}
+.gcal-done {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 0;
+}

@@ -108,22 +108,24 @@ function loadGis(): Promise<void> {
   return gisLoading;
 }
 
-let cached: { token: string; expires: number } | null = null;
+/** One token per permission, in memory only. */
+const tokens = new Map<string, { token: string; expires: number }>();
 
-/** A free/busy access token; opens Google's consent popup when needed. */
-async function getToken(): Promise<string> {
+/** An access token for `scope`; opens Google's consent popup when needed. */
+async function getToken(scope: string = SCOPE): Promise<string> {
+  const cached = tokens.get(scope);
   if (cached && cached.expires > Date.now() + 60_000) return cached.token;
   await loadGis();
   return new Promise((resolve, reject) => {
     const client = window.google!.accounts.oauth2.initTokenClient({
       client_id: CLIENT_ID,
-      scope: SCOPE,
+      scope,
       callback: (r) => {
         if (!r.access_token) {
           reject(new Error(r.error || "No access"));
           return;
         }
-        cached = { token: r.access_token, expires: Date.now() + (r.expires_in ?? 3600) * 1000 };
+        tokens.set(scope, { token: r.access_token, expires: Date.now() + (r.expires_in ?? 3600) * 1000 });
         resolve(r.access_token);
       },
       error_callback: (e) => reject(Object.assign(new Error(e.message || "Cancelled"), { code: e.type })),
@@ -142,7 +144,7 @@ async function fetchBusy(token: string, timeMin: number, timeMax: number): Promi
       items: [{ id: "primary" }],
     }),
   });
-  if (res.status === 401) cached = null;
+  if (res.status === 401) tokens.delete(SCOPE);
   if (!res.ok) throw new Error(`Google Calendar error ${res.status}`);
   const data = (await res.json()) as {
     calendars?: Record<string, { busy?: { start: string; end: string }[]; errors?: unknown[] }>;
@@ -179,4 +181,106 @@ export async function importFromGoogleCalendar(
     weeks,
     weekOf: weekly ? DateTime.fromMillis(timeMin, { zone: tz }).startOf("week").toISODate()! : undefined,
   };
+}
+
+// ---- Create the meeting in Google Calendar, with a Meet link ----------------
+
+/**
+ * "Create in Google Calendar": put the confirmed meeting into the organizer's
+ * own Google Calendar with a Google Meet link, and let Google email the
+ * invitation to the guests who left an address.
+ *
+ * This needs a permission Google classes as sensitive, so the feature stays
+ * off until Google has verified the app for it (see
+ * ops/MeetSpan-Google-verification-Meet.md). Turn it on with VITE_GOOGLE_MEET=1.
+ */
+const EVENTS_SCOPE = "https://www.googleapis.com/auth/calendar.events.owned";
+
+export const isMeetConfigured =
+  isCalendarImportConfigured && String(import.meta.env.VITE_GOOGLE_MEET ?? "").trim() === "1";
+
+export interface EventInput {
+  title: string;
+  description: string;
+  /** IANA zone the times are anchored to (matters for weekly meetings across daylight-saving changes). */
+  tz: string;
+  startMs: number;
+  endMs: number;
+  /** Guests to invite; Google emails them. */
+  attendees: string[];
+  /** An RRULE line for a weekly meeting, e.g. "RRULE:FREQ=WEEKLY;COUNT=10". */
+  recur?: string;
+  /** The organizer's own link (Zoom…), used as the location when no Meet link is made. */
+  location?: string;
+}
+
+/** The request body for Calendar's events.insert. `meet` asks Google for a new Meet link. */
+export function eventBody(e: EventInput, meet: { requestId: string } | { copy: unknown } | null): Record<string, unknown> {
+  const at = (ms: number) => ({
+    dateTime: DateTime.fromMillis(ms, { zone: e.tz }).toISO({ suppressMilliseconds: true }),
+    timeZone: e.tz,
+  });
+  return {
+    summary: e.title,
+    description: e.description,
+    start: at(e.startMs),
+    end: at(e.endMs),
+    ...(e.attendees.length ? { attendees: e.attendees.map((email) => ({ email })) } : {}),
+    ...(e.recur ? { recurrence: [e.recur] } : {}),
+    ...(e.location ? { location: e.location } : {}),
+    ...(meet && "requestId" in meet
+      ? { conferenceData: { createRequest: { requestId: meet.requestId, conferenceSolutionKey: { type: "hangoutsMeet" } } } }
+      : meet
+      ? { conferenceData: meet.copy }
+      : {}),
+  };
+}
+
+interface CreatedEvent {
+  htmlLink?: string;
+  hangoutLink?: string;
+  conferenceData?: { entryPoints?: { entryPointType?: string; uri?: string }[] };
+}
+
+export interface CreatedMeeting {
+  /** The Meet address, when one was made. */
+  meetLink: string;
+  /** Each event's page in Google Calendar. */
+  eventLinks: string[];
+}
+
+/**
+ * Create one calendar event per session. With `withMeet`, the first event
+ * gets a new Meet link and the others share it, so a meeting that happens
+ * twice a week has one room.
+ */
+export async function createGoogleCalendarEvents(events: EventInput[], withMeet: boolean): Promise<CreatedMeeting> {
+  const token = await getToken(EVENTS_SCOPE);
+  const out: CreatedMeeting = { meetLink: "", eventLinks: [] };
+  let conference: unknown = null;
+  for (const [i, e] of events.entries()) {
+    const meet = !withMeet
+      ? null
+      : conference
+      ? { copy: conference }
+      : { requestId: `meetspan-${e.startMs}-${Date.now().toString(36)}-${i}` };
+    const res = await fetch(
+      // sendUpdates=all: Google emails every guest, not only those outside Google Calendar.
+      "https://www.googleapis.com/calendar/v3/calendars/primary/events?conferenceDataVersion=1&sendUpdates=all",
+      {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify(eventBody(e, meet)),
+      }
+    );
+    if (res.status === 401) tokens.delete(EVENTS_SCOPE);
+    if (!res.ok) throw new Error(`Google Calendar error ${res.status}`);
+    const data = (await res.json()) as CreatedEvent;
+    if (data.htmlLink) out.eventLinks.push(data.htmlLink);
+    const link =
+      data.hangoutLink ?? data.conferenceData?.entryPoints?.find((p) => p.entryPointType === "video")?.uri ?? "";
+    if (link && !out.meetLink) out.meetLink = link;
+    if (withMeet && !conference && data.conferenceData) conference = data.conferenceData;
+  }
+  return out;
 }

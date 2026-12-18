@@ -8,6 +8,8 @@ import type { MeetingType, Participant, PollMeta } from "../lib/types";
 import { getLang, t as tr, type Lang } from "../lib/i18n";
 import { usePrefs } from "../lib/prefs";
 import { canAddToCalendar } from "../lib/native";
+import { isMeetConfigured } from "../lib/gcal";
+import GoogleMeetBox from "./GoogleMeetBox";
 import { addSessionsToCalendar } from "../lib/nativeCalendar";
 
 interface Props {
@@ -24,6 +26,8 @@ interface Props {
   options?: boolean;
   /** One of the organizer's own templates to start with (Settings → Email templates). */
   templateId?: string | null;
+  /** Save a Meet link made here onto the poll. */
+  onMeetLink?: (link: string) => void;
   onClose: () => void;
 }
 
@@ -53,6 +57,7 @@ export default function EmailModal({
   recipientEmails,
   options = false,
   templateId = null,
+  onMeetLink,
   onClose,
 }: Props) {
   const { show, node } = useToast();
@@ -275,6 +280,18 @@ export default function EmailModal({
           {tr("Gmail and Outlook open in your browser and work on any computer. “Mail app” opens your device’s default email program — {tip} If nothing opens, just copy the email above.", { tip: mailTip })}
         </p>
 
+        {!options && isMeetConfigured && (
+          <>
+            <div className="divider" />
+            <GoogleMeetBox
+              meta={meta}
+              meetingName={meetingName || meta.title || tr("Meeting")}
+              sessions={sessions}
+              emails={emails}
+              onMeetLink={onMeetLink}
+            />
+          </>
+        )}
         <div className="divider" />
         {options ? (
           <p className="hint" style={{ margin: 0 }}>

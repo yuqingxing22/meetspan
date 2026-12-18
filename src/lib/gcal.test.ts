@@ -28,3 +28,37 @@ describe("calendar import helpers", () => {
     expect(moved - nine).toBe(21 * 86_400_000 + h);
   });
 });
+
+describe("eventBody", () => {
+  const base = {
+    title: "Sync",
+    description: "Scheduled with MeetSpan.",
+    tz: "America/Los_Angeles",
+    startMs: Date.UTC(2026, 9, 14, 16, 0),
+    endMs: Date.UTC(2026, 9, 14, 17, 0),
+    attendees: ["mei@example.com"],
+  };
+
+  it("anchors the time to the organizer's timezone and asks for a Meet link", async () => {
+    const { eventBody } = await import("./gcal");
+    const body = eventBody(base, { requestId: "r1" }) as Record<string, never>;
+    expect(body.start).toEqual({ dateTime: "2026-10-14T09:00:00-07:00", timeZone: "America/Los_Angeles" });
+    expect(body.attendees).toEqual([{ email: "mei@example.com" }]);
+    expect(body.conferenceData).toEqual({
+      createRequest: { requestId: "r1", conferenceSolutionKey: { type: "hangoutsMeet" } },
+    });
+  });
+
+  it("repeats weekly, reuses a Meet room, and leaves out what isn't set", async () => {
+    const { eventBody } = await import("./gcal");
+    const room = { conferenceId: "abc" };
+    const weekly = eventBody({ ...base, attendees: [], recur: "RRULE:FREQ=WEEKLY;COUNT=10" }, { copy: room }) as Record<string, never>;
+    expect(weekly.recurrence).toEqual(["RRULE:FREQ=WEEKLY;COUNT=10"]);
+    expect(weekly.conferenceData).toBe(room);
+    expect(weekly.attendees).toBeUndefined();
+    const plain = eventBody({ ...base, location: "https://zoom.us/j/1" }, null) as Record<string, never>;
+    expect(plain.conferenceData).toBeUndefined();
+    expect(plain.location).toBe("https://zoom.us/j/1");
+  });
+});
+

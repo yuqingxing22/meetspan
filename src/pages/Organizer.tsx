@@ -1119,6 +1119,11 @@ function Organizer() {
           sessions={lockedSessions}
           participants={participants}
           recipientEmails={emails.map((e) => e.email)}
+          onMeetLink={(link) =>
+            void updatePoll(pollId, { meetingLink: link }).catch((e) =>
+              show(t("Couldn't update: {msg}", { msg: (e as Error).message }))
+            )
+          }
           onClose={() => setShowEmail(false)}
         />
       )}
