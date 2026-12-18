@@ -10,11 +10,34 @@ import { Share } from "@capacitor/share";
 export const isNative = Capacitor.isNativePlatform();
 
 /**
- * Google sign-in and Google Calendar import use a browser popup, which the
- * app's web view can't open. The first app version works without an account
- * (like a visitor who never signs in on the web); these stay web-only.
+ * Google Calendar import and "Create in Google Calendar" open Google's own
+ * popup, which the app's web view can't show: they stay on the website.
  */
-export const googleAvailable = !isNative;
+export const canUseGooglePopups = !isNative;
+
+const flag = (v: unknown) => String(v ?? "").trim() === "1";
+const text = (v: unknown) =>
+  String(v ?? "")
+    .replace(/^\s*VITE_[A-Z0-9_]*=\s*/, "")
+    .trim();
+
+/** The iOS OAuth client of the Firebase project (from GoogleService-Info.plist, CLIENT_ID). Not a secret. */
+export const GOOGLE_IOS_CLIENT_ID = text(import.meta.env.VITE_GOOGLE_IOS_CLIENT_ID);
+
+/**
+ * Which sign-in buttons exist here. On the website Google always works, and
+ * Apple once its web setup is done (VITE_APPLE_SIGNIN_WEB=1). In the app both
+ * are native and switched on together (VITE_APP_SIGNIN=1 in .env.ios) when the
+ * Apple capability and the Firebase providers are in place: Apple's rules
+ * want Sign in with Apple next to Google, never Google alone.
+ */
+export const signInOptions = {
+  google: isNative ? flag(import.meta.env.VITE_APP_SIGNIN) && GOOGLE_IOS_CLIENT_ID !== "" : true,
+  apple: isNative
+    ? flag(import.meta.env.VITE_APP_SIGNIN) && GOOGLE_IOS_CLIENT_ID !== ""
+    : flag(import.meta.env.VITE_APPLE_SIGNIN_WEB),
+};
+export const canSignIn = signInOptions.google || signInOptions.apple;
 
 /**
  * The public site. Invite links always point here (never at the app's own
@@ -131,3 +154,13 @@ export async function addToCalendar(
   if (saved > 0) success();
   return saved;
 }
+
+/** Native sign-in sheets (ios/App/App/CapacitorView.swift, MeetSpanAuthPlugin). */
+interface AuthPlugin {
+  apple(opts: { hashedNonce: string }): Promise<{ idToken: string; authorizationCode?: string; givenName?: string }>;
+  google(opts: { clientId: string }): Promise<{ idToken: string }>;
+}
+const MeetSpanAuth = registerPlugin<AuthPlugin>("MeetSpanAuth");
+
+export const nativeAppleSignIn = (hashedNonce: string) => MeetSpanAuth.apple({ hashedNonce });
+export const nativeGoogleSignIn = () => MeetSpanAuth.google({ clientId: GOOGLE_IOS_CLIENT_ID });

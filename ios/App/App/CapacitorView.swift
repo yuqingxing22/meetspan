@@ -2,6 +2,8 @@ import SwiftUI
 import Capacitor
 import EventKit
 import EventKitUI
+import AuthenticationServices
+import CryptoKit
 
 public struct CapacitorView: UIViewControllerRepresentable {
     public func makeUIViewController(context: Context) -> CAPBridgeViewController {
@@ -15,6 +17,7 @@ public struct CapacitorView: UIViewControllerRepresentable {
 class MeetSpanViewController: CAPBridgeViewController {
     override open func capacitorDidLoad() {
         bridge?.registerPluginInstance(MeetSpanCalendarPlugin())
+        bridge?.registerPluginInstance(MeetSpanAuthPlugin())
     }
 }
 
@@ -93,3 +96,161 @@ public class MeetSpanCalendarPlugin: CAPPlugin, CAPBridgedPlugin, EKEventEditVie
         pending = nil
     }
 }
+
+/// Sign-in for the app: Sign in with Apple, and Google through the system's
+/// sign-in sheet. Both hand an ID token back to the web code, which signs in
+/// to Firebase with it (src/lib/signin.ts). No Google or Firebase SDK is
+/// bundled; MeetSpan asks each provider only for the person's name and email.
+@objc(MeetSpanAuthPlugin)
+public class MeetSpanAuthPlugin: CAPPlugin, CAPBridgedPlugin, ASAuthorizationControllerDelegate,
+    ASAuthorizationControllerPresentationContextProviding, ASWebAuthenticationPresentationContextProviding {
+    public let identifier = "MeetSpanAuthPlugin"
+    public let jsName = "MeetSpanAuth"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "apple", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "google", returnType: CAPPluginReturnPromise)
+    ]
+
+    private var appleCall: CAPPluginCall?
+    private var webSession: ASWebAuthenticationSession?
+
+    private var anchor: ASPresentationAnchor {
+        bridge?.viewController?.view.window ?? ASPresentationAnchor()
+    }
+
+    public func presentationAnchor(for controller: ASAuthorizationController) -> ASPresentationAnchor { anchor }
+    public func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor { anchor }
+
+    // MARK: Apple
+
+    /// `hashedNonce` is the SHA-256 (hex) of a random string the web code keeps; Firebase checks the pair.
+    @objc func apple(_ call: CAPPluginCall) {
+        let request = ASAuthorizationAppleIDProvider().createRequest()
+        request.requestedScopes = [.fullName, .email]
+        request.nonce = call.getString("hashedNonce")
+        DispatchQueue.main.async {
+            let controller = ASAuthorizationController(authorizationRequests: [request])
+            controller.delegate = self
+            controller.presentationContextProvider = self
+            self.appleCall = call
+            controller.performRequests()
+        }
+    }
+
+    public func authorizationController(controller: ASAuthorizationController, didCompleteWithAuthorization authorization: ASAuthorization) {
+        defer { appleCall = nil }
+        guard let credential = authorization.credential as? ASAuthorizationAppleIDCredential,
+              let tokenData = credential.identityToken,
+              let idToken = String(data: tokenData, encoding: .utf8) else {
+            appleCall?.reject("Apple did not return a sign-in token")
+            return
+        }
+        var result: [String: Any] = ["idToken": idToken]
+        if let codeData = credential.authorizationCode, let code = String(data: codeData, encoding: .utf8) {
+            result["authorizationCode"] = code
+        }
+        // Apple gives the name only the first time someone signs in to this app.
+        if let given = credential.fullName?.givenName { result["givenName"] = given }
+        appleCall?.resolve(result)
+    }
+
+    public func authorizationController(controller: ASAuthorizationController, didCompleteWithError error: Error) {
+        let cancelled = (error as? ASAuthorizationError)?.code == .canceled
+        appleCall?.reject(error.localizedDescription, cancelled ? "cancelled" : "failed")
+        appleCall = nil
+    }
+
+    // MARK: Google
+
+    /// Google's sign-in page in the system sheet (authorization code with PKCE,
+    /// the flow Google documents for installed apps). `clientId` is the iOS
+    /// OAuth client of the Firebase project; its reversed form is the callback scheme.
+    @objc func google(_ call: CAPPluginCall) {
+        guard let clientId = call.getString("clientId"), clientId.hasSuffix(".apps.googleusercontent.com") else {
+            call.reject("Google sign-in isn't set up")
+            return
+        }
+        let scheme = "com.googleusercontent.apps." + clientId.replacingOccurrences(of: ".apps.googleusercontent.com", with: "")
+        let redirect = "\(scheme):/oauth2redirect"
+        let verifier = Self.randomToken()
+        let challenge = Self.base64url(Data(SHA256.hash(data: Data(verifier.utf8))))
+
+        var parts = URLComponents(string: "https://accounts.google.com/o/oauth2/v2/auth")!
+        parts.queryItems = [
+            URLQueryItem(name: "client_id", value: clientId),
+            URLQueryItem(name: "redirect_uri", value: redirect),
+            URLQueryItem(name: "response_type", value: "code"),
+            URLQueryItem(name: "scope", value: "openid email profile"),
+            URLQueryItem(name: "code_challenge", value: challenge),
+            URLQueryItem(name: "code_challenge_method", value: "S256"),
+            URLQueryItem(name: "prompt", value: "select_account")
+        ]
+        guard let url = parts.url else {
+            call.reject("Couldn't build the Google sign-in address")
+            return
+        }
+
+        DispatchQueue.main.async {
+            let session = ASWebAuthenticationSession(url: url, callbackURLScheme: scheme) { callback, error in
+                self.webSession = nil
+                if let error = error {
+                    let cancelled = (error as? ASWebAuthenticationSessionError)?.code == .canceledLogin
+                    call.reject(error.localizedDescription, cancelled ? "cancelled" : "failed")
+                    return
+                }
+                guard let callback = callback,
+                      let code = URLComponents(url: callback, resolvingAgainstBaseURL: false)?
+                        .queryItems?.first(where: { $0.name == "code" })?.value else {
+                    call.reject("Google did not return a sign-in code")
+                    return
+                }
+                self.exchange(code: code, clientId: clientId, redirect: redirect, verifier: verifier, call: call)
+            }
+            session.presentationContextProvider = self
+            self.webSession = session
+            if !session.start() {
+                self.webSession = nil
+                call.reject("Couldn't open Google sign-in")
+            }
+        }
+    }
+
+    /// Trade the one-time code for an ID token. An iOS client has no secret; the PKCE verifier proves it's us.
+    private func exchange(code: String, clientId: String, redirect: String, verifier: String, call: CAPPluginCall) {
+        var request = URLRequest(url: URL(string: "https://oauth2.googleapis.com/token")!)
+        request.httpMethod = "POST"
+        request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+        var form = URLComponents()
+        form.queryItems = [
+            URLQueryItem(name: "grant_type", value: "authorization_code"),
+            URLQueryItem(name: "code", value: code),
+            URLQueryItem(name: "client_id", value: clientId),
+            URLQueryItem(name: "redirect_uri", value: redirect),
+            URLQueryItem(name: "code_verifier", value: verifier)
+        ]
+        request.httpBody = form.percentEncodedQuery?.data(using: .utf8)
+        URLSession.shared.dataTask(with: request) { data, _, error in
+            guard error == nil, let data = data,
+                  let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let idToken = json["id_token"] as? String else {
+                call.reject("Google sign-in didn't finish. Please try again.")
+                return
+            }
+            call.resolve(["idToken": idToken])
+        }.resume()
+    }
+
+    private static func randomToken() -> String {
+        var bytes = [UInt8](repeating: 0, count: 32)
+        _ = SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes)
+        return base64url(Data(bytes))
+    }
+
+    private static func base64url(_ data: Data) -> String {
+        data.base64EncodedString()
+            .replacingOccurrences(of: "+", with: "-")
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "=", with: "")
+    }
+}
+

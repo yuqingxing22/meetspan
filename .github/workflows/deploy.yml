@@ -40,6 +40,7 @@ jobs:
           VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
           VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
           VITE_GOOGLE_MEET: ${{ vars.VITE_GOOGLE_MEET }}
+          VITE_APPLE_SIGNIN_WEB: ${{ vars.VITE_APPLE_SIGNIN_WEB }}
           VITE_MAILER_URL: ${{ vars.VITE_MAILER_URL }}
       - uses: actions/upload-pages-artifact@v3
         with:

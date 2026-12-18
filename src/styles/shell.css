@@ -1529,3 +1529,80 @@ html[data-theme="dark"] .day-tab.on .day-tab-dot {
   gap: 10px;
   margin-bottom: 0;
 }
+
+/* ---------- Account (Settings) and sign-in buttons ---------- */
+.signin-buttons {
+  display: grid;
+  gap: 10px;
+  max-width: 340px;
+}
+.signin-btn {
+  height: 48px;
+  font-size: 16px;
+  font-weight: 600;
+  gap: 10px;
+  border-radius: 12px;
+}
+/* Apple's guidelines: black on light backgrounds, white on dark ones. */
+.signin-apple,
+.signin-apple:hover {
+  background: #000;
+  border-color: #000;
+  color: #fff;
+}
+html[data-theme="dark"] .signin-apple,
+html[data-theme="dark"] .signin-apple:hover {
+  background: #fff;
+  border-color: #fff;
+  color: #000;
+}
+.signin-google,
+.signin-google:hover {
+  background: #fff;
+  border-color: #dadce0;
+  color: #1f1f1f;
+}
+html[data-theme="dark"] .signin-google,
+html[data-theme="dark"] .signin-google:hover {
+  background: #131314;
+  border-color: #8e918f;
+  color: #e3e3e3;
+}
+.account-who {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 6px 0 4px;
+}
+.account-who .account-photo,
+.account-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  font-size: 17px;
+}
+.account-lines {
+  display: grid;
+  min-width: 0;
+}
+.account-lines b {
+  font-weight: 620;
+  color: var(--ink);
+}
+.account-lines span {
+  font-size: 13.5px;
+  color: var(--text-dim);
+  overflow-wrap: anywhere;
+}
+.account-note {
+  display: block;
+  margin-top: 12px;
+}
+.delete-list {
+  margin: 0 0 12px;
+  padding-left: 20px;
+  font-size: 14.5px;
+  color: var(--text-body);
+  display: grid;
+  gap: 4px;
+}

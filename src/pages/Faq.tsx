@@ -13,7 +13,7 @@ const EN: Item[] = [
   },
   {
     q: "Do I need an account?",
-    a: ["No. You can create a poll and reply to one without signing up. You can even save your usual weekly times and your settings without one, under Settings (they stay in this browser). Signing in with Google is optional: it lets you find your polls, usual times and settings on other devices."],
+    a: ["No. You can create a poll and reply to one without signing up. You can even save your usual weekly times and your settings without one, under Settings (they stay in this browser). Signing in (with Google, or with Apple where it’s offered) is optional: it lets you find your polls, usual times and settings on other devices. You can delete the account again at any time under Settings → Account."],
   },
   {
     q: "How do I create a poll and invite people?",
@@ -73,7 +73,7 @@ const EN: Item[] = [
   },
   {
     q: "How do I delete a poll or my data?",
-    a: ["Closing a poll stops new replies but doesn’t remove it. To delete a poll for good, open your organizer page, click the delete (trash) button next to the settings button and confirm by typing “delete”: the poll, everyone’s replies and any email addresses they left are removed. To delete several polls at once, use Settings → Your polls. For anything else, or if you can’t open the organizer page, write to privacy@meetspan.app with the poll’s invite link. Since anyone with that link could ask, we first check that you’re the organizer (for example, that you created the poll while signed in with Google using the email you write from). To remove only your own reply, tell us the name or email address you used."],
+    a: ["Closing a poll stops new replies but doesn’t remove it. To delete a poll for good, open your organizer page, click the delete (trash) button next to the settings button and confirm by typing “delete”: the poll, everyone’s replies and any email addresses they left are removed. To delete several polls at once, use Settings → Your polls. If you signed in, Settings → Account → Delete account removes everything at once: your polls, your replies in other people’s polls, your schedule and settings, and the account. For anything else, or if you can’t open the organizer page, write to privacy@meetspan.app with the poll’s invite link. Since anyone with that link could ask, we first check that you’re the organizer (for example, that you created the poll while signed in with Google using the email you write from). To remove only your own reply, tell us the name or email address you used."],
   },
   {
     q: "Can I change the email MeetSpan drafts?",
@@ -92,7 +92,7 @@ const ZH: Item[] = [
   },
   {
     q: "需要注册账号吗？",
-    a: ["不需要。创建排期和回复排期都不用注册。在“设置”里保存每周常用时间和个人设置也不需要账号（它们保存在当前浏览器里）。用 Google 登录是可选的：登录后可以在其他设备上找回自己的排期、常用时间和设置。"],
+    a: ["不需要。创建排期和回复排期都不用注册。在“设置”里保存每周常用时间和个人设置也不需要账号（它们保存在当前浏览器里）。登录（用 Google，或在提供的地方用 Apple）是可选的：登录后可以在其他设备上找回自己的排期、常用时间和设置。之后随时可以在“设置 → 账号”里删除账号。"],
   },
   {
     q: "怎么创建排期并邀请大家？",
@@ -152,7 +152,7 @@ const ZH: Item[] = [
   },
   {
     q: "怎么删除排期或我的数据？",
-    a: ["关闭排期只是停止接收新回复，并不会删除它。要永久删除排期，请打开你的组织者页面，点设置按钮旁边的删除（垃圾桶）按钮，输入“删除”确认：排期、大家的回复和留下的邮箱都会被删除。想一次删除多个排期，可以用“设置 → 我的排期”。其他情况，或者打不开组织者页面时，请发邮件到 privacy@meetspan.app，附上排期的邀请链接。因为拿到这个链接的人都可以来信，我们会先确认你是组织者（比如你创建时用 Google 登录过，而且来信邮箱就是那个 Google 邮箱）。如果只想删除自己填的回复，告诉我们你当时用的名字或邮箱即可。"],
+    a: ["关闭排期只是停止接收新回复，并不会删除它。要永久删除排期，请打开你的组织者页面，点设置按钮旁边的删除（垃圾桶）按钮，输入“删除”确认：排期、大家的回复和留下的邮箱都会被删除。想一次删除多个排期，可以用“设置 → 我的排期”。如果你登录过，“设置 → 账号 → 删除账号”可以一次删除全部内容：你的排期、你在别人排期里的回复、常用时间和设置，以及账号本身。其他情况，或者打不开组织者页面时，请发邮件到 privacy@meetspan.app，附上排期的邀请链接。因为拿到这个链接的人都可以来信，我们会先确认你是组织者（比如你创建时用 Google 登录过，而且来信邮箱就是那个 Google 邮箱）。如果只想删除自己填的回复，告诉我们你当时用的名字或邮箱即可。"],
   },
   {
     q: "可以修改 MeetSpan 起草的邮件吗？",

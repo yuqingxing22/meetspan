@@ -52,3 +52,18 @@ export async function deletePoll(pollId: string, organizerToken: string | null):
     throw new Error(data.error ?? `Could not delete (${res.status})`);
   }
 }
+
+/**
+ * Delete the signed-in account with everything tied to it: polls, replies,
+ * schedule, settings, and the account itself. `knownPollIds` are polls this
+ * device remembers answering (a fallback for finding the replies).
+ */
+export async function deleteAccountOnServer(knownPollIds: string[]): Promise<void> {
+  const res = await call("/delete-account", { pollIds: knownPollIds });
+  if (!res) throw new Error("Deleting isn't set up yet.");
+  if (!res.ok) {
+    const data = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(data.error ?? `Could not delete (${res.status})`);
+  }
+}
+

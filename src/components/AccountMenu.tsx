@@ -8,7 +8,8 @@ import {
   subscribeUser,
 } from "../firebase";
 import { t } from "../lib/i18n";
-import { googleAvailable } from "../lib/native";
+import { Link } from "react-router-dom";
+import { canSignIn, isNative, signInOptions } from "../lib/native";
 
 /**
  * Topbar account control. Everyone starts anonymous (no sign-in needed); this
@@ -21,7 +22,7 @@ export default function AccountMenu() {
 
   useEffect(() => subscribeUser(setUser), []);
 
-  if (!isFirebaseConfigured || !user || !googleAvailable) return null;
+  if (!isFirebaseConfigured || !user || !canSignIn) return null;
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
@@ -33,7 +34,8 @@ export default function AccountMenu() {
       // Closing the popup is not an error worth shouting about.
       if (
         code !== "auth/popup-closed-by-user" &&
-        code !== "auth/cancelled-popup-request"
+        code !== "auth/cancelled-popup-request" &&
+        code !== "cancelled"
       ) {
         setErr(code || t("Sign-in failed"));
       }
@@ -41,6 +43,18 @@ export default function AccountMenu() {
       setBusy(false);
     }
   };
+
+  // With more than one way to sign in (or inside the app), the choice lives in Settings → Account.
+  if (user.isAnonymous && (isNative || signInOptions.apple)) {
+    return (
+      <div className="account">
+        <Link to="/settings" className="btn btn-sm" aria-label={t("Sign in")} title={t("Optional: keep your polls across devices")}>
+          <Icon name="user" />
+          <span className="hide-narrow">{t("Sign in")}</span>
+        </Link>
+      </div>
+    );
+  }
 
   if (user.isAnonymous) {
     return (

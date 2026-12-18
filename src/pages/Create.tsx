@@ -28,7 +28,7 @@ import { copyText, useToast } from "../lib/useToast";
 import { emailOrganizerLink, mailerEnabled } from "../lib/mailer";
 import type { Granularity, PollMeta, RepeatEnd } from "../lib/types";
 import Confetti from "../components/Confetti";
-import { canShare, googleAvailable, inviteLink, organizerLink as buildOrganizerLink, isNative, shareLink, success, tap } from "../lib/native";
+import { canShare, inviteLink, organizerLink as buildOrganizerLink, isNative, shareLink, success, tap } from "../lib/native";
 import { getLang, t } from "../lib/i18n";
 import { rememberCustomHours, setPrefs, usePrefs } from "../lib/prefs";
 
@@ -308,7 +308,8 @@ export default function Create() {
 
   // The private organizer link is emailed automatically to a Google-signed-in
   // organizer (anonymous visitors have no address we could use).
-  const canEmailMe = mailerEnabled && !!user && !user.isAnonymous;
+  // Only Google accounts: the mailer sends to the verified Google address.
+  const canEmailMe = mailerEnabled && !!user && user.providerData.some((p) => p.providerId === "google.com");
   useEffect(() => {
     if (!created || !canEmailMe || mailState !== "idle") return;
     setMailState("sending");
@@ -354,7 +355,7 @@ export default function Create() {
           </button>
         </div>
       );
-    } else if (mailerEnabled && googleAvailable) {
+    } else if (mailerEnabled && !isNative) {
       mailNote = (
         <div className="notice notice-info notice-row">
           <span>{t("Sign in with Google and MeetSpan will email you this link. Or copy it and keep it somewhere safe.")}</span>

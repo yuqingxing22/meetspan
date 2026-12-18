@@ -1,7 +1,7 @@
 import { accessToken, getDoc, verifyIdToken, type IdTokenClaims } from "./google";
 import { isEmail, sha256Hex } from "./logic";
 import { cleanupInactivePolls } from "./cleanup";
-import { deletePollAndChildren } from "./deletion";
+import { deleteAccount, deletePollAndChildren } from "./deletion";
 import { cleanReport, digestEmail, errorsForDay, MAX_REPORTS_PER_DAY, storeReport } from "./errors";
 import { inviteEmail, organizerLinkEmail, welcomeEmail, type Lang, type Mail } from "./templates";
 
@@ -213,6 +213,18 @@ async function deletePoll(
   return json(req, env, 200, { deleted: true });
 }
 
+/**
+ * Delete the caller's own account and everything tied to it. The proof is the
+ * signed-in session itself: only the account's owner holds its ID token.
+ */
+async function deleteMyAccount(req: Request, env: Env, claims: IdTokenClaims, body: { pollIds?: unknown }) {
+  const known = Array.isArray(body.pollIds) ? body.pollIds.filter((x): x is string => typeof x === "string") : [];
+  const token = await accessToken(env.FIREBASE_SERVICE_ACCOUNT);
+  const result = await deleteAccount(env.FIREBASE_PROJECT_ID, token, claims.sub, known);
+  await env.STATE.delete(`welcome:${claims.sub}`);
+  return json(req, env, 200, { deleted: true, ...result });
+}
+
 /** A browser error report (no sign-in; capped per day). */
 async function report(req: Request, env: Env): Promise<Response> {
   const text = await req.text().catch(() => "");
@@ -266,6 +278,7 @@ export default {
       if (path === "/welcome") return await welcome(req, env, claims, body);
       if (path === "/invite") return await invite(req, env, claims, body);
       if (path === "/delete-poll") return await deletePoll(req, env, claims, body);
+      if (path === "/delete-account") return await deleteMyAccount(req, env, claims, body);
       if (path === "/organizer-link") return await organizerLink(req, env, claims, body);
       return json(req, env, 404, { error: "not found" });
     } catch (e) {

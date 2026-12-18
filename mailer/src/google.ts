@@ -231,3 +231,59 @@ export async function deleteDocPath(project: string, token: string, path: string
   });
   if (!res.ok && res.status !== 404) throw new Error(`Firestore delete failed (${res.status})`);
 }
+
+/** Ids of the polls a user created (first 300; callers loop until none are left). */
+export async function pollIdsByOrganizer(project: string, token: string, uid: string): Promise<string[]> {
+  const res = await fetch(`${FS(project)}:runQuery`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+    body: JSON.stringify({
+      structuredQuery: {
+        from: [{ collectionId: "polls" }],
+        where: { fieldFilter: { field: { fieldPath: "organizerUid" }, op: "EQUAL", value: { stringValue: uid } } },
+        select: { fields: [{ fieldPath: "__name__" }] },
+        limit: 300,
+      },
+    }),
+  });
+  if (!res.ok) throw new Error(`Firestore query failed (${res.status})`);
+  const rows = (await res.json()) as { document?: { name: string } }[];
+  return rows.filter((r) => r.document).map((r) => r.document!.name.split("/").pop()!);
+}
+
+/**
+ * Paths of every reply a user left, in any poll ("polls/<id>/participants/<id>").
+ * Needs the collection-group index on participants.ownerUid; throws without it.
+ */
+export async function replyPathsByOwner(project: string, token: string, uid: string): Promise<string[]> {
+  const res = await fetch(`${FS(project)}:runQuery`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+    body: JSON.stringify({
+      structuredQuery: {
+        from: [{ collectionId: "participants", allDescendants: true }],
+        where: { fieldFilter: { field: { fieldPath: "ownerUid" }, op: "EQUAL", value: { stringValue: uid } } },
+        select: { fields: [{ fieldPath: "__name__" }] },
+        limit: 300,
+      },
+    }),
+  });
+  if (!res.ok) throw new Error(`Firestore reply query failed (${res.status})`);
+  const rows = (await res.json()) as { document?: { name: string } }[];
+  const prefix = `projects/${project}/databases/(default)/documents/`;
+  return rows.filter((r) => r.document).map((r) => r.document!.name.replace(prefix, ""));
+}
+
+/** Remove a sign-in account for good. A missing account counts as done. */
+export async function deleteAuthUser(project: string, token: string, uid: string): Promise<void> {
+  const res = await fetch(`https://identitytoolkit.googleapis.com/v1/projects/${project}/accounts:delete`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+    body: JSON.stringify({ localId: uid }),
+  });
+  if (res.ok) return;
+  const text = await res.text().catch(() => "");
+  if (res.status === 400 && /USER_NOT_FOUND/.test(text)) return;
+  throw new Error(`Account delete failed (${res.status})`);
+}
+

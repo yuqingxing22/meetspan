@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { escapeHtml, fromFsFields, isEmail, isInactive, retentionCutoff, sha256Hex } from "./logic";
 import { inviteEmail, organizerLinkEmail, welcomeEmail } from "./templates";
+import { pollIdOfReply } from "./deletion";
 
 describe("isEmail", () => {
   it("accepts normal addresses and rejects junk", () => {
@@ -96,3 +97,13 @@ describe("sha256Hex", () => {
     expect(await sha256Hex("abc")).toBe("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
   });
 });
+
+describe("pollIdOfReply", () => {
+  it("reads the poll out of a reply's path and nothing else", () => {
+    expect(pollIdOfReply("polls/abc123/participants/p_9")).toBe("abc123");
+    expect(pollIdOfReply("polls/abc123/emails/uid")).toBeNull();
+    expect(pollIdOfReply("other/abc123/participants/p_9")).toBeNull();
+    expect(pollIdOfReply("polls/abc123/participants/p_9/extra/x")).toBeNull();
+  });
+});
+

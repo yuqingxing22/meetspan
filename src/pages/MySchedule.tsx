@@ -9,7 +9,7 @@ import { blockKey, blockOf, referenceWeekSlots, saveSchedule } from "../lib/sche
 import { detectTz } from "../lib/slots";
 import { useMySchedule } from "../lib/useMySchedule";
 import { isFirebaseConfigured, signInWithGoogle } from "../firebase";
-import { googleAvailable } from "../lib/native";
+import { isNative } from "../lib/native";
 import { t } from "../lib/i18n";
 import { getPrefs } from "../lib/prefs";
 
@@ -129,7 +129,7 @@ export default function MySchedule({ embedded = false }: { embedded?: boolean })
         )}
       </div>
 
-      {!signedIn && googleAvailable && (
+      {!signedIn && !isNative && (
         <div className="fill-bar schedule-device-note">
           <Icon name="user" className="icon-brand" />
           <span>

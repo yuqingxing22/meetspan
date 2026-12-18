@@ -9,14 +9,20 @@ import {
   signInAnonymously,
   signInWithCredential,
   signInWithPopup,
+  linkWithCredential,
   linkWithPopup,
+  reauthenticateWithPopup,
+  revokeAccessToken,
   signOut,
+  updateProfile,
   GoogleAuthProvider,
+  OAuthProvider,
   type Auth,
+  type AuthCredential,
   type User,
 } from "firebase/auth";
-import { sendWelcomeEmail } from "./lib/mailer";
-import { isNative } from "./lib/native";
+import { deleteAccountOnServer, sendWelcomeEmail } from "./lib/mailer";
+import { isNative, nativeAppleSignIn, nativeGoogleSignIn } from "./lib/native";
 
 // The Firebase *web* config is public by design — it only identifies your
 // project. Real security is enforced by Firestore rules + Anonymous Auth
@@ -135,26 +141,126 @@ export function subscribeUserChanges(cb: (u: User | null) => void): () => void {
  */
 export async function signInWithGoogle(): Promise<void> {
   if (!authInstance) throw new Error("Firebase is not configured.");
-  const provider = new GoogleAuthProvider();
-  const user = authInstance.currentUser;
+  if (isNative) {
+    // The app can't open a popup: Google's own sheet returns an ID token instead.
+    const { idToken } = await nativeGoogleSignIn();
+    await adopt(GoogleAuthProvider.credential(idToken), (e) => GoogleAuthProvider.credentialFromError(e as never));
+    return;
+  }
+  await popupSignIn(new GoogleAuthProvider(), (e) => GoogleAuthProvider.credentialFromError(e as never));
+}
+
+function appleProvider(): OAuthProvider {
+  const provider = new OAuthProvider("apple.com");
+  provider.addScope("email");
+  provider.addScope("name");
+  return provider;
+}
+
+/**
+ * Sign in with Apple, with the same linking rule as Google: an anonymous
+ * visitor keeps their uid (and polls) unless that Apple ID already has a
+ * MeetSpan account, in which case they switch to it.
+ */
+export async function signInWithApple(): Promise<void> {
+  if (!authInstance) throw new Error("Firebase is not configured.");
+  if (!isNative) {
+    await popupSignIn(appleProvider(), (e) => OAuthProvider.credentialFromError(e as never));
+    return;
+  }
+  const { rawNonce, hashedNonce } = await newNonce();
+  const { idToken, givenName } = await nativeAppleSignIn(hashedNonce);
+  await adopt(
+    new OAuthProvider("apple.com").credential({ idToken, rawNonce }),
+    (e) => OAuthProvider.credentialFromError(e as never),
+    givenName
+  );
+}
+
+/** A one-time value Apple signs into its token, so the token can't be replayed. */
+async function newNonce(): Promise<{ rawNonce: string; hashedNonce: string }> {
+  const bytes = crypto.getRandomValues(new Uint8Array(24));
+  const rawNonce = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(rawNonce));
+  const hashedNonce = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+  return { rawNonce, hashedNonce };
+}
+
+type FromError = (e: unknown) => AuthCredential | null;
+
+/** Popup sign-in on the website: link the anonymous session, or switch to the existing account. */
+async function popupSignIn(provider: GoogleAuthProvider | OAuthProvider, fromError: FromError): Promise<void> {
+  const auth = authInstance!;
+  const user = auth.currentUser;
   if (user?.isAnonymous) {
     try {
       await linkWithPopup(user, provider);
-      void sendWelcomeEmail();
-      return;
     } catch (e) {
-      const code = (e as { code?: string }).code;
-      const cred = GoogleAuthProvider.credentialFromError(e as never);
-      if (code === "auth/credential-already-in-use" && cred) {
-        await signInWithCredential(authInstance, cred);
-        void sendWelcomeEmail();
-        return;
-      }
-      throw e;
+      const cred = fromError(e);
+      if ((e as { code?: string }).code !== "auth/credential-already-in-use" || !cred) throw e;
+      await signInWithCredential(auth, cred);
     }
+  } else {
+    await signInWithPopup(auth, provider);
   }
-  await signInWithPopup(authInstance, provider);
   void sendWelcomeEmail();
+}
+
+/** The same rule for a credential that came from a native sign-in sheet. */
+async function adopt(credential: AuthCredential, fromError: FromError, givenName?: string): Promise<void> {
+  const auth = authInstance!;
+  const user = auth.currentUser;
+  if (user?.isAnonymous) {
+    try {
+      await linkWithCredential(user, credential);
+    } catch (e) {
+      if ((e as { code?: string }).code !== "auth/credential-already-in-use") throw e;
+      // The failed attempt used up the original token; the error carries a fresh one.
+      await signInWithCredential(auth, fromError(e) ?? credential);
+    }
+  } else {
+    await signInWithCredential(auth, credential);
+  }
+  // Apple sends the name only on the very first sign-in, and not inside the token.
+  if (givenName && auth.currentUser && !auth.currentUser.displayName) {
+    await updateProfile(auth.currentUser, { displayName: givenName }).catch(() => {});
+  }
+  void sendWelcomeEmail();
+}
+
+/** "google.com", "apple.com", or "" for an anonymous visitor. */
+export function signInProvider(user: User | null): string {
+  if (!user || user.isAnonymous) return "";
+  return user.providerData[0]?.providerId ?? "";
+}
+
+/**
+ * Delete the signed-in account for good, with everything tied to it, then
+ * carry on as a fresh anonymous visitor. `knownPollIds`: polls this device
+ * remembers answering.
+ */
+export async function deleteMyAccount(knownPollIds: string[]): Promise<void> {
+  const auth = authInstance;
+  const user = auth?.currentUser;
+  if (!auth || !user || user.isAnonymous) throw new Error("Not signed in.");
+  // Apple asks apps to hand its sign-in back when an account is deleted. It
+  // needs a fresh confirmation from the person; if they skip it, deletion still goes ahead.
+  if (signInProvider(user) === "apple.com") await revokeApple(auth, user).catch(() => {});
+  await deleteAccountOnServer(knownPollIds);
+  await signOut(auth).catch(() => {});
+  await signInAnonymously(auth);
+}
+
+async function revokeApple(auth: Auth, user: User): Promise<void> {
+  if (isNative) {
+    const { hashedNonce } = await newNonce();
+    const { authorizationCode } = await nativeAppleSignIn(hashedNonce);
+    if (authorizationCode) await revokeAccessToken(auth, authorizationCode);
+    return;
+  }
+  const result = await reauthenticateWithPopup(user, appleProvider());
+  const token = OAuthProvider.credentialFromResult(result)?.accessToken;
+  if (token) await revokeAccessToken(auth, token);
 }
 
 /** Sign out, then drop back to a fresh anonymous session so the app keeps working. */

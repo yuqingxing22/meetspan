@@ -8,13 +8,25 @@ The app is the same React app as the website, built into `dist/` and wrapped wit
 - Share sheet (`@capacitor/share`), haptics (`@capacitor/haptics`), status bar, keyboard and splash screen plugins.
 - “Add to Calendar”: MeetSpan's own small plugin in `ios/App/App/CapacitorView.swift`. It opens the system new-event sheet (EventKitUI). On iOS 17 and later that needs no calendar permission.
 - Links: the app registers the `meetspan://` scheme (`meetspan://p/<pollId>`). Invite links people share always point at `https://meetspan.app/`, so guests never need the app.
-- Not in the app yet: Google sign-in and Google Calendar import (both need a browser popup). `googleAvailable` in `native.ts` hides them. Adding sign-in later also means adding Sign in with Apple and in-app account deletion, which App Review requires.
+- Sign-in: `MeetSpanAuthPlugin` in the same Swift file. Sign in with Apple uses AuthenticationServices; Google uses the system sign-in sheet (`ASWebAuthenticationSession`, authorization code with PKCE). Each returns an ID token, and the web code signs in to Firebase with it (`signInWithCredential`). No Google or Firebase SDK is bundled. Both buttons are off until `VITE_APP_SIGNIN=1` (see “Sign-in” below).
+- Account deletion (App Review guideline 5.1.1(v)): Settings → Account → Delete account calls the mailer Worker's `/delete-account`, which removes the user's polls, replies, schedule, settings and the Firebase Auth user. For Apple accounts the app first asks Apple to revoke its sign-in (`revokeAccessToken`).
+- Web-only: Google Calendar import and “Create in Google Calendar” need Google's browser popup. `canUseGooglePopups` in `native.ts` hides them in the app.
 
 ## One-time setup
 
 1. The app needs its own Firebase API key. The website's key only accepts requests from the website's addresses, and the app's pages are served from `capacitor://localhost`. Create a second key in Google Cloud console (APIs & Services → Credentials → Create credentials → API key) with no application restriction and with API restrictions limited to what Firebase Auth and Firestore use. Copy `.env.ios.example` to `.env.ios` and paste the key there.
 2. The mailer Worker must accept the app's origin: `capacitor://localhost` is already added to `ALLOWED_ORIGINS` in `mailer/wrangler.toml`; deploy the Worker once for it to take effect. Until then, deleting a poll and error reports don't work inside the app.
 3. In Xcode, pick your team under App → Signing & Capabilities.
+
+## Sign-in (optional, off by default)
+
+App Review requires Sign in with Apple wherever Google sign-in is offered, and in-app account deletion wherever accounts exist; both are built. To switch sign-in on:
+
+1. Firebase console → Project settings → Your apps → Add app → iOS, bundle ID `app.meetspan.ios`. Download `GoogleService-Info.plist` (only its `CLIENT_ID` is used; the file itself is not added to the Xcode project).
+2. Firebase console → Authentication → Sign-in method → Apple → Enable. For revoking tokens on account deletion and for Apple sign-in on the website, also fill in the Services ID, Apple team ID, key ID and private key.
+3. Firestore → Indexes → Single field → add an exemption for collection group `participants`, field `ownerUid`, scope “Collection group”, ascending. Account deletion uses it to find a user's replies in other people's polls; without it only replies the device remembers are removed.
+4. Xcode → App → Signing & Capabilities: the “Sign in with Apple” capability is already declared in `App/App.entitlements`; pick your team so Xcode adds it to the App ID.
+5. In `.env.ios` set `VITE_APP_SIGNIN=1` and `VITE_GOOGLE_IOS_CLIENT_ID=<CLIENT_ID>`, then `npm run ios:sync`.
 
 ## Everyday commands
 

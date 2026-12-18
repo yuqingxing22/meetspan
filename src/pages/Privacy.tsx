@@ -22,7 +22,7 @@ const EN: Section[] = [
       "Poll data: the poll’s name, dates and hours, the organizer’s name and timezone, the deadline and list of expected names if the organizer sets them, and a meeting link (for example a Zoom or Google Meet address) if the organizer adds one. Anyone with the poll’s link can see the meeting link once the time is confirmed, so add only a link you’re happy to share with the group.",
       "Replies: the name or nickname a participant types, their timezone, and the times they mark as free or “if needed”. Anyone with a poll’s link can see these replies.",
       "Email addresses (optional): a participant can leave an email address so the organizer can contact them. Only the organizer of that poll can read it.",
-      "Google sign-in (optional): if you connect a Google account, we receive your name, email address and profile photo from Google. We use them to show who you’re signed in as, to find your polls on other devices, and to send the emails described below.",
+      "Signing in (optional): you can sign in with Google or, where MeetSpan offers it, with Apple. From Google we receive your name, email address and profile photo. From Apple we receive your name and an email address; if you choose “Hide My Email”, that is a relay address Apple creates for MeetSpan, not your real one. We use them to show who you’re signed in as, to find your polls on your other devices, and (Google accounts only) to send the emails described below.",
       "My schedule (optional): the weekly times you save under Settings → My schedule. They’re stored against your account if you’re signed in with Google, or against an anonymous ID in your browser if you’re not.",
       "Settings (optional): what you choose on the Settings page, which is the name you want to be called, light or dark appearance, theme color, text size, time format, first day of the week, the timezone for new polls, your usual meeting link, your last few custom hours, and any email templates you write. They’re kept in your browser. If you’re signed in with Google, they’re also saved to your account so they work on your other devices. Only you can read them; your templates are used only to draft emails in your own browser.",
       "Google Calendar (optional): if you choose to import from Google Calendar, MeetSpan asks Google only for free/busy information (the times you’re busy, not event titles or details). It is used in your browser to pre-fill your availability, and the calendar data itself isn’t stored by us. MeetSpan’s use and transfer of information received from Google APIs to any other app will adhere to the Google API Services User Data Policy, including the Limited Use requirements. We don’t use Google user data for advertising, and we don’t sell it or allow people to read it.",
@@ -54,7 +54,7 @@ const EN: Section[] = [
   {
     h: "Your choices",
     p: [
-      "You can use MeetSpan without signing in or giving an email address. You can sign out at any time, and change or remove your settings and email templates on the Settings page. An organizer can close a poll with the lock button on its organizer page, or delete it for good, with its replies and email addresses, with the delete button there (or several at once under Settings → Your polls). Anyone can ask us to see, correct or delete their data.",
+      "You can use MeetSpan without signing in or giving an email address. You can sign out at any time, and change or remove your settings and email templates on the Settings page. If you have signed in, you can delete your account yourself under Settings → Account → Delete account: this removes every poll you created (with its replies and email addresses), your own replies in other people’s polls, your weekly schedule, settings and email templates, and the account itself, and it cannot be undone. An organizer can close a poll with the lock button on its organizer page, or delete it for good, with its replies and email addresses, with the delete button there (or several at once under Settings → Your polls). Anyone can ask us to see, correct or delete their data.",
     ],
   },
   {
@@ -74,7 +74,7 @@ const ZH_SECTIONS: Section[] = [
       "排期信息：排期名称、日期和时段、组织者的名字和时区，组织者设置的截止日期和预计参与者名单，以及组织者添加的会议链接（比如 Zoom 或腾讯会议的地址）。时间确定后，任何拿到排期链接的人都能看到会议链接，所以请只添加你愿意分享给大家的链接。",
       "回复：参与者填写的名字或昵称、所在时区，以及标记为有空或“勉强可以”的时间。任何拿到排期链接的人都能看到这些回复。",
       "邮箱（可选）：参与者可以留下邮箱，方便组织者联系。只有该排期的组织者能看到。",
-      "Google 登录（可选）：如果你连接 Google 账号，我们会从 Google 获得你的姓名、邮箱和头像。用途是显示你当前登录的账号、让你在其他设备上找回自己的排期，以及发送下面说明的邮件。",
+      "登录（可选）：你可以用 Google 登录，在提供的地方也可以用 Apple 登录。从 Google 我们会获得你的姓名、邮箱和头像。从 Apple 我们会获得你的姓名和一个邮箱；如果你选择“隐藏邮件地址”，那是 Apple 为 MeetSpan 生成的转发地址，不是你的真实邮箱。用途是显示你当前登录的账号、让你在其他设备上找回自己的排期，以及（仅限 Google 账号）发送下面说明的邮件。",
       "我的常用时间（可选）：你在“设置 → 我的常用时间”里保存的每周时段。如果你用 Google 登录，它与你的账号关联；如果没有登录，它与你浏览器里的匿名 ID 关联。",
       "设置（可选）：你在“设置”页面里选择的内容，包括你希望的称呼、浅色或深色外观、主题色、字体大小、时间格式、每周从哪天开始、新排期的时区、你常用的会议链接、最近用过的自定义时段，以及你写的邮件模板。它们保存在你的浏览器里；如果你用 Google 登录，也会保存到你的账号，方便在其他设备上使用。只有你自己能读取；邮件模板只用于在你自己的浏览器里起草邮件。",
       "Google 日历（可选）：如果你选择从 Google 日历导入，MeetSpan 只向 Google 请求忙闲信息（你什么时候忙，不包括日程标题和内容）。这些信息只在你的浏览器里用来预填你的空闲时间，我们不会保存日历数据本身。MeetSpan 对从 Google API 获得的信息的使用和转移，将遵守 Google API Services User Data Policy（Google API 服务用户数据政策），包括其中的 Limited Use（有限使用）要求。我们不会把 Google 用户数据用于广告，不会出售，也不允许他人阅读这些数据。",
@@ -101,7 +101,7 @@ const ZH_SECTIONS: Section[] = [
   },
   {
     h: "你的选择",
-    p: ["你可以不登录、不留邮箱就使用 MeetSpan。你随时可以退出登录，也可以在“设置”页面修改或删除自己的设置和邮件模板。组织者可以在排期的组织者页面用锁形按钮关闭排期，或用删除按钮把排期连同其中的回复和邮箱永久删除（也可以在“设置 → 我的排期”里一次处理多个）。任何人都可以要求我们查看、更正或删除自己的数据。"],
+    p: ["你可以不登录、不留邮箱就使用 MeetSpan。你随时可以退出登录，也可以在“设置”页面修改或删除自己的设置和邮件模板。如果你登录过，可以在“设置 → 账号 → 删除账号”里自己删除账号：这会删除你创建的所有排期（包括其中的回复和邮箱）、你在别人排期里的回复、你的每周常用时间、设置和邮件模板，以及账号本身，且无法恢复。组织者可以在排期的组织者页面用锁形按钮关闭排期，或用删除按钮把排期连同其中的回复和邮箱永久删除（也可以在“设置 → 我的排期”里一次处理多个）。任何人都可以要求我们查看、更正或删除自己的数据。"],
   },
   {
     h: "联系我们",

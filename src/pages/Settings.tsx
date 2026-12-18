@@ -24,7 +24,8 @@ import { useToast } from "../lib/useToast";
 import { isFirebaseConfigured, signInWithGoogle } from "../firebase";
 import { t, useLang } from "../lib/i18n";
 import { startTour } from "../components/Tour";
-import { googleAvailable } from "../lib/native";
+import { isNative } from "../lib/native";
+import AccountCard from "../components/AccountCard";
 
 type Tab = "prefs" | "schedule" | "templates" | "polls";
 
@@ -118,6 +119,7 @@ function Preferences() {
 
   return (
     <div className="settings-stack">
+      <AccountCard />
       <section className="card settings-card">
         <h2>{t("About you")}</h2>
         <Row
@@ -328,9 +330,9 @@ function Preferences() {
               <Icon name={signedIn ? "check" : "user"} className="icon-brand" />
               <span>
                 {signedIn ? (
-                  t("These settings are saved to your Google account and follow you to other devices.")
-                ) : !googleAvailable ? (
-                  t("Saved on this device.")
+                  t("These settings are saved to your account and follow you to other devices.")
+                ) : isNative ? (
+                  t("Saved on this device. Sign in under Account to use them on your other devices.")
                 ) : (
                   <>
                     {t("Saved in this browser.")}{" "}

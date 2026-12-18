@@ -9,7 +9,7 @@ import { DateTime } from "luxon";
  * kept in memory only and is never saved or sent anywhere but Google.
  */
 
-import { googleAvailable } from "./native";
+import { canUseGooglePopups } from "./native";
 
 const SCOPE = "https://www.googleapis.com/auth/calendar.freebusy";
 const GIS_SRC = "https://accounts.google.com/gsi/client";
@@ -20,7 +20,7 @@ const CLIENT_ID = (import.meta.env.VITE_GOOGLE_CLIENT_ID ?? "")
   .replace(/^\s*VITE_[A-Z0-9_]*=\s*/, "")
   .trim();
 
-export const isCalendarImportConfigured = CLIENT_ID.length > 0 && googleAvailable;
+export const isCalendarImportConfigured = CLIENT_ID.length > 0 && canUseGooglePopups;
 
 export interface Busy {
   start: number;
