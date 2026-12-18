@@ -975,7 +975,7 @@ div.field.tz-field {
 }
 .chip-night {
   background: var(--warn-soft) !important;
-  color: #8a3b12 !important;
+  color: var(--warn-ink) !important;
 }
 .chip-edge {
   background: var(--edge-soft) !important;
@@ -985,7 +985,7 @@ div.field.tz-field {
   margin-left: 4px;
   padding: 0 6px;
   border-radius: 999px;
-  background: #e4e6fd;
+  background: var(--brand-soft);
   color: var(--brand-ink);
   font-size: 11px;
   font-weight: 600;
@@ -1012,7 +1012,7 @@ div.field.tz-field {
   gap: 4px;
 }
 .comfort-night {
-  color: #9a3412;
+  color: var(--warn-ink);
   font-weight: 500;
 }
 .comfort-edge {
@@ -1924,7 +1924,7 @@ div.field.tz-field {
   background: var(--brand);
 }
 .swatch-ghost {
-  background: #d6d9fc;
+  background: var(--ghost-4);
   margin-left: 8px;
 }
 .ramp {
@@ -2138,7 +2138,7 @@ div.field.tz-field {
   margin-left: 8px;
   padding: 1px 7px;
   border-radius: 999px;
-  background: #e4e6fd;
+  background: var(--brand-soft);
   color: var(--brand-ink);
   font-size: 11px;
   font-weight: 600;

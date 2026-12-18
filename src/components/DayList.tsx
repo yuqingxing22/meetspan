@@ -182,7 +182,7 @@ export default function DayList({
               onClick={() => setDay(i)}
             >
               <span className="day-tab-dow">{weekdayOnly ? dow.slice(0, 3) : dow}</span>
-              {date && <span className="day-tab-date">{date.split(" ")[1]}</span>}
+              {date && <span className="day-tab-date">{date.match(/(\d+)\D*$/)?.[1]}</span>}
               {has && <span className="day-tab-dot" />}
             </button>
           );
