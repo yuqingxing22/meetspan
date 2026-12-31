@@ -34,10 +34,10 @@ App Review requires Sign in with Apple wherever Google sign-in is offered, and i
 npm run ios:sync    # build the web app with .env.ios and copy it into the Xcode project
 npm run ios:open    # open the project in Xcode
 npm run ios:dev     # point the simulator at the local dev server (run `npm run dev` too); undo with ios:sync
-npm run ios:assets  # sync the icon, launch mark and light/dark gradients into Xcode
+npm run ios:assets  # rebuild web and app icons, then sync the launch layers and icon into Xcode
 ```
 
-`node scripts/generate-app-icon.mjs` rebuilds `resources/` from the logo. Run it only when the logo changes.
+Edit the SVG sources in `design/assets/logo/`. The app uses `app-icon.svg`. The header uses `meetspan-mark.svg` and `meetspan-mark-dark.svg`, with the light version also used for email. The small tab icon uses `favicon.svg`. Run `npm run ios:assets` after changing them. Keep the layer IDs in the app SVG so the generator can render the calendar, sky and glow separately.
 The iOS launch storyboard centers the transparent foreground over a small, stretchable gradient. Keep the full-size splash sources in `resources/` only.
 
 After any change to the web code, run `npm run ios:sync` before archiving, or the app ships the old pages.

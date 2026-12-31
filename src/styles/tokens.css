@@ -222,7 +222,8 @@ html[data-theme="dark"] {
 
 /* The few places that assumed a light page. */
 html[data-theme="dark"] .brand-mark {
-  border-color: transparent;
+  /* Use the page theme even on a cold start in the iOS web view. */
+  content: url("../assets/meetspan-mark-dark.svg");
 }
 html[data-theme="dark"] img.hero-art,
 html[data-theme="dark"] .created-art,

@@ -55,7 +55,6 @@ html[data-theme="dark"] body {
   flex: none;
 }
 .brand-mark {
-  border-radius: 10px;
   transition: transform var(--dur-3) var(--ease-spring);
 }
 .brand:hover .brand-mark {

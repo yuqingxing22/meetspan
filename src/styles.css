@@ -150,10 +150,7 @@ a:hover {
 .brand-mark {
   width: 30px;
   height: 30px;
-  border-radius: 9px;
-  border: 1px solid var(--border);
   object-fit: contain;
-  background: #fff;
 }
 .topbar-right {
   margin-left: auto;

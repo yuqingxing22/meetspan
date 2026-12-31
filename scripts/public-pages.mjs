@@ -30,7 +30,8 @@ const pages = [
 const urlPath = (name, zh) => (zh ? "/zh/" : "/") + (name ? name.toLowerCase() + "/" : "");
 const template = (await readFile("dist/index.html","utf8")).replaceAll('="./','="/');
 const css = template.match(/<link rel="stylesheet"[^>]*>/g)?.join("\n");
-assert(css);
+const icons = template.match(/<link rel="(?:icon|apple-touch-icon)"[^>]*>/g)?.join("\n");
+assert(css && icons);
 const urls = [];
 const vite = await createServer({configFile:false, appType:"custom", esbuild:{jsx:"automatic"},
   server:{middlewareMode:true, hmr:false, ws:false, watch:null}, optimizeDeps:{noDiscovery:true}});
@@ -63,7 +64,7 @@ try {
         '<meta property="og:description" content="'+description+'">',
         '<script type="application/ld+json">'+JSON.stringify(schema).replaceAll("<","\\u003c")+'</script>'
       ].join("\n");
-      const head = '<header class="topbar"><a class="brand" href="'+home+'"><img class="brand-mark" src="/logo.svg" width="30" height="30" alt="">MeetSpan</a>'+
+      const head = '<header class="topbar"><a class="brand" href="'+home+'"><img class="brand-mark" src="/logo.svg?v=2" width="30" height="30" alt="">MeetSpan</a>'+
         '<div class="topbar-right"><a class="btn btn-sm" href="'+urlPath(name,!zh)+'">'+(zh?"English":"中文")+'</a></div></header>';
       const footer = '<nav class="narrow prose"><p>'+pages.map(([key,en,cn])=>'<a href="'+urlPath(key,zh)+'">'+(key?(zh?cn.split("｜")[0]:en.split(" · ")[0]):"MeetSpan")+'</a>').join(" · ")+'</p></nav>';
       let content;
@@ -108,7 +109,7 @@ try {
         })();</script>`;
       }
       const html = name
-        ? '<!doctype html><html lang="'+lang+'"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="/favicon.svg">'+meta+css+'</head><body>'+body+'</body></html>'
+        ? '<!doctype html><html lang="'+lang+'"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+icons+meta+css+'</head><body>'+body+'</body></html>'
         : template.replace('<html lang="en">','<html lang="'+lang+'">')
             .replace('</head>',()=>'<script type="application/json" id="home-labels">'+
               JSON.stringify({en:[enTitle,enDesc],zh:[zhTitle,zhDesc]}).replaceAll("<","\\u003c")+'</script></head>')
