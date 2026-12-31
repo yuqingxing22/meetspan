@@ -6,7 +6,7 @@
   "description": "Cross-timezone meeting scheduler — share-link only, hosted on GitHub Pages + Firebase",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && node scripts/public-pages.mjs",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",

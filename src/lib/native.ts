@@ -48,6 +48,7 @@ export const SITE_URL = "https://meetspan.app/";
 /** Base for links to share: this page on the web, the public site inside the app. */
 export function linkBase(): string {
   if (isNative || typeof window === "undefined") return SITE_URL;
+  if (window.location.origin === "https://meetspan.app") return SITE_URL;
   return window.location.href.split("#")[0];
 }
 

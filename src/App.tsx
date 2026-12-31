@@ -46,6 +46,30 @@ export default function App() {
   }
 
   const onSettings = pathname === "/settings";
+  const publicPath = lang === "zh" ? "/zh/" : "/";
+  // Only built web pages have these paths. Keep native and local hash routes intact.
+  const docs = import.meta.env.PROD && !isNative;
+  useEffect(() => {
+    const labels = document.getElementById("home-labels");
+    if (!docs || !labels?.textContent) return;
+    const [title, description] = JSON.parse(labels.textContent)[lang];
+    const url = "https://meetspan.app" + publicPath;
+    document.title = title;
+    document.querySelector('link[rel="canonical"]')?.setAttribute("href", url);
+    document.querySelector('meta[property="og:url"]')?.setAttribute("content", url);
+    document.querySelector('meta[property="og:title"]')?.setAttribute("content", title);
+    for (const meta of document.querySelectorAll('meta[name="description"],meta[property="og:description"]')) {
+      meta.setAttribute("content", description);
+    }
+    const schema = document.querySelector('script[type="application/ld+json"]');
+    if (schema?.textContent) schema.textContent = JSON.stringify({
+      ...JSON.parse(schema.textContent), url, description, inLanguage: document.documentElement.lang,
+    });
+  }, [lang, docs, publicPath]);
+
+  const info = (page: string, label: string) => docs
+    ? <a href={publicPath + page + "/"}>{t(label)}</a>
+    : <Link to={"/" + page}>{t(label)}</Link>;
 
   return (
     // Keyed by language and clock so every page re-renders its text and dates.
@@ -81,7 +105,13 @@ export default function App() {
           <button
             type="button"
             className="btn btn-sm lang-toggle"
-            onClick={() => setLang(lang === "zh" ? "en" : "zh")}
+            onClick={() => {
+              const next = lang === "zh" ? "en" : "zh";
+              if (docs && (location.pathname === "/" || location.pathname === "/zh/")) {
+                history.replaceState(history.state, "", (next === "zh" ? "/zh/" : "/") + location.search + location.hash);
+              }
+              setLang(next);
+            }}
             aria-label={lang === "zh" ? "Switch to English" : "切换到中文"}
             title={lang === "zh" ? "Switch to English" : "切换到中文"}
           >
@@ -135,14 +165,14 @@ export default function App() {
             </div>
             <nav className="footer-col" aria-label={t("Help")}>
               <h2>{t("Help")}</h2>
-              <Link to="/faq">{t("FAQ")}</Link>
-              <Link to="/support">{t("Support")}</Link>
+              {info("faq", "FAQ")}
+              {info("support", "Support")}
             </nav>
             <nav className="footer-col" aria-label={t("Company")}>
               <h2>{t("Company")}</h2>
-              <Link to="/about">{t("About MeetSpan")}</Link>
-              <Link to="/privacy">{t("Privacy policy")}</Link>
-              <Link to="/terms">{t("Terms of use")}</Link>
+              {info("about", "About MeetSpan")}
+              {info("privacy", "Privacy policy")}
+              {info("terms", "Terms of use")}
             </nav>
           </div>
           <p className="footer-feedback">

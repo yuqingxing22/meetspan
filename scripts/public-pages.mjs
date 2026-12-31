@@ -1,0 +1,97 @@
+/** Generate only the public documents. Never crawl the app or render signed-in state. */
+import { createServer } from "vite";
+import { readFile, writeFile, mkdir } from "node:fs/promises";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { StaticRouter } from "react-router-dom/server.js";
+import assert from "node:assert/strict";
+
+const site = "https://meetspan.app";
+const pages = [
+  ["", "MeetSpan · Free meeting polls across time zones", "MeetSpan｜跨时区会议排期与时间投票",
+    "Create a free scheduling poll. Share one link and let everyone mark availability in their own time zone. Find a time to meet without signing up.",
+    "用 MeetSpan 免费发起跨时区会议投票。分享一个链接，参与者按当地时间勾选空闲时段，自动找出共同时间，无需注册。"],
+  ["Faq", "Meeting poll FAQ · MeetSpan", "跨时区排期常见问题｜MeetSpan",
+    "Learn how to create a poll, invite guests, read availability, handle daylight saving time and confirm a meeting.",
+    "了解如何发起时间投票、邀请参与者、查看共同空档、处理夏令时和确定会议时间。"],
+  ["About", "About MeetSpan", "关于 MeetSpan",
+    "Why we built a meeting scheduler that shows each person their local time and finds the overlap across time zones.",
+    "了解 MeetSpan 如何让不同城市的参与者按本地时间选择空档，省去手动换算时差的麻烦。"],
+  ["Support", "Help and contact · MeetSpan", "使用帮助与联系支持｜MeetSpan",
+    "Get help with a scheduling poll, report a bug, share an idea or ask about deleting data from MeetSpan.",
+    "遇到会议投票或时区显示问题？查看 MeetSpan 的反馈、故障报告和数据删除联系渠道。"],
+  ["Privacy", "Privacy policy · MeetSpan", "隐私政策｜MeetSpan",
+    "Read what MeetSpan stores when you create or join a meeting poll and how to request deletion of your data.",
+    "了解在 MeetSpan 创建或参与会议投票时会保存哪些数据，以及如何申请删除数据。"],
+  ["Terms", "Terms of use · MeetSpan", "使用条款｜MeetSpan",
+    "Read the terms for using MeetSpan to create, share and respond to scheduling polls.",
+    "查看使用 MeetSpan 创建、分享和参与排期投票的服务条款。"],
+];
+const urlPath = (name, zh) => (zh ? "/zh/" : "/") + (name ? name.toLowerCase() + "/" : "");
+const template = (await readFile("dist/index.html","utf8")).replaceAll('="./','="/');
+const css = template.match(/<link rel="stylesheet"[^>]*>/g)?.join("\n");
+assert(css);
+const urls = [];
+const vite = await createServer({configFile:false, appType:"custom", esbuild:{jsx:"automatic"},
+  server:{middlewareMode:true, hmr:false, watch:null}, optimizeDeps:{noDiscovery:true}});
+try {
+  const { withLang } = await vite.ssrLoadModule("/src/lib/i18n.ts");
+  for (const [name, enTitle, zhTitle, enDesc, zhDesc] of pages) {
+    const component = name && (await vite.ssrLoadModule("/src/pages/"+name+".tsx")).default;
+    for (const zh of [false,true]) {
+      const lang = zh ? "zh-CN" : "en";
+      const title = zh ? zhTitle : enTitle;
+      const description = zh ? zhDesc : enDesc;
+      const route = urlPath(name,zh);
+      const url = site + route;
+      const home = urlPath("",zh);
+      const schema = {"@context":"https://schema.org","@type":name ? "WebPage":"WebApplication",
+        name:name ? title:"MeetSpan",url,description,inLanguage:lang,
+        ...(name ? {} : {operatingSystem:"Web",applicationCategory:"BusinessApplication"})};
+      const meta = [
+        '<title>'+title+'</title>',
+        '<meta name="description" content="'+description+'">',
+        '<link rel="canonical" href="'+url+'">',
+        ...["en","zh-Hans","x-default"].map(l=>'<link rel="alternate" hreflang="'+l+'" href="'+site+urlPath(name,l==="zh-Hans")+'">'),
+        '<meta property="og:type" content="website">',
+        '<meta property="og:url" content="'+url+'">',
+        '<meta property="og:title" content="'+title+'">',
+        '<meta property="og:description" content="'+description+'">',
+        '<script type="application/ld+json">'+JSON.stringify(schema).replaceAll("<","\\u003c")+'</script>'
+      ].join("\n");
+      const head = '<header class="topbar"><a class="brand" href="'+home+'"><img class="brand-mark" src="/logo.svg" width="30" height="30" alt="">MeetSpan</a>'+
+        '<div class="topbar-right"><a class="btn btn-sm" href="'+urlPath(name,!zh)+'">'+(zh?"English":"中文")+'</a></div></header>';
+      const footer = '<nav class="narrow prose"><p>'+pages.map(([key,en,cn])=>'<a href="'+urlPath(key,zh)+'">'+(key?(zh?cn.split("｜")[0]:en.split(" · ")[0]):"MeetSpan")+'</a>').join(" · ")+'</p></nav>';
+      let content;
+      if (name) {
+        content = withLang(zh?"zh":"en",()=>renderToStaticMarkup(createElement(StaticRouter,{location:"/"},createElement(component))))
+          .replace(/href="\/(faq|support|privacy|terms|about)?"/g,(_,slug)=>'href="'+urlPath(slug,zh)+'"')
+          .replace('href="./third-party-notices.txt"','href="/third-party-notices.txt"');
+      } else {
+        const heading = zh?"跨时区开会，什么时候大家都有空？":"Find a meeting time across time zones";
+        content = '<section class="narrow prose"><h1 class="page-title">'+heading+'</h1><p>'+description+'</p><p>'+
+          (zh?"选择候选日期或每周重复的时段，发出邀请。每个人看到的都是自己的当地时间。打开 JavaScript 即可创建投票。":
+            "Choose specific dates or a recurring week. Guests see local times, including daylight saving changes. Enable JavaScript to start a poll.")+'</p></section>';
+      }
+      const body = '<div class="app">'+head+'<main class="content">'+content+footer+'</main></div>';
+      const html = name
+        ? '<!doctype html><html lang="'+lang+'"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="/favicon.svg">'+meta+css+'</head><body>'+body+'</body></html>'
+        : template.replace('<html lang="en">','<html lang="'+lang+'">')
+            .replace('</head>',()=>'<script type="application/json" id="home-labels">'+
+              JSON.stringify({en:[enTitle,enDesc],zh:[zhTitle,zhDesc]}).replaceAll("<","\\u003c")+'</script></head>')
+            .replace(/<title>[\s\S]*?<meta\s+name="description"[^>]*>/,()=>meta)
+            .replace('<div id="root"></div>',()=>'<div id="root">'+body+'</div>');
+      assert(html.includes('rel="canonical" href="'+url+'"') && html.includes("<h1"));
+      assert(!html.includes("#/p/") && !html.includes("#/o/") && !html.includes("localhost"));
+      await mkdir("dist"+route,{recursive:true});
+      await writeFile("dist"+route+"index.html",html);
+      urls.push(url);
+    }
+  }
+} finally {
+  await vite.close();
+}
+await writeFile("dist/robots.txt","User-agent: *\nAllow: /\nSitemap: "+site+"/sitemap.xml\n");
+await writeFile("dist/sitemap.xml",'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+
+  urls.map(url=>"  <url><loc>"+url+"</loc></url>").join("\n")+"\n</urlset>\n");
+console.log("Generated",urls.length,"public URLs");

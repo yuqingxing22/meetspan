@@ -17,6 +17,7 @@ export type Lang = "en" | "zh";
 const STORAGE_KEY = "meetspan.lang";
 
 function detect(): Lang {
+  if (window.location?.pathname === "/zh/") return "zh";
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved === "en" || saved === "zh") return saved;
