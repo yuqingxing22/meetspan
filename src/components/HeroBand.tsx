@@ -4,7 +4,7 @@ import DayBand from "./DayBand";
 import Icon from "./Icon";
 import { detectTz, tzInfo } from "../lib/slots";
 import { hourComfort } from "../lib/comfort";
-import { t } from "../lib/i18n";
+import { getLang, t } from "../lib/i18n";
 import { usePrefs } from "../lib/prefs";
 import { tick } from "../lib/native";
 
@@ -39,10 +39,11 @@ export default function HeroBand() {
     hour: Math.floor(step / 2), minute: (step % 2) * 30, second: 0, millisecond: 0,
   });
   const ms = start.toMillis();
-  const people = [
-    { id: "me", name: t("You"), tz: myTz, color: "var(--accent-base)" },
-    ...cast.map((c) => ({ id: c.name, name: c.name, tz: c.tz, color: c.color })),
-  ];
+  const lang = getLang();
+  const people = useMemo(() => [
+    { id: "me", name: t("You"), tz: myTz, color: "var(--accent-base)", city: tzInfo(myTz).city },
+    ...cast.map((c) => ({ ...c, id: c.name, city: tzInfo(c.tz).city })),
+  ], [cast, myTz, lang]);
 
   function move(value: number) {
     setStep(value);
@@ -94,7 +95,7 @@ export default function HeroBand() {
               </span>
               <span className="heroband-who">
                 <b>{p.name}</b>
-                <span>{tzInfo(p.tz).city}</span>
+                <span>{p.city}</span>
               </span>
               <span className={`heroband-date${differentDay ? " changed" : ""}`}>{dt.toFormat("LLL d")}</span>
               <span className="heroband-local">

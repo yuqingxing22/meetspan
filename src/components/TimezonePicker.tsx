@@ -15,6 +15,7 @@ import { listRecentTzs, rememberTz } from "../lib/recentZones";
 import Icon from "./Icon";
 import { getLang, t, uses24h } from "../lib/i18n";
 
+const FIRST_PAGE = 18;
 const BATCH = 40;
 const EMPTY: TzGroup[] = [];
 let lastIndex: { key: string; groups: TzGroup[] } | undefined;
@@ -85,7 +86,8 @@ export default function TimezonePicker({ value, onChange, label, placeholder, id
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
 
-  const [limit, setLimit] = useState(BATCH);
+  const keyboardMove = useRef(false);
+  const [limit, setLimit] = useState(FIRST_PAGE);
   const minute = Math.floor(Date.now() / 60000);
   const index = useZoneIndex(lang, minute);
   // Some runtimes omit older aliases. Keep an existing selection searchable.
@@ -104,17 +106,32 @@ export default function TimezonePicker({ value, onChange, label, placeholder, id
   // Re-read when the list opens, so a zone picked in another picker shows up.
   const recent = useMemo(() => (open ? listRecentTzs() : []), [open]);
 
+  // An immediate search should work before the full index is ready. Only show
+  // exact city names from the short list until we can rank every match.
+  const earlyZones = useMemo(() => {
+    if (!open || zones.length) return [];
+    const ids = new Set([detectTz(), ...recent, ...COMMON_TZS, value].filter(Boolean).map(canonicalTz));
+    const ref = DateTime.now();
+    return Array.from(ids, (tz) => tzInfo(tz, ref));
+  }, [open, zones, recent, value, lang, minute]);
+
   // No query: this device, recent picks, common zones, then every region.
   // With a query: one flat list, best match first.
   const rows = useMemo<Row[]>(() => {
     if (!open) return [];
     const out: Row[] = [];
     if (query.trim()) {
-      for (const info of searchTimeZones(zones, query))
+      const results = zones.length
+        ? searchTimeZones(zones, query)
+        : earlyZones.filter((zone) => zone.names.includes(query.trim().toLowerCase()));
+      for (const info of results)
         out.push({ kind: "option", key: `hit:${info.tz}`, info });
       return out;
     }
-    const lookup = (tz: string) => byKey.get(canonicalTz(tz)) ?? tzInfo(tz);
+    const lookup = (tz: string) => {
+      const key = canonicalTz(tz);
+      return byKey.get(key) ?? earlyZones.find((z) => z.key === key) ?? tzInfo(tz);
+    };
     const device = detectTz();
     out.push({ kind: "header", key: "h:device", label: "This device" });
     out.push({ kind: "option", key: `device:${device}`, info: lookup(device) });
@@ -133,7 +150,7 @@ export default function TimezonePicker({ value, onChange, label, placeholder, id
         out.push({ kind: "option", key: `${g.region}:${info.tz}`, info });
     }
     return out;
-  }, [open, groups, query, recent, zones, byKey, lang]);
+  }, [open, groups, query, recent, zones, byKey, earlyZones, lang]);
 
   // Row indices that are selectable options (for keyboard navigation).
   const optionIdxs = useMemo(
@@ -163,21 +180,26 @@ export default function TimezonePicker({ value, onChange, label, placeholder, id
     };
   }, [minute, clock, lang]);
   useEffect(() => {
-    setLimit(BATCH);
-    if (listRef.current) listRef.current.scrollTop = 0;
-  }, [query, open]);
+    if (!open) setLimit(FIRST_PAGE);
+  }, [open]);
 
   // Keep the active option in range as the filtered list changes.
   useEffect(() => {
     setActive((a) => (a < optionIdxs.length ? a : 0));
   }, [optionIdxs.length]);
 
-  // Scroll the highlighted option into view.
+  // Keep arrow navigation inside the list. Scrolling the whole document here
+  // can move the field underneath the software keyboard while the user types.
   useEffect(() => {
-    if (!open) return;
-    listRef.current
-      ?.querySelector(".tz-opt.active")
-      ?.scrollIntoView({ block: "nearest" });
+    if (!keyboardMove.current) return;
+    keyboardMove.current = false;
+    const list = listRef.current;
+    const item = list?.querySelector<HTMLElement>(".tz-opt.active");
+    if (!list || !item) return;
+    const header = list.querySelector<HTMLElement>(".tz-group")?.offsetHeight ?? 0;
+    const bottom = item.offsetTop + item.offsetHeight;
+    if (item.offsetTop < list.scrollTop + header) list.scrollTop = item.offsetTop - header;
+    else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight;
   }, [active, open, rows]);
 
   // Close when clicking outside.
@@ -204,6 +226,7 @@ export default function TimezonePicker({ value, onChange, label, placeholder, id
 
   function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
     if (e.nativeEvent.isComposing) return;
+    keyboardMove.current = e.key === "ArrowDown" || e.key === "ArrowUp";
     if (e.key === "ArrowDown") {
       e.preventDefault();
       if (!open) setOpen(true);
@@ -258,7 +281,11 @@ export default function TimezonePicker({ value, onChange, label, placeholder, id
             setActive(0);
           }}
           onChange={(e) => {
+            keyboardMove.current = false;
             setQuery(e.target.value);
+            // Don't mount hundreds of rows when clearing a deep search.
+            setLimit(FIRST_PAGE);
+            if (listRef.current) listRef.current.scrollTop = 0;
             setOpen(true);
             setActive(0);
           }}
@@ -295,7 +322,10 @@ export default function TimezonePicker({ value, onChange, label, placeholder, id
                     e.preventDefault();
                     choose(row.info.tz);
                   }}
-                  onMouseEnter={() => setActive(optionIdxs.indexOf(i))}
+                  onMouseMove={() => {
+                    keyboardMove.current = false;
+                    if (optionIdxs[active] !== i) setActive(optionIdxs.indexOf(i));
+                  }}
                 >
                   <span className="tz-city">
                     {row.info.city}{" "}

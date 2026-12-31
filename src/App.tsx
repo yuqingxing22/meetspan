@@ -35,12 +35,19 @@ export default function App() {
   // Warm just the most likely next screen after the landing page has painted.
   useEffect(() => {
     if (pathname !== "/") return;
-    const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
-    if (connection?.saveData) return;
-    const timer = window.setTimeout(() => {
-      void import("./pages/Create").catch(() => { /* Offline. The route handles a later navigation. */ });
-    }, 450);
-    return () => window.clearTimeout(timer);
+    const { connection } = navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } };
+    if (!navigator.onLine || connection?.saveData || connection?.effectiveType?.endsWith("2g")) return;
+    // Yield the first paint, then start the request before a quick first tap.
+    let timer: number | undefined;
+    const frame = requestAnimationFrame(() => {
+      timer = window.setTimeout(() => {
+        void import("./pages/Create").catch(() => { /* Navigation can still retry. */ });
+      }, 0);
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+    };
   }, [pathname]);
 
   useEffect(() => {
@@ -169,8 +176,8 @@ export default function App() {
       )}
 
       <main className="content">
-        {/* Keyed so each page fades and rises in (see motion.css). */}
-        <div className="page-enter" key={account + ":" + pathname}>
+        {/* Keep the first page visible as the public HTML gives way to React. */}
+        <div className={pathname === "/" ? "page-home" : "page-enter"} key={account + ":" + pathname}>
           <Suspense fallback={<p className="muted" role="status">{t("Loading…")}</p>}>
             <Outlet />
             {touring && pathname === CREATE_PATH && <Tour onClose={() => setTouring(false)} />}

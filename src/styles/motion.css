@@ -170,8 +170,12 @@
 }
 
 /* ---------- Pages and lists ---------- */
+/* A single, short page transition keeps form fields readable immediately. */
+@keyframes page-in {
+  from { opacity: 0.75; transform: translateY(4px); }
+}
 .page-enter {
-  animation: rise var(--dur-3) var(--ease-out) backwards;
+  animation: page-in 160ms var(--ease-out) backwards;
 }
 /* Children arrive one after another. */
 .stagger > * {
@@ -198,33 +202,25 @@
 .stagger > *:nth-child(n + 7) {
   animation-delay: 400ms;
 }
-.landing-demo {
-  animation: rise 0.7s var(--ease-out) backwards 0.18s;
-}
-
-/* The create form's cards and the dashboard's columns. */
-.create-main > .card,
+/* Secondary dashboard content. */
 .org-results > *,
 .poll-side > .card,
 .settings-stack > .card,
 .stats > .stat {
   animation: rise 0.45s var(--ease-out) backwards;
 }
-.create-main > .card:nth-child(2),
 .org-results > *:nth-child(2),
 .poll-side > .card:nth-child(2),
 .settings-stack > .card:nth-child(2),
 .stats > .stat:nth-child(2) {
   animation-delay: 70ms;
 }
-.create-main > .card:nth-child(3),
 .org-results > *:nth-child(3),
 .poll-side > .card:nth-child(3),
 .settings-stack > .card:nth-child(3),
 .stats > .stat:nth-child(3) {
   animation-delay: 140ms;
 }
-.create-main > .card:nth-child(n + 4),
 .org-results > *:nth-child(n + 4),
 .settings-stack > .card:nth-child(n + 4) {
   animation-delay: 210ms;

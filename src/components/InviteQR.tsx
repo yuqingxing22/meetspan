@@ -1,5 +1,4 @@
-import { useRef } from "react";
-import { QRCodeCanvas } from "qrcode.react";
+import { useEffect, useRef, useState } from "react";
 import { isLocalPreview } from "../lib/native";
 import Icon from "./Icon";
 import { t } from "../lib/i18n";
@@ -10,6 +9,18 @@ import { t } from "../lib/i18n";
  */
 export default function InviteQR({ url, title, compact }: { url: string; title?: string; compact?: boolean }) {
   const wrap = useRef<HTMLDivElement>(null);
+  const [qr, setQr] = useState<typeof import("qrcode.react") | null | undefined>();
+
+  // Only fetch the encoder once a code is actually requested. Keep the invite
+  // link and the rest of the page usable on a slow or interrupted connection.
+  useEffect(() => {
+    let live = true;
+    import("qrcode.react").then(
+      (module) => { if (live) setQr(module); },
+      () => { if (live) setQr(null); }
+    );
+    return () => { live = false; };
+  }, []);
 
   function download() {
     const canvas = wrap.current?.querySelector("canvas");
@@ -24,23 +35,33 @@ export default function InviteQR({ url, title, compact }: { url: string; title?:
     a.click();
   }
 
+  const size = compact ? 104 : 204;
+  const code = (
+    <div className="qr-code" ref={wrap} style={{ width: size, aspectRatio: "1" }}>
+      {qr ? (
+        <qr.QRCodeCanvas
+          value={url}
+          size={640}
+          style={{ width: size, height: size }}
+          marginSize={4}
+          fgColor="#14151A"
+          bgColor="#FFFFFF"
+          level="M"
+          title={t("QR code for the invite link")}
+        />
+      ) : (
+        <span className="hint" role="status">
+          {qr === null ? t("QR code unavailable. Share the invite link instead.") : t("Loading…")}
+        </span>
+      )}
+    </div>
+  );
+
   if (compact) {
-    // Small, next to the invite link: the code with a download button under it.
     return (
       <div className="qr-compact">
-        <div className="qr-code" ref={wrap}>
-          <QRCodeCanvas
-            value={url}
-            size={640}
-            style={{ width: 104, height: 104 }}
-            marginSize={4}
-            fgColor="#14151A"
-            bgColor="#FFFFFF"
-            level="M"
-            title={t("QR code for the invite link")}
-          />
-        </div>
-        <button type="button" className="qr-download" onClick={download}>
+        {code}
+        <button type="button" className="qr-download" onClick={download} disabled={!qr}>
           <Icon name="download" size={14} /> {t("Download QR code")}
         </button>
       </div>
@@ -49,21 +70,10 @@ export default function InviteQR({ url, title, compact }: { url: string; title?:
 
   return (
     <div className="qr-box">
-      <div className="qr-code" ref={wrap}>
-        <QRCodeCanvas
-          value={url}
-          size={640}
-          style={{ width: 204, height: 204 }}
-          marginSize={4}
-          fgColor="#14151A"
-          bgColor="#FFFFFF"
-          level="M"
-          title={t("QR code for the invite link")}
-        />
-      </div>
+      {code}
       <div className="qr-side">
         <p>{t(isLocalPreview() ? "Local preview only. This link and QR code work on this computer only." : "Scan the code to open the poll, or download it to share.")}</p>
-        <button type="button" className="btn btn-sm" onClick={download}>
+        <button type="button" className="btn btn-sm" onClick={download} disabled={!qr}>
           <Icon name="download" /> {t("Download PNG")}
         </button>
       </div>

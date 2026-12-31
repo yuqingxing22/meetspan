@@ -3,6 +3,8 @@ import { withLang } from "../lib/i18n";
 import { getPrefs, setPrefs } from "../lib/prefs";
 import { renderToString } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
+import LandingCopy from "../components/LandingCopy";
+import InviteQR from "../components/InviteQR";
 import Home from "./Home";
 import Create from "./Create";
 import Participate from "./Participate";
@@ -12,6 +14,22 @@ import Organizer from "./Organizer";
 // it renders without throwing. Effects don't run under renderToString, so no
 // network calls happen — this just catches render-time crashes.
 describe("page render smoke tests", () => {
+  it.each([["en", "Create a poll"], ["zh", "新建排期"]] as const)(
+    "keeps the %s new-poll link usable before React mounts",
+    (lang, label) => {
+      const html = withLang(lang, () => renderToString(<LandingCopy />));
+      expect(html).toContain('href="#/new"');
+      expect(html).toContain(label);
+      expect(html).toContain("<h1");
+    }
+  );
+
+  it.each([true, false])("keeps QR downloads disabled while the encoder loads (compact=%s)", (compact) => {
+    const html = renderToString(<InviteQR compact={compact} url="https://example.org/" />);
+    expect(html).toContain('role="status"');
+    expect(html).toMatch(/<button[^>]*disabled/);
+  });
+
   it("Create renders the create form", () => {
     const html = renderToString(
       <MemoryRouter initialEntries={["/new"]}>

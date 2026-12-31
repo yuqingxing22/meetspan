@@ -15,7 +15,8 @@ import { usePrefs } from "../lib/prefs";
 import { googleFirstName, useUser } from "../lib/useUser";
 import { copyText, useToast } from "../lib/useToast";
 import { inviteLink, tap } from "../lib/native";
-import { getLang, t } from "../lib/i18n";
+import { t } from "../lib/i18n";
+import LandingCopy from "../components/LandingCopy";
 
 /**
  * The front door. A first-time visitor gets the pitch and a live demo; anyone
@@ -32,37 +33,21 @@ function Landing() {
   return (
     <div className="landing">
       <section className="landing-hero">
-        <div className="landing-copy stagger">
-          <span className="landing-intro">
-            <Icon name="globe" size={17} />
-            {t("Free to use · No sign-up required")}
-          </span>
-          <h1 className="display">
-            {getLang() === "zh" ? (
-              <>跨时区开会，<br /><em>几点最合适？</em></>
-            ) : (
-              <>Find a time that works <em>for everyone</em></>
-            )}
-          </h1>
-          <p className="lede">
-            {t("Share a poll and let everyone choose when they’re free in their own time zone. MeetSpan shows you which times work best.")}
-          </p>
-          <div className="landing-cta">
-            <Link to="/new" className="btn btn-primary btn-xl" onClick={tap}>
-              {t("Create a poll")} <Icon name="arrowRight" size={18} />
-            </Link>
-            <button
-              type="button"
-              className="btn btn-ghost btn-xl"
-              onClick={() => {
-                nav("/new");
-                startTour();
-              }}
-            >
-              <Icon name="help" size={18} /> {t("Take a tour")}
-            </button>
-          </div>
-        </div>
+        <LandingCopy>
+          <Link to="/new" className="btn btn-primary btn-xl" onClick={tap}>
+            {t("Create a poll")} <Icon name="arrowRight" size={18} />
+          </Link>
+          <button
+            type="button"
+            className="btn btn-ghost btn-xl"
+            onClick={() => {
+              nav("/new");
+              startTour();
+            }}
+          >
+            <Icon name="help" size={18} /> {t("Take a tour")}
+          </button>
+        </LandingCopy>
         <div className="landing-demo">
           <HeroBand />
         </div>

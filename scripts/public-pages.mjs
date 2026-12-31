@@ -33,9 +33,11 @@ const css = template.match(/<link rel="stylesheet"[^>]*>/g)?.join("\n");
 assert(css);
 const urls = [];
 const vite = await createServer({configFile:false, appType:"custom", esbuild:{jsx:"automatic"},
-  server:{middlewareMode:true, hmr:false, watch:null}, optimizeDeps:{noDiscovery:true}});
+  server:{middlewareMode:true, hmr:false, ws:false, watch:null}, optimizeDeps:{noDiscovery:true}});
 try {
   const { withLang } = await vite.ssrLoadModule("/src/lib/i18n.ts");
+  const { default: LandingCopy } = await vite.ssrLoadModule("/src/components/LandingCopy.tsx");
+  const intro = (locale) => withLang(locale, () => renderToStaticMarkup(createElement(LandingCopy)));
   for (const [name, enTitle, zhTitle, enDesc, zhDesc] of pages) {
     const component = name && (await vite.ssrLoadModule("/src/pages/"+name+".tsx")).default;
     for (const zh of [false,true]) {
@@ -68,12 +70,41 @@ try {
           .replace(/href="\/(faq|support|privacy|terms|about)?"/g,(_,slug)=>'href="'+urlPath(slug,zh)+'"')
           .replace('href="./third-party-notices.txt"','href="/third-party-notices.txt"');
       } else {
-        const heading = zh?"跨时区开会，什么时候大家都有空？":"Find a meeting time across time zones";
-        content = '<section class="narrow prose"><h1 class="page-title">'+heading+'</h1><p>'+description+'</p><p>'+
-          (zh?"选择候选日期或每周重复的时段，发出邀请。每个人看到的都是自己的当地时间。打开 JavaScript 即可创建投票。":
-            "Choose specific dates or a recurring week. Guests see local times, including daylight saving changes. Enable JavaScript to start a poll.")+'</p></section>';
+        const noScript = zh ? "请启用 JavaScript 以创建排期或回复邀请。" :
+          "Enable JavaScript to create a poll or respond to an invitation.";
+        content = '<div class="landing"><section class="landing-hero">'+intro(zh ? "zh" : "en")+'</section></div>'+
+          '<noscript><style>.landing-cta{display:none}</style><p>'+noScript+'</p></noscript>';
       }
-      const body = '<div class="app">'+head+'<main class="content">'+content+footer+'</main></div>';
+      let body = '<div class="app">'+head+'<main class="content">'+content+footer+'</main></div>';
+      if (!name) {
+        // Keep the default language crawlable. Before React starts, use the same
+        // language choice as i18n.ts and never flash the home pitch on an invite.
+        body += (zh ? "" : '<template id="intro-zh">'+intro("zh")+'</template>') + `<script>(() => {
+          const main = document.querySelector('#root main');
+          let preferred;
+          try { preferred = localStorage.getItem('meetspan.lang'); } catch {}
+          const zh = document.documentElement.lang === 'zh-CN' ||
+            preferred === 'zh' || (preferred !== 'en' && /^zh/i.test(navigator.language));
+          if (zh && document.documentElement.lang !== 'zh-CN') {
+            document.documentElement.lang = 'zh-CN';
+            const switcher = document.querySelector('#root .topbar-right a');
+            switcher.textContent = 'EN';
+            switcher.href = '/';
+          }
+          if (location.hash.startsWith('#/') && location.hash.length > 2 && !location.hash.startsWith('#/?')) {
+            const status = document.createElement('p');
+            status.setAttribute('role', 'status');
+            status.className = 'muted';
+            status.textContent = zh ? '加载中…' : 'Loading…';
+            main.replaceChildren(status);
+          } else {
+            // The interactive footer appears below the time preview and steps.
+            main.querySelector('.landing').style.minHeight = '90vh';
+            const alternate = document.getElementById('intro-zh');
+            if (zh && alternate) main.querySelector('.landing-copy').replaceWith(alternate.content);
+          }
+        })();</script>`;
+      }
       const html = name
         ? '<!doctype html><html lang="'+lang+'"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="/favicon.svg">'+meta+css+'</head><body>'+body+'</body></html>'
         : template.replace('<html lang="en">','<html lang="'+lang+'">')

@@ -34,7 +34,8 @@ public class MeetSpanCalendarPlugin: CAPPlugin, CAPBridgedPlugin, EKEventEditVie
         CAPPluginMethod(name: "addEvent", returnType: CAPPluginReturnPromise)
     ]
 
-    private let store = EKEventStore()
+    // Only allocate the calendar store when the user opens the event editor.
+    private lazy var store = EKEventStore()
     private var pending: CAPPluginCall?
 
     @objc func addEvent(_ call: CAPPluginCall) {
