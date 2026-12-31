@@ -1,5 +1,5 @@
-import { initializeApp, type FirebaseApp } from "firebase/app";
-import { getFirestore, type Firestore } from "firebase/firestore";
+import { clearAccountStorage, migrateLegacyStorage, selectAccount } from "./lib/accountStorage";
+import { initializeApp } from "firebase/app";
 import {
   getAuth,
   indexedDBLocalPersistence,
@@ -51,9 +51,8 @@ export const isFirebaseConfigured = Boolean(
   firebaseConfig.apiKey && firebaseConfig.projectId
 );
 
-let app: FirebaseApp | undefined;
-let dbInstance: Firestore | undefined;
 let authInstance: Auth | undefined;
+let connecting: Promise<string | null> | undefined;
 
 /**
  * Resolves to the signed-in anonymous uid, or null if sign-in failed (usually
@@ -64,27 +63,34 @@ let authInstance: Auth | undefined;
 export let authReady: Promise<string | null> = Promise.resolve(null);
 
 if (isFirebaseConfigured) {
-  app = initializeApp(firebaseConfig);
-  dbInstance = getFirestore(app);
+  const app = initializeApp(firebaseConfig);
   // In the iPhone / iPad app getAuth() would wait forever for the browser-only
   // popup helper; ask for plain on-device persistence instead.
   authInstance = isNative ? initializeAuth(app, { persistence: indexedDBLocalPersistence }) : getAuth(app);
-  authReady = signInAnonymously(authInstance)
-    .then((cred) => cred.user.uid)
-    .catch((e) => {
-      console.error("Anonymous sign-in failed — is Anonymous Auth enabled?", e);
-      return null;
-    });
+  // Register before page subscriptions so their first render reads the right account.
+  let initial = true;
+  onIdTokenChanged(authInstance, (user) => {
+    if (initial) migrateLegacyStorage(user?.uid ?? null);
+    initial = false;
+    selectAccount(user?.uid ?? null, user?.isAnonymous);
+  });
+  void connect();
 }
 
-/** Firestore handle. Throws a friendly error if config is missing. */
-export function db(): Firestore {
-  if (!dbInstance) {
-    throw new Error(
-      "Firebase is not configured. Add your web config to .env (see README.md)."
-    );
-  }
-  return dbInstance;
+/** Retry the initial connection in place so an offline draft survives. */
+export function connect(): Promise<string | null> {
+  if (!authInstance) return Promise.resolve(null);
+  if (connecting) return connecting;
+  const auth = authInstance;
+  connecting = auth.authStateReady()
+    .then(async () => auth.currentUser?.uid ?? (await signInAnonymously(auth)).user.uid)
+    .catch((e) => {
+      console.error("Could not connect to MeetSpan", e);
+      return null;
+    })
+    .finally(() => { connecting = undefined; });
+  authReady = connecting;
+  return authReady;
 }
 
 /** The current anonymous uid, or null if not signed in yet. */
@@ -246,9 +252,12 @@ export async function deleteMyAccount(knownPollIds: string[]): Promise<void> {
   // Apple asks apps to hand its sign-in back when an account is deleted. It
   // needs a fresh confirmation from the person; if they skip it, deletion still goes ahead.
   if (signInProvider(user) === "apple.com") await revokeApple(auth, user).catch(() => {});
+  if (currentUid() !== user.uid) throw new Error("Session changed");
   await deleteAccountOnServer(knownPollIds);
-  await signOut(auth).catch(() => {});
-  await signInAnonymously(auth);
+  clearAccountStorage(user.uid);
+  if (currentUid() !== user.uid) return;
+  await signOut(auth);
+  await connect();
 }
 
 async function revokeApple(auth: Auth, user: User): Promise<void> {
@@ -267,5 +276,5 @@ async function revokeApple(auth: Auth, user: User): Promise<void> {
 export async function signOutToAnonymous(): Promise<void> {
   if (!authInstance) return;
   await signOut(authInstance);
-  await signInAnonymously(authInstance);
+  await connect();
 }

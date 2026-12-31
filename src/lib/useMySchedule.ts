@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { User } from "firebase/auth";
+import { currentUid } from "../firebase";
 import { useUser } from "./useUser";
 import { loadSchedule, type WeeklySchedule } from "./schedule";
 
@@ -11,33 +12,40 @@ export interface MySchedule {
   user: User | null;
   /** undefined while loading; null when the user hasn't set one up yet. */
   schedule: WeeklySchedule | null | undefined;
+  failed: boolean;
+  retry: () => void;
   setSchedule: (s: WeeklySchedule) => void;
 }
 
 /** The visitor's saved weekly schedule, if any. Anonymous visitors keep one too (per browser). */
 export function useMySchedule(): MySchedule {
   const user = useUser();
-  const [schedule, setSchedule] = useState<WeeklySchedule | null | undefined>(undefined);
+  const [result, setResult] = useState<{ uid: string; schedule: WeeklySchedule | null }>();
 
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const signedIn = !!user && !user.isAnonymous;
   const uid = user?.uid ?? null;
 
   useEffect(() => {
-    if (!uid) {
-      setSchedule(undefined);
-      return;
-    }
+    setFailed(false);
+    setResult(undefined);
+    if (!uid) return;
     let alive = true;
     loadSchedule(uid)
-      .then((s) => alive && setSchedule(s))
+      .then((schedule) => alive && currentUid() === uid && setResult({ uid, schedule }))
       .catch((e) => {
         console.error("Couldn't load your schedule", e);
-        if (alive) setSchedule(null);
+        if (alive) setFailed(true);
       });
     return () => {
       alive = false;
     };
-  }, [uid]);
+  }, [uid, attempt]);
 
-  return { signedIn, uid, user, schedule, setSchedule };
+  const schedule = result?.uid === uid ? result.schedule : undefined;
+  const setSchedule = useCallback((next: WeeklySchedule) => {
+    if (uid && currentUid() === uid) setResult({ uid, schedule: next });
+  }, [uid]);
+  return { signedIn, uid, user, schedule, setSchedule, failed, retry: () => setAttempt((n) => n + 1) };
 }

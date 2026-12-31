@@ -21,12 +21,14 @@ export function useAuthState(): AuthState {
   useEffect(() => {
     if (!isFirebaseConfigured) return;
     let alive = true;
-    authReady.then((uid) => {
-      if (alive) setState(uid ?? "error");
-    });
-    // Keep in sync if the uid changes later (e.g. token refresh restores it).
     const unsub = subscribeAuth((uid) => {
-      if (alive && uid) setState(uid);
+      if (!alive) return;
+      setState(uid ?? "loading");
+      if (!uid) {
+        authReady.then(() => {
+          if (alive) setState(currentUid() ?? "error");
+        });
+      }
     });
     return () => {
       alive = false;

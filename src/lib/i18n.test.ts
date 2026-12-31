@@ -1,10 +1,18 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { DateTime } from "luxon";
+import { ZH } from "./zh";
 import { joinNames, setLang, t } from "./i18n";
 
 afterEach(() => setLang("en"));
 
 describe("i18n", () => {
+  it("keeps interpolation variables in both languages", () => {
+    const vars = (text: string) => [...new Set(text.match(/\{\w+\}/g) ?? [])].sort();
+    for (const [english, chinese] of Object.entries(ZH)) {
+      expect(vars(chinese), english).toEqual(vars(english));
+    }
+  });
+
   it("returns English by default and fills placeholders", () => {
     expect(t("{n} free", { n: 3 })).toBe("3 free");
   });

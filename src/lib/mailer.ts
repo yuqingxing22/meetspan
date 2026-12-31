@@ -43,6 +43,12 @@ export async function emailOrganizerLink(pollId: string, token: string): Promise
   return data.to;
 }
 
+/** A link holder on another device cannot write the poll directly. */
+export async function managePoll(pollId: string, token: string, patch: Record<string, unknown>): Promise<void> {
+  const res = await call("/manage-poll", { pollId, token, patch });
+  if (!res?.ok || !(await res.json()).updated) throw new Error("Could not update poll with organizer link.");
+}
+
 /** Delete a poll with all its replies and emails. Proves ownership with the organizer token. */
 export async function deletePoll(pollId: string, organizerToken: string | null): Promise<void> {
   const res = await call("/delete-poll", { pollId, token: organizerToken ?? "" });
@@ -56,14 +62,13 @@ export async function deletePoll(pollId: string, organizerToken: string | null):
 /**
  * Delete the signed-in account with everything tied to it: polls, replies,
  * schedule, settings, and the account itself. `knownPollIds` are polls this
- * device remembers answering (a fallback for finding the replies).
+ * device remembers answering (for additional cleanup of legacy email records).
  */
 export async function deleteAccountOnServer(knownPollIds: string[]): Promise<void> {
   const res = await call("/delete-account", { pollIds: knownPollIds });
   if (!res) throw new Error("Deleting isn't set up yet.");
-  if (!res.ok) {
-    const data = (await res.json().catch(() => ({}))) as { error?: string };
-    throw new Error(data.error ?? `Could not delete (${res.status})`);
+  const data = await res.json().catch(() => ({})) as { deleted?: boolean; complete?: boolean };
+  if (!res.ok || data.deleted !== true || data.complete !== true) {
+    throw new Error("Account cleanup incomplete");
   }
 }
-

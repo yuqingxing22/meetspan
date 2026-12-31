@@ -1,3 +1,4 @@
+import { accountKey, onAccountChange } from "./accountStorage";
 import { useEffect, useState } from "react";
 import { MEETING_TYPES, type MeetingType } from "./types";
 import { cleanMeetingLink } from "./meetingLink";
@@ -156,13 +157,13 @@ function bothLanguages(
 
 function read(): Prefs {
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = localStorage.getItem(accountKey(KEY));
     const saved = raw ? cleanPrefs(JSON.parse(raw)) : null;
     // First visit since settings existed: keep the zone picked last.
-    const recent = JSON.parse(localStorage.getItem(RECENT_TZS_KEY) ?? "[]");
+    const recent = JSON.parse(localStorage.getItem(accountKey(RECENT_TZS_KEY)) ?? "[]");
     const base = saved ?? { ...DEFAULT_PREFS, tz: Array.isArray(recent) && typeof recent[0] === "string" ? recent[0] : "" };
     // …and the name typed last, from before the name was a setting.
-    return base.name ? base : { ...base, name: (localStorage.getItem(OLD_NAME_KEY) ?? "").trim() };
+    return base.name ? base : { ...base, name: (localStorage.getItem(accountKey(OLD_NAME_KEY)) ?? "").trim() };
   } catch {
     return { ...DEFAULT_PREFS };
   }
@@ -173,6 +174,12 @@ let current: Prefs = typeof window === "undefined" ? { ...DEFAULT_PREFS } : read
 type Listener = (p: Prefs, fromAccount: boolean) => void;
 const listeners = new Set<Listener>();
 
+onAccountChange(() => {
+  current = read();
+  applyPrefs(current);
+  listeners.forEach(fn => fn(current, true));
+});
+
 export function getPrefs(): Prefs {
   return current;
 }
@@ -181,7 +188,7 @@ export function getPrefs(): Prefs {
 export function setPrefs(patch: Partial<Prefs>, opts: { fromAccount?: boolean } = {}): void {
   current = cleanPrefs({ ...current, ...patch, updatedAt: opts.fromAccount ? patch.updatedAt : Date.now() });
   try {
-    localStorage.setItem(KEY, JSON.stringify(current));
+    localStorage.setItem(accountKey(KEY), JSON.stringify(current));
   } catch {
     /* private mode: settings last for this visit */
   }
@@ -193,7 +200,7 @@ export function setPrefs(patch: Partial<Prefs>, opts: { fromAccount?: boolean } 
 // email draft is open) show up here too.
 if (typeof window !== "undefined") {
   window.addEventListener("storage", (e) => {
-    if (e.key !== KEY || !e.newValue) return;
+    if (e.key !== accountKey(KEY) || !e.newValue) return;
     try {
       current = cleanPrefs(JSON.parse(e.newValue));
     } catch {
@@ -214,7 +221,10 @@ export function subscribePrefs(fn: Listener): () => void {
 /** The current settings, re-rendering on change. */
 export function usePrefs(): Prefs {
   const [p, set] = useState(current);
-  useEffect(() => subscribePrefs((next) => set(next)), []);
+  useEffect(() => {
+    set(current);
+    return subscribePrefs((next) => set(next));
+  }, []);
   return p;
 }
 

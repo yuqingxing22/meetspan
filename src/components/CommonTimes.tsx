@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { DateTime } from "luxon";
 import Icon from "./Icon";
 import { mergeWindows, type TimeWindow, type WindowRange } from "../lib/ranges";
@@ -27,7 +27,7 @@ interface Props {
 }
 
 /**
- * "All times everyone can make it". Back-to-back start times are folded into
+ * "Times that work for everyone". Back-to-back start times are folded into
  * one range ("9:00 AM – 12:00 PM · any 1 hr"); tick a range to offer all of
  * it, or open it to tick single start times. "Smart picks" ticks the few most
  * humane times (see lib/recommend.ts for the rule).
@@ -46,10 +46,15 @@ export default function CommonTimes({
   footer,
 }: Props) {
   const tz = meta.organizerTz;
+  const lang = getLang();
   const weekly = meta.dateMode === "weekly";
   const stepMs = meta.granularityMin * 60_000;
   const [open, setOpen] = useState<Set<number>>(new Set());
   const [recs, setRecs] = useState<Recommendation[] | null>(null);
+  useEffect(() => {
+    setRecs(null);
+    setOpen(new Set());
+  }, [common, durationMin, sessionsPerWeek, participants, tz]);
   // The meeting length rounded up to whole slots, as the windows were built.
   const windowMs = common[0] ? common[0].endMs - common[0].startMs : durationMin * 60_000;
 
@@ -63,7 +68,7 @@ export default function CommonTimes({
       else out.push({ day, ranges: [r] });
     }
     return out;
-  }, [common, stepMs, tz, weekly]);
+  }, [common, stepMs, tz, weekly, lang]);
   const rangeCount = days.reduce((n, d) => n + d.ranges.length, 0);
 
   const shortRange = (w: TimeWindow) => {
@@ -143,7 +148,7 @@ export default function CommonTimes({
   return (
     <div className="card common-card">
       <div className="results-head">
-        <h2>{t("All times everyone can make it")}</h2>
+        <h2>{t("Times that work for everyone")}</h2>
         <span className="badge badge-ok">{common.length}</span>
         {common.length > 1 && (
           <button type="button" className="btn btn-sm smart-btn" onClick={smartPicks}>
@@ -152,11 +157,11 @@ export default function CommonTimes({
         )}
       </div>
       <p className="hint">
-        {t("Every {d} slot where all {n} people are free, in your timezone. Tick the time to lock it in, or tick several to email them as options for people to choose from.", {
+        {t("All {n} people can meet for {d}. Confirm one time or email several options.", {
           d: durationLabel,
           n: participants.length,
         })}
-        {rangeCount < common.length && `${getLang() === "zh" ? "" : " "}${t("Back-to-back start times are grouped: tick a range to offer any time inside it, or open it to pick one start time.")}`}
+        {rangeCount < common.length && `${getLang() === "zh" ? "" : " "}${t("Select a range to offer all its start times, or expand it to choose individual times.")}`}
       </p>
 
       {recs && recs.length > 0 && (
@@ -188,7 +193,7 @@ export default function CommonTimes({
           </ol>
           <details className="smart-rule">
             <summary>{t("How smart picks work")}</summary>
-            <p>{t("Each time is checked in every person's own timezone. MeetSpan avoids, in this order:")}</p>
+            <p>{t("Each time is checked in every person's own time zone. MeetSpan avoids, in this order:")}</p>
             <ul>
               <li>{t("anyone being up at night (10 PM – 7 AM)")}</li>
               <li>{t("weekends")}</li>

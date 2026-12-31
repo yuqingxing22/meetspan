@@ -56,7 +56,7 @@ describe("generateEmail languages", () => {
   it("puts the poll's meeting link where the blank was, in both languages", async () => {
     const { generateEmail } = await import("./email");
     const linked = { ...base, meta: { ...meta, meetingLink: "https://zoom.us/j/42" } };
-    expect(generateEmail({ ...base, lang: "en" }).body).toContain("Meeting link: [add video call link]");
+    expect(generateEmail({ ...base, lang: "en" }).body).not.toContain("[add");
     expect(generateEmail({ ...linked, lang: "en" }).body).toContain("Meeting link: https://zoom.us/j/42");
     expect(generateEmail({ ...linked, lang: "zh" }).body).toContain("会议链接：https://zoom.us/j/42");
     expect(generateEmail({ ...linked, type: "study", lang: "en" }).body).toContain("Location / link: https://zoom.us/j/42");
@@ -65,7 +65,7 @@ describe("generateEmail languages", () => {
   it("writes a Chinese email with Chinese dates", async () => {
     const { generateEmail } = await import("./email");
     const e = generateEmail({ ...base, lang: "zh" });
-    expect(e.subject).toBe("Sync：拟定时间（团队例会）");
+    expect(e.subject).toBe("Sync：时间已确定");
     expect(e.body).toContain("大家好，");
     expect(e.body).toContain("时间：10月14日 周三 · 9:00 – 10:00");
   });
@@ -95,7 +95,7 @@ describe("Chinese one-on-one email tone", () => {
     expect(e.body.startsWith("您好，")).toBe(true);
     expect(e.body).not.toContain("我们俩");
     expect(e.body).not.toContain("聊聊");
-    expect(e.body.trimEnd().endsWith("如时间有变，请随时告知。谢谢！\n老王")).toBe(true);
+    expect(e.body.trimEnd().endsWith("谢谢！\n老王")).toBe(true);
   });
 });
 
@@ -117,7 +117,7 @@ describe("generateEmail options", () => {
   it("lists times as choices, not as several meetings", async () => {
     const { generateEmail } = await import("./email");
     const en = generateEmail({ ...base, lang: "en" });
-    expect(en.subject).toBe("Sync — time options (Recurring team sync)");
+    expect(en.subject).toBe("Sync — time options (Team meeting)");
     expect(en.body).toContain("All 3 times below work for everyone");
     expect(en.body).toContain("Option A:");
     expect(en.body).toContain("Option C:");

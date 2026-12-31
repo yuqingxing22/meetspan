@@ -6,6 +6,7 @@ import HeroBand from "../components/HeroBand";
 import Icon from "../components/Icon";
 import { startTour } from "../components/Tour";
 import { avatarColor, initial } from "../lib/avatar";
+import { sessionInFirstWeek } from "../lib/repeat";
 import { finalizedSessions } from "../lib/finalized";
 import { detectTz, formatRange } from "../lib/slots";
 import { pollDatesLabel } from "../lib/pollLabel";
@@ -14,7 +15,7 @@ import { usePrefs } from "../lib/prefs";
 import { googleFirstName, useUser } from "../lib/useUser";
 import { copyText, useToast } from "../lib/useToast";
 import { inviteLink, tap } from "../lib/native";
-import { t } from "../lib/i18n";
+import { getLang, t } from "../lib/i18n";
 
 /**
  * The front door. A first-time visitor gets the pitch and a live demo; anyone
@@ -32,13 +33,19 @@ function Landing() {
     <div className="landing">
       <section className="landing-hero">
         <div className="landing-copy stagger">
-          <span className="eyebrow-pill">
-            <span className="pulse-dot" />
-            {t("No sign-up · Free · Every timezone")}
+          <span className="landing-intro">
+            <Icon name="globe" size={17} />
+            {t("Free to use · No sign-up required")}
           </span>
-          <h1 className="display">{t("Find a time that works for everyone")}</h1>
+          <h1 className="display">
+            {getLang() === "zh" ? (
+              <>跨时区开会，<br /><em>几点最合适？</em></>
+            ) : (
+              <>Find a time that works <em>for everyone</em></>
+            )}
+          </h1>
           <p className="lede">
-            {t("Pick some days, share one link, and each person marks when they're free in their own timezone. MeetSpan finds the overlap.")}
+            {t("Share a poll and let everyone choose when they’re free in their own time zone. MeetSpan shows you which times work best.")}
           </p>
           <div className="landing-cta">
             <Link to="/new" className="btn btn-primary btn-xl" onClick={tap}>
@@ -52,10 +59,9 @@ function Landing() {
                 startTour();
               }}
             >
-              <Icon name="help" size={18} /> {t("See how it works")}
+              <Icon name="help" size={18} /> {t("Take a tour")}
             </button>
           </div>
-          <p className="landing-note">{t("Takes about a minute. Your guests don't need an account either.")}</p>
         </div>
         <div className="landing-demo">
           <HeroBand />
@@ -66,12 +72,11 @@ function Landing() {
         <article className="step-card">
           <div className="step-art art-days" aria-hidden="true">
             {Array.from({ length: 14 }, (_, i) => (
-              <span key={i} className={[3, 4, 5, 9, 10].includes(i) ? "on" : ""} style={{ ["--i" as string]: i }} />
+              <span key={i} className={[3, 4, 5, 9, 10].includes(i) ? "on" : ""} />
             ))}
           </div>
-          <span className="step-kicker">1</span>
-          <h2>{t("Pick the days")}</h2>
-          <p>{t("Specific dates or a weekly rhythm, and the hours you'd consider.")}</p>
+          <h2><span className="step-kicker">1</span>{t("Pick the days")}</h2>
+          <p>{t("Choose dates and hours for a one-time meeting or a weekly series.")}</p>
         </article>
         <article className="step-card">
           <div className="step-art art-link" aria-hidden="true">
@@ -82,29 +87,27 @@ function Landing() {
             <span className="art-link-ava a2">A</span>
             <span className="art-link-ava a3">P</span>
           </div>
-          <span className="step-kicker">2</span>
-          <h2>{t("Share one link")}</h2>
-          <p>{t("Everyone marks when they're free, shown in their own timezone.")}</p>
+          <h2><span className="step-kicker">2</span>{t("Share the invite link")}</h2>
+          <p>{t("Guests mark when they’re free in their own time zone. No account needed.")}</p>
         </article>
         <article className="step-card">
           <div className="step-art art-heat" aria-hidden="true">
             {[1, 2, 2, 1, 0, 2, 4, 5, 3, 1, 1, 3, 5, 4, 2, 0, 1, 3, 2, 1].map((l, i) => (
-              <span key={i} className={`h${l}${l === 5 ? " best" : ""}`} style={{ ["--i" as string]: i }} />
+              <span key={i} className={`h${l}${l === 5 ? " best" : ""}`} />
             ))}
           </div>
-          <span className="step-kicker">3</span>
-          <h2>{t("See the best time")}</h2>
-          <p>{t("MeetSpan ranks the overlap and warns you when it's midnight for someone.")}</p>
+          <h2><span className="step-kicker">3</span>{t("Choose a time")}</h2>
+          <p>{t("Compare the suggested times, then confirm one and send a calendar invite.")}</p>
         </article>
       </section>
 
       <section className="perks stagger">
         {(
           [
-            ["globe", "Every timezone", "Daylight saving handled. Each person sees their own clock."],
-            ["moon", "Kind to night owls", "Late-night and early-morning times are flagged before you pick."],
-            ["sparkles", "“If needed” times", "A second tier for times that are possible but not ideal."],
-            ["calendar", "Straight to the calendar", "One tap adds the final time to Google or Apple Calendar."],
+            ["globe", "Automatic time conversion", "Everyone sees local times, including daylight saving changes."],
+            ["moon", "Late-night alerts", "See who would have to meet late at night or early in the morning."],
+            ["sparkles", "Flexible availability", "Mark a time as “If needed” when you can make it but prefer another slot."],
+            ["calendar", "Calendar invites", "Add the confirmed time to your calendar or share a calendar file."],
           ] as const
         ).map(([icon, title, body]) => (
           <div key={title} className="perk">
@@ -160,14 +163,14 @@ function Hub({ cards, loading, total }: { cards: PollCard[]; loading: boolean; t
         </Section>
       )}
       {guest.length > 0 && (
-        <Section title={t("You were invited")} count={guest.length}>
+        <Section title={t("Invitations")} count={guest.length}>
           {guest.map((c) => (
             <Card key={c.pollId} card={c} onMessage={show} />
           ))}
         </Section>
       )}
       {settled.length > 0 && (
-        <Section title={t("Settled")} count={settled.length}>
+        <Section title={t("Confirmed or closed")} count={settled.length}>
           {settled.map((c) => (
             <Card key={c.pollId} card={c} onMessage={show} />
           ))}
@@ -207,13 +210,14 @@ function Card({ card, onMessage }: { card: PollCard; onMessage: (m: string) => v
       : card.token
       ? `/o/${card.pollId}?k=${card.token}`
       : `/o/${card.pollId}`;
-  const title = card.title || (meta ? t("Untitled poll") : "");
-  const final = meta ? finalizedSessions(meta, participants) : [];
+  const title = card.title || (meta || card.failed ? t("Untitled poll") : "");
+  const final = meta ? finalizedSessions(meta, participants).map((s) => sessionInFirstWeek(meta, s)) : [];
   const weekly = meta?.dateMode === "weekly";
   const today = DateTime.now().setZone(tz).toISODate()!;
   const overdue = !!meta?.deadline && today > meta.deadline;
 
   let status: { text: string; tone: "ok" | "set" | "muted" } | null = null;
+  if (card.failed) status = { text: t("Couldn’t load details"), tone: "muted" };
   if (meta) {
     if (final.length > 0) status = { text: t("Time set"), tone: "set" };
     else if (meta.status === "closed") status = { text: t("Closed"), tone: "muted" };
@@ -221,7 +225,7 @@ function Card({ card, onMessage }: { card: PollCard; onMessage: (m: string) => v
   }
 
   return (
-    <article className={`pcard${card.fresh > 0 ? " has-fresh" : ""}${!meta ? " loading" : ""}`}>
+    <article className={`pcard${card.fresh > 0 ? " has-fresh" : ""}${!meta && !card.failed ? " loading" : ""}`}>
       <Link to={to} className="pcard-main">
         <div className="pcard-top">
           {status ? (
@@ -242,7 +246,7 @@ function Card({ card, onMessage }: { card: PollCard; onMessage: (m: string) => v
           </p>
         ) : (
           <p className="pcard-sub">
-            <span className="skeleton sk-line" />
+            {card.failed ? t("Open this poll to try again.") : <span className="skeleton sk-line" />}
           </p>
         )}
 
@@ -293,8 +297,11 @@ function Card({ card, onMessage }: { card: PollCard; onMessage: (m: string) => v
             className={`icon-btn icon-btn-quiet${copied ? " done" : ""}`}
             aria-label={t("Copy invite link")}
             title={t("Copy invite link")}
-            onClick={() => {
-              copyText(inviteLink(card.pollId));
+            onClick={async () => {
+              if (!(await copyText(inviteLink(card.pollId)))) {
+                onMessage(t("Couldn’t copy the link. Open the poll to share it manually."));
+                return;
+              }
               setCopied(true);
               tap();
               onMessage(t("Invite link copied"));

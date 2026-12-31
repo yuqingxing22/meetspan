@@ -30,7 +30,10 @@ describe("AvailabilityBoard", () => {
     );
     expect(html).toContain("Mark my times");
     expect(html).toContain("See everyone");
-    expect(html).toContain("Others free (faint)");
+    expect(html).toContain("Others available");
+    expect(html).toContain("Use arrow keys to move and Space to mark a time.");
+    expect(html).toMatch(/<button[^>]*data-slot="\d+"[^>]*tabindex="0"[^>]*aria-pressed="true"/i);
+    expect(html).toMatch(/<button[^>]*data-slot="\d+"[^>]*tabindex="-1"[^>]*aria-pressed="false"/i);
   });
 
   it("shows only the group heatmap when not editable", () => {
@@ -48,6 +51,8 @@ describe("AvailabilityBoard", () => {
     );
     expect(html).not.toContain("Mark my times");
     expect(html).toContain("2/2 free");
+    expect(html).toContain("Use arrow keys to see who’s free at each time.");
+    expect(html).toMatch(/<button[^>]*data-slot="\d+"[^>]*aria-label="[^"]*2\/2 free[^"]*Ada, Ben"/);
   });
 
   it("folds the viewer's live selection into the overlap count", () => {
@@ -90,6 +95,8 @@ describe("AvailabilityBoard", () => {
     // total people = Ben + me = 2. Slot A: Ben + me = 2/2. Slot B: nobody = 0/2.
     expect(html).toContain("2 people so far");
     expect(html).toContain("2/2 free");
+    expect(html).toContain("Use arrow keys to see who’s free at each time.");
+    expect(html).toMatch(/<button[^>]*data-slot="\d+"[^>]*aria-label="[^"]*2\/2 free[^"]*Ben, You"/);
     expect(html).toContain("0/2 free");
   });
 });

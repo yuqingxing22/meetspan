@@ -1,3 +1,4 @@
+import ConnectionNotice from "../components/ConnectionNotice";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { DateTime } from "luxon";
@@ -18,17 +19,16 @@ import {
   tzInfo,
 } from "../lib/slots";
 import { hashToken, newAdminToken, newPollId } from "../lib/ids";
-import { createPoll, getPoll } from "../lib/poll";
 import { addMyPoll, loadMyName, saveAdminToken, saveMyName } from "../lib/adminStore";
 import { rememberTitle } from "../lib/titleHistory";
-import { isFirebaseConfigured, signInWithGoogle } from "../firebase";
+import { currentUid, isFirebaseConfigured, signInWithGoogle } from "../firebase";
 import { useAuthState } from "../lib/useAuthState";
 import { googleFirstName, useUser } from "../lib/useUser";
 import { copyText, useToast } from "../lib/useToast";
 import { emailOrganizerLink, mailerEnabled } from "../lib/mailer";
 import type { Granularity, PollMeta, RepeatEnd } from "../lib/types";
 import Confetti from "../components/Confetti";
-import { canShare, inviteLink, organizerLink as buildOrganizerLink, isNative, shareLink, success, tap } from "../lib/native";
+import { canShare, isLocalPreview, inviteLink, organizerLink as buildOrganizerLink, isNative, shareLink, success, tap } from "../lib/native";
 import { getLang, t } from "../lib/i18n";
 import { rememberCustomHours, setPrefs, usePrefs } from "../lib/prefs";
 
@@ -82,6 +82,7 @@ export default function Create() {
   const tzTouched = useRef(false);
   const [pickMode, setPickMode] = useState<PickMode>("dates");
   const [dates, setDates] = useState<string[]>([]);
+  const [calendarRevision, setCalendarRevision] = useState(0);
   const [lastPick, setLastPick] = useState<string | null>(null);
   const [weekdays, setWeekdays] = useState<number[]>([1, 3, 5]);
   // "" = the next occurrence of each weekday from today; otherwise any day in
@@ -93,6 +94,8 @@ export default function Create() {
   const [endHour, setEndHour] = useState(17);
   // Starts as the usual link from Settings; can be changed or emptied for this poll.
   const [meetingLink, setMeetingLink] = useState(prefs.meetingLink);
+  const linkTouched = useRef(false);
+  const [detailsOpen, setDetailsOpen] = useState(Boolean(prefs.meetingLink));
   const [linkOk, setLinkOk] = useState(true);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState<"" | "invite" | "organizer">("");
@@ -108,6 +111,12 @@ export default function Create() {
   }, [googleName, prefs.name]);
 
   // Settings synced from the account can arrive after the page opened.
+  useEffect(() => {
+    if (linkTouched.current) return;
+    setMeetingLink(prefs.meetingLink);
+    if (prefs.meetingLink) setDetailsOpen(true);
+  }, [prefs.meetingLink]);
+
   useEffect(() => {
     if (!tzTouched.current && prefs.tz && prefs.tz !== tz) changeTz(prefs.tz);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -135,6 +144,7 @@ export default function Create() {
         })
       );
     }
+    if (lastPick && lastPick < today) setLastPick(null);
     if (deadline && deadline < today) setDeadline("");
   }
 
@@ -150,9 +160,9 @@ export default function Create() {
   useEffect(() => {
     if (!from || !uid || copiedFrom.current) return;
     copiedFrom.current = true;
-    getPoll(from)
+    import("../lib/poll").then(({ getPoll }) => getPoll(from))
       .then((old) => {
-        if (!old) return;
+        if (!old) { show(t("This poll is unavailable. You can start a new one below.")); return; }
         setTitle(old.title);
         changeTz(old.organizerTz);
         tzTouched.current = true;
@@ -160,7 +170,11 @@ export default function Create() {
         setEndHour(old.dailyWindow.endHour);
         const p = PRESETS.find((x) => x.start === old.dailyWindow.startHour && x.end === old.dailyWindow.endHour);
         setPreset(p ? p.id : "custom");
-        if (old.meetingLink) setMeetingLink(old.meetingLink);
+        if (old.meetingLink && !linkTouched.current) {
+          linkTouched.current = true;
+          setMeetingLink(old.meetingLink);
+          setDetailsOpen(true);
+        }
         if (old.dateMode === "weekly") {
           setPickMode("weekly");
           if (old.weekdays.length) setWeekdays(old.weekdays);
@@ -172,7 +186,7 @@ export default function Create() {
             : t("Copied the settings from “{title}”. Now pick the new days.", { title: old.title || t("Untitled poll") })
         );
       })
-      .catch(() => {});
+      .catch(() => show(t("This poll is unavailable. You can start a new one below.")));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [from, uid]);
 
@@ -192,11 +206,11 @@ export default function Create() {
     }
     const isos = days.map((d) => d.toISODate()!);
     setDates(isos);
+    setCalendarRevision((n) => n + 1);
     setLastPick(isos[isos.length - 1] ?? null);
     tap();
   }
   const weekdayLeft = todayIn(tz).weekday <= 5;
-
 
   const resolvedDates = useMemo(() => {
     if (pickMode === "dates") return dates;
@@ -229,10 +243,11 @@ export default function Create() {
   const canCreate =
     isFirebaseConfigured && Boolean(uid) && !badRange && !endError && linkOk && resolvedDates.length > 0 && !busy;
 
-  let createLabel = t("Create poll & get link");
+  let createLabel = t("Create poll and get links");
   if (busy) createLabel = t("Creating…");
+  else if (auth === "error") createLabel = t("Connection unavailable");
   else if (dayCount === 0)
-    createLabel = pickMode === "dates" ? t("Pick at least one day to continue") : t("Pick at least one weekday");
+    createLabel = pickMode === "dates" ? t("Pick at least one day to continue") : t("Select at least one day of the week");
   else if (badRange) createLabel = t("Fix the hours to continue");
   else if (endError) createLabel = t("Fix the end date to continue");
   else if (!linkOk) createLabel = t("Fix the meeting link to continue");
@@ -244,18 +259,14 @@ export default function Create() {
       ? t("No days picked yet")
       : pickMode === "dates"
       ? t(dayCount === 1 ? "1 day" : "{n} days", { n: dayCount })
-      : t(dayCount === 1 ? "1 weekday, every week" : "{n} weekdays, every week", { n: dayCount });
-  const hoursText = `${shortHour(startHour)} – ${shortHour(endHour)}`;
+      : t(dayCount === 1 ? "1 day per week" : "{n} days per week", { n: dayCount });
+  const hoursText = `${shortHour(startHour)} – ${endHour === 24 ? hourLabel(endHour) : shortHour(endHour)}`;
   // The last custom hours used for a poll (built-in presets aren't repeated here).
   const recentHours = prefs.customHours.filter(
     (h) => !PRESETS.some((p) => p.start === h.start && p.end === h.end)
   );
 
-  const previewCols = resolvedDates.slice(0, 7).map((iso) => {
-    const dt = DateTime.fromISO(iso);
-    return pickMode === "dates" ? dt.toFormat("ccc d") : dt.toFormat("ccc");
-  });
-  const previewRows = Math.min(Math.max(endHour - startHour, 0), 12);
+  const previewDates = resolvedDates.slice(0, 7);
   const moreCount = Math.max(0, resolvedDates.length - 7);
 
   async function handleCreate() {
@@ -263,6 +274,7 @@ export default function Create() {
     setBusy(true);
     try {
       const slots = buildSlots(resolvedDates, { startHour, endHour }, GRANULARITY_MIN, tz);
+      if (!slots.length) { show(t("No times exist during those hours on the selected dates. Choose different hours.")); return; }
       const pollId = newPollId();
       const token = newAdminToken();
       const meta: PollMeta = {
@@ -284,7 +296,10 @@ export default function Create() {
         ...(pickMode === "weekly" && repeatEnd ? { repeatEnd } : {}),
         lang: getLang(),
       };
+      const { createPoll } = await import("../lib/poll");
+      if (currentUid() !== uid) return;
       await createPoll(pollId, meta);
+      if (currentUid() !== uid) return;
       saveAdminToken(pollId, token);
       addMyPoll({ pollId, token, title: meta.title, createdAt: meta.createdAt });
       rememberTitle(meta.title);
@@ -294,8 +309,8 @@ export default function Create() {
       setCreated({ pollId, token });
       success();
       window.scrollTo({ top: 0 });
-    } catch (e) {
-      show(t("Could not create poll: {msg}", { msg: (e as Error).message }));
+    } catch {
+      show(t("Couldn’t create the poll. Check your connection and try again."));
     } finally {
       setBusy(false);
     }
@@ -323,7 +338,7 @@ export default function Create() {
     const organizerLink = buildOrganizerLink(created.pollId, created.token);
     const pollName = title.trim() || t("Untitled poll");
     const inviteSubject = `${t("When are you free?")}${title ? ` ${title}` : ""}`;
-    const inviteText = t("Mark when you're free (it shows in your own timezone, no sign-up needed):");
+    const inviteText = t("Choose the times you’re free in your own time zone. No sign-up needed.");
     const inviteBody = `${inviteText}\n${participantLink}`;
 
     function share() {
@@ -358,11 +373,11 @@ export default function Create() {
     } else if (mailerEnabled && !isNative) {
       mailNote = (
         <div className="notice notice-info notice-row">
-          <span>{t("Sign in with Google and MeetSpan will email you this link. Or copy it and keep it somewhere safe.")}</span>
+          <span>{t("Sign in with Google to get this link by email, or copy it and keep it somewhere private.")}</span>
           <button
             type="button"
             className="btn btn-sm"
-            onClick={() => signInWithGoogle().catch(() => show(t("Sign-in failed")))}
+            onClick={() => signInWithGoogle().catch(() => show(t("Sign-in didn't finish. Please try again.")))}
           >
             <Icon name="user" /> {t("Sign in with Google")}
           </button>
@@ -390,7 +405,7 @@ export default function Create() {
           <div className="card-head-row">
             <div>
               <h2>{t("Invite your group")}</h2>
-              <p className="hint">{t("Anyone with this link can add their times.")}</p>
+              <p className="hint">{t(isLocalPreview() ? "Local preview only. This link and QR code work on this computer only." : "Anyone with this link can add their times.")}</p>
             </div>
             <div className="share-wrap">
               <button
@@ -406,10 +421,10 @@ export default function Create() {
                   <button
                     type="button"
                     role="menuitem"
-                    onClick={() => {
-                      copyText(`${inviteBody}`);
+                    onClick={async () => {
+                      const ok = await copyText(inviteBody);
                       setShareOpen(false);
-                      show(t("Invite message copied"));
+                      show(ok ? t("Invite message copied") : t("Couldn’t copy the message. Share the invite link instead."));
                     }}
                   >
                     <Icon name="copy" /> {t("Copy invite message")}
@@ -443,9 +458,9 @@ export default function Create() {
                 <button
                   type="button"
                   className={`btn btn-sm ${copied === "invite" ? "btn-success" : ""}`}
-                  onClick={() => {
-                    copyText(participantLink);
-                    markCopied("invite");
+                  onClick={async () => {
+                    if (await copyText(participantLink)) markCopied("invite");
+                    else show(t("Couldn’t copy. Select the text and copy it manually."));
                   }}
                 >
                   {copied === "invite" ? (
@@ -472,20 +487,20 @@ export default function Create() {
             {t("Your private organizer link")}
           </h2>
           <p className="hint">
-            {t("Keep this one to yourself. It's how you see results and lock in the time. It's also saved under “Your polls” in this browser.")}
+            {t("Anyone with this link can manage the poll. Keep it private. You can also find the poll under “Your polls” on this device.")}
           </p>
           <div className="linkbox">
             <code>{organizerLink.replace(/k=.*$/, "k=••••••••")}</code>
             <span
               className="tip-wrap tip-end"
-              data-tip={t("Save this link somewhere safe: it's the only key to manage your poll, and we can't recover it for you.")}
+              data-tip={t("Save a copy somewhere private so you can manage this poll on another device.")}
             >
               <button
                 type="button"
                 className={`btn btn-sm ${copied === "organizer" ? "btn-success" : ""}`}
-                onClick={() => {
-                  copyText(organizerLink);
-                  markCopied("organizer");
+                onClick={async () => {
+                  if (await copyText(organizerLink)) markCopied("organizer");
+                  else show(t("Couldn’t copy the link. Check clipboard permissions and try again."));
                 }}
               >
                 {copied === "organizer" ? (
@@ -514,6 +529,21 @@ export default function Create() {
               setDates([]);
               setTitle("");
               setLastPick(null);
+              setDeadline("");
+              setFirstWeek("");
+              setRepeatEnd(undefined);
+              setPickMode("dates");
+              setWeekdays([1, 3, 5]);
+              setMeetingLink(prefs.meetingLink);
+              linkTouched.current = false;
+              setLinkOk(true);
+              setDetailsOpen(Boolean(prefs.meetingLink));
+              setPreset("work");
+              setStartHour(9);
+              setEndHour(17);
+              setCopied("");
+              nav("/new", { replace: true });
+              window.scrollTo({ top: 0 });
             }}
           >
             {t("Create another poll")}
@@ -535,14 +565,10 @@ export default function Create() {
     <div>
       <div className="page-head create-head">
         <h1 className="page-title">{t("New poll")}</h1>
-        <p className="page-sub">{t("Three quick steps. You get a link to share at the end.")}</p>
+        <p className="page-sub">{t("Choose when you could meet, then share the poll with your guests.")}</p>
       </div>
 
-      {isFirebaseConfigured && auth === "error" && (
-        <div className="notice notice-warn">
-          {t("Couldn't sign in. Enable Anonymous sign-in in your Firebase console (Authentication → Sign-in method → Anonymous), then reload.")}
-        </div>
-      )}
+      {isFirebaseConfigured && auth === "error" && <ConnectionNotice draft />}
 
       <div className="create-layout">
         <div className="create-main">
@@ -550,12 +576,12 @@ export default function Create() {
             <StepHead n={1} title={t("The basics")} />
             {/* A div, not a label: clicks in the suggestion list must not refocus the input. */}
             <div className="field">
-              <label className="field-label" htmlFor="poll-title">{t("What's the meeting?")}</label>
+              <label className="field-label" htmlFor="poll-title">{t("Meeting name (optional)")}</label>
               <TitleInput id="poll-title" value={title} onChange={setTitle} placeholder={t("e.g. Weekly research sync")} />
             </div>
-            <div className="row">
+            <div className="row poll-identity">
               <label className="field">
-                <span className="field-label">{t("Your name")}</span>
+                <span className="field-label">{t("Your name (optional)")}</span>
                 <input
                   type="text"
                   value={organizerName}
@@ -567,25 +593,37 @@ export default function Create() {
                   id="poll-tz"
                   value={tz}
                   onChange={setTz}
-                  label={t("Your timezone")}
+                  label={t("Your time zone")}
                 />
               </div>
             </div>
-            <div className="field field-narrow">
-              <label className="field-label" htmlFor="poll-deadline">{t("Respond by (optional)")}</label>
-              <DateField id="poll-deadline" value={deadline} onChange={setDeadline} tz={tz} />
-            </div>
-            <div className="field">
-              <label className="field-label" htmlFor="poll-link">{t("Meeting link (optional)")}</label>
-              <MeetingLinkField
-                // Remount when the saved default arrives from the account, so it shows.
-                key={prefs.meetingLink}
-                id="poll-link"
-                value={meetingLink}
-                onChange={setMeetingLink}
-                onValidity={setLinkOk}
-              />
-            </div>
+            <details
+              className="poll-extras"
+              open={detailsOpen}
+              onToggle={(event) => setDetailsOpen(event.currentTarget.open)}
+            >
+              <summary>
+                <Icon name="chevronDown" />
+                {t("Reply deadline and meeting link")}
+                {(deadline || meetingLink || !linkOk) && <Icon name={linkOk ? "check" : "info"} />}
+              </summary>
+              <div className="field field-narrow">
+                <label className="field-label" htmlFor="poll-deadline">{t("Respond by (optional)")}</label>
+                <DateField id="poll-deadline" value={deadline} onChange={setDeadline} tz={tz} />
+              </div>
+              <div className="field">
+                <label className="field-label" htmlFor="poll-link">{t("Meeting link (optional)")}</label>
+                <MeetingLinkField
+                  id="poll-link"
+                  value={meetingLink}
+                  onChange={setMeetingLink}
+                  onValidity={(valid) => {
+                    linkTouched.current = true;
+                    setLinkOk(valid);
+                  }}
+                />
+              </div>
+            </details>
           </section>
 
           <section className="card" data-tour="days">
@@ -614,18 +652,18 @@ export default function Create() {
             <div className="days-body">
               {pickMode === "dates" && (
                 <div className="quick-picks" role="group" aria-label={t("Quick picks")}>
-                  <span className="field-label">{t("Quick picks")}</span>
+                  <span className="sr-only">{t("Quick picks")}</span>
                   <div className="chips chips-sm">
                     {weekdayLeft && (
                       <button type="button" className="chip" onClick={() => quickPick("week")}>
-                        {t("Rest of this week")}
+                        {t("Through Friday")}
                       </button>
                     )}
                     <button type="button" className="chip" onClick={() => quickPick("next")}>
-                      {t("Next week")}
+                      {t("Next week (Mon–Fri)")}
                     </button>
                     <button type="button" className="chip" onClick={() => quickPick("fortnight")}>
-                      {t("Next two weeks")}
+                      {t("Next two workweeks")}
                     </button>
                     <button type="button" className="chip" onClick={() => quickPick("seven")}>
                       {t("Next 7 days")}
@@ -635,10 +673,16 @@ export default function Create() {
               )}
               {pickMode === "dates" ? (
                 <div className="daypick">
-                  <Calendar selectedDates={new Set(dates)} onDayClick={pickDay} tz={tz} />
+                  <Calendar
+                    key={`${tz}-${calendarRevision}`}
+                    initialMonth={dates[0]}
+                    selectedDates={new Set(dates)}
+                    onDayClick={pickDay}
+                    tz={tz}
+                  />
                   <div className="daypick-side">
                     <div className="daypick-side-head">
-                      <span className="field-label">{t("Selected · {n}", { n: dates.length })}</span>
+                      <span className="field-label" role="status">{t("Selected · {n}", { n: dates.length })}</span>
                       {dates.length > 0 && (
                         <button
                           type="button"
@@ -654,9 +698,9 @@ export default function Create() {
                     </div>
                     {dates.length === 0 ? (
                       <div className="empty-box">
-                        {t("Click days on the calendar.")}
+                        {t("Select dates on the calendar.")}
                         <br />
-                        {t("They'll show up here.")}
+                        {t("Select a date again to remove it.")}
                       </div>
                     ) : (
                       <div className="chips">
@@ -675,17 +719,17 @@ export default function Create() {
                     )}
                     <div className="tip hide-narrow">
                       <Icon name="info" className="icon-brand" />
-                      <span>{t("Hold Shift and click a second day to select the whole range in between.")}</span>
+                      <span>{t("Hold Shift and select an end date to include all days in between.")}</span>
                     </div>
                   </div>
                 </div>
               ) : (
                 <>
                   <p className="hint">
-                    {t("For a recurring meeting. Pick the days it can happen; guests see weekday names, not dates.")}
+                    {t("Select the days you could meet each week. Guests respond by day of the week.")}
                   </p>
                   <div className="weekday-tiles">
-                    {WEEKDAYS.map((w) => {
+                    {(prefs.weekStart === 1 ? WEEKDAYS : [WEEKDAYS[6], ...WEEKDAYS.slice(0, 6)]).map((w) => {
                       const on = weekdays.includes(w.wd);
                       return (
                         <button
@@ -725,10 +769,10 @@ export default function Create() {
                   </div>
                   <div className="row week-extra">
                     <div className="first-dates">
-                      <span className="field-label">{t("First meetings could fall on")}</span>
+                      <span className="field-label">{t("Possible start dates")}</span>
                       {resolvedDates.length === 0 ? (
                         <div className="empty-box empty-box-sm">
-                          {t("Pick at least one weekday above.")}
+                          {t("Choose at least one day above.")}
                         </div>
                       ) : (
                         <div className="chips">
@@ -781,7 +825,7 @@ export default function Create() {
                 onClick={() => setPreset("custom")}
               >
                 <span className="preset-label">{t("Custom")}</span>
-                <span className="preset-sub">{t("Set your own")}</span>
+                <span className="preset-sub">{t("Choose hours")}</span>
               </button>
             </div>
             {preset === "custom" && (
@@ -839,7 +883,7 @@ export default function Create() {
             <div className="tip tip-plain">
               <Icon name="globe" className="icon-brand" />
               <span>
-                {t("In your timezone. Guests automatically see these hours converted to theirs, in 30-minute blocks.")}
+                {t("Guests choose 30-minute slots in their own time zone. You can set the meeting length later.")}
               </span>
             </div>
           </section>
@@ -850,32 +894,33 @@ export default function Create() {
             <div className="eyebrow">{t("Preview")}</div>
             <div className="preview-title">{title.trim() || t("Untitled poll")}</div>
             <ul className="meta-list">
-              <li>
+              <li aria-live="polite">
                 <Icon name="calendar" /> {daysText}
               </li>
               <li>
                 <Icon name="clock" /> {hoursText}
               </li>
               <li>
-                <Icon name="globe" /> {zone.city} ({zone.abbr})
+                <Icon name="globe" /> {zone.city}
               </li>
+              {deadline && <li><Icon name="clock" /> {t("Respond by {date}", { date: fmtDate(deadline) })}</li>}
+              {meetingLink && linkOk && <li><Icon name="video" /> {t("Meeting link added")}</li>}
             </ul>
-            <div className="mini-grid-box">
-              {previewCols.length === 0 ? (
-                <div className="mini-grid-empty">{t("Your grid appears here once you pick days")}</div>
+            <div className="preview-dates">
+              {previewDates.length === 0 ? (
+                <p>{t("Select dates to see them here.")}</p>
               ) : (
                 <>
-                  <div className="mini-grid">
-                    {previewCols.map((label, i) => (
-                      <div key={i} className="mini-col">
-                        <span className="mini-col-head">{label}</span>
-                        {Array.from({ length: previewRows }, (_, r) => (
-                          <span key={r} className="mini-cell" />
-                        ))}
-                      </div>
-                    ))}
-                  </div>
-                  {moreCount > 0 && <div className="mini-more">{t("+{n} more days", { n: moreCount })}</div>}
+                  {previewDates.map((iso) => {
+                    const date = DateTime.fromISO(iso);
+                    return (
+                      <span key={iso}>
+                        {date.toFormat("ccc")}
+                        {pickMode === "dates" && <b>{date.toFormat("LLL d")}</b>}
+                      </span>
+                    );
+                  })}
+                  {moreCount > 0 && <span>{t("+{n} more days", { n: moreCount })}</span>}
                 </>
               )}
             </div>
@@ -889,7 +934,7 @@ export default function Create() {
               {canCreate && <Icon name="arrowRight" size={18} />}
             </button>
             <p className="preview-note">
-              {t("You'll get a share link plus a private link to manage the poll. No account needed.")}
+              {t("Share the invite link with guests. Keep the organizer link private.")}
             </p>
           </div>
         </aside>

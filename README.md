@@ -98,18 +98,12 @@ add real server-side integrity on top:
   anonymous uid); no one can overwrite someone else's selections.
 - Collected **emails live in a separate `emails` collection readable only by the
   poll's organizer** — link-holders can't harvest them.
-- Closing / finalizing stays **link-portable**: any signed-in user may write meta
-  (gated in the app by the secret `adminToken`, whose SHA-256 hash is the only
-  thing stored). So the organizer link keeps working on any device. **Keep it
-  private.**
-
-Tradeoffs to know:
-
-- The organizer reads collected emails via their **anonymous uid, which is
-  per-browser** — so recipient emails are visible only in the browser that
-  *created* the poll. (Emails are a convenience; everything else is portable.)
-  Truly cross-device email access would need a backend to verify the organizer
-  token; this app is intentionally serverless.
+- Only the creator can query their polls or edit metadata directly. Replies
+  and email changes require an open poll. On another device the private link
+  uses the Worker's authenticated `/manage-poll` endpoint. It checks the secret
+  against the stored hash and cannot change the owner or credentials.
+  Configure `VITE_MAILER_URL` for this feature. Keep organizer links private.
+- Only the creator's Firebase uid can read collected email addresses.
 - Anonymous identities are per-browser; clearing site data starts a new one.
 - Polls/participants created **before** this change lack the uid fields and
   become read-only under the new rules — recreate them.

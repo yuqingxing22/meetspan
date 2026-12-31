@@ -1,3 +1,4 @@
+import { sameTimes } from "../lib/finalized";
 import { DateTime } from "luxon";
 import Icon from "./Icon";
 import DayBand from "./DayBand";
@@ -15,8 +16,7 @@ interface Props {
   onUse: (sessions: Session[]) => void;
   /** Preview an option on the grid (null when the pointer leaves it). */
   onHover?: (sessions: Session[] | null) => void;
-  /** Start of the session that's currently locked in, if any. */
-  chosenStart?: number | null;
+  confirmed: Session[];
 }
 
 function OptionCard({
@@ -63,6 +63,8 @@ function OptionCard({
   return (
     <div
       className={`option-card${chosen ? " chosen" : ""}`}
+      onFocus={() => onHover?.(sessions)}
+      onBlur={() => onHover?.(null)}
       onMouseEnter={() => onHover?.(sessions)}
       onMouseLeave={() => onHover?.(null)}
     >
@@ -85,6 +87,7 @@ function OptionCard({
           style={{ width: `${(minFree / Math.max(total, 1)) * 100}%` }}
         />
       </div>
+      {sessions.length > 1 && <p className="hint">{t("First session in each time zone")}</p>}
       <DayBand
         startMs={first.startMs}
         people={participants.map((p) => ({ id: p.id, name: p.codename, tz: p.tz, away: missing.includes(p.id) }))}
@@ -145,12 +148,12 @@ function OptionCard({
       >
         {chosen ? (
           <>
-            <Icon name="check" /> {t("Picked")}
+            <Icon name="check" /> {t("Open email draft")}
           </>
         ) : sessions.length > 1 ? (
-          t("Pick these times")
+          t("Review these times")
         ) : (
-          t("Pick this time")
+          t("Review this time")
         )}
       </button>
     </div>
@@ -164,11 +167,11 @@ export default function ResultPanel({
   nameOf,
   onUse,
   onHover,
-  chosenStart,
+  confirmed,
 }: Props) {
   const { total } = result;
   const common = { meta, participants, nameOf, total, onUse, onHover };
-  const isChosen = (ss: Session[]) => chosenStart != null && ss[0]?.startMs === chosenStart;
+  const isChosen = (ss: Session[]) => sameTimes(ss, confirmed);
 
   return (
     <div className="options">

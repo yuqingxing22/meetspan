@@ -8,21 +8,13 @@ export function sessionAt(
   meta: PollMeta,
   participants: Participant[]
 ): Session {
-  const step = meta.granularityMin * 60_000;
   const endMs = startMs + durationMin * 60_000;
-  const covered: number[] = [];
-  for (let t = startMs; t < endMs; t += step) covered.push(t);
-  const freeIds = participants
-    .filter((p) => covered.every((ms) => p.selectedSlots.includes(ms)))
-    .map((p) => p.id);
+  const { freeIds, flexibleIds, missing } = classifyAttendance(
+    [{ startMs, endMs }], participants, meta.granularityMin
+  );
   return {
-    startMs,
-    endMs,
-    slotCount: covered.length,
-    count: freeIds.length,
-    freeIds,
-    missing: participants.map((p) => p.id).filter((id) => !freeIds.includes(id)),
-    blockId: 0,
+    startMs, endMs, slotCount: Math.ceil(durationMin / meta.granularityMin),
+    count: freeIds.length, freeIds, flexibleIds, missing, blockId: 0,
   };
 }
 
@@ -33,4 +25,52 @@ export function finalizedSessions(meta: PollMeta, participants: Participant[]): 
   return [...f.chosenSlots]
     .sort((a, b) => a - b)
     .map((ms) => sessionAt(ms, f.durationMin, meta, participants));
+}
+
+/** A fallback can be shorter than requested, or split into several meetings. */
+export function confirmedTiming(sessions: Session[]) {
+  if (!sessions.length) throw new Error("No meeting selected");
+  const chosen = [...sessions].sort((a, b) => a.startMs - b.startMs);
+  const durationMin = (chosen[0].endMs - chosen[0].startMs) / 60000;
+  return {
+    durationMin,
+    sessionsPerWeek: chosen.length,
+    chosenSlots: chosen.map((s) => s.startMs),
+  };
+}
+
+export function sameTimes(a: Session[], b: Session[]): boolean {
+  return a.length === b.length && a.every((x) =>
+    b.some((y) => x.startMs === y.startMs && x.endMs === y.endMs)
+  );
+}
+
+/** Classify by ID on the poll's original timeline, before moving recurring meetings. */
+function classifyAttendance(
+  sessions: Pick<Session, "startMs" | "endMs">[], people: Participant[], stepMin: number
+) {
+  const freeIds: string[] = [];
+  const flexibleIds: string[] = [];
+  const missing: string[] = [];
+  for (const p of people) {
+    const free = new Set(p.selectedSlots);
+    const maybe = new Set(p.maybeSlots);
+    let usesMaybe = false;
+    const absent = sessions.some((s) => {
+      for (let ms = s.startMs; ms < s.endMs; ms += stepMin * 60000) {
+        if (free.has(ms)) continue;
+        if (!maybe.has(ms)) return true;
+        usesMaybe = true;
+      }
+      return false;
+    });
+    (absent ? missing : usesMaybe ? flexibleIds : freeIds).push(p.id);
+  }
+  return { freeIds, flexibleIds, missing };
+}
+
+export function attendance(sessions: Session[], people: Participant[], stepMin: number) {
+  const { flexibleIds, missing } = classifyAttendance(sessions, people, stepMin);
+  const names = new Map(people.map(p => [p.id, p.codename]));
+  return { unavailable: missing.map(id => names.get(id)!), flexible: flexibleIds.map(id => names.get(id)!) };
 }

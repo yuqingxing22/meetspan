@@ -1,3 +1,4 @@
+import { accountKey } from "./accountStorage";
 // Meeting names this browser has used before, offered as suggestions when
 // creating a new poll. Kept on this device only, capped by count and age.
 
@@ -33,7 +34,7 @@ export function withTitle(list: RecentTitle[], title: string, now: number): Rece
 
 function read(): RecentTitle[] {
   try {
-    const raw = localStorage.getItem(TITLES_KEY);
+    const raw = localStorage.getItem(accountKey(TITLES_KEY));
     const list = raw ? (JSON.parse(raw) as RecentTitle[]) : [];
     return Array.isArray(list) ? list : [];
   } catch {
@@ -43,7 +44,7 @@ function read(): RecentTitle[] {
 
 function write(list: RecentTitle[]): void {
   try {
-    localStorage.setItem(TITLES_KEY, JSON.stringify(list));
+    localStorage.setItem(accountKey(TITLES_KEY), JSON.stringify(list));
   } catch {
     /* ignore private-mode failures */
   }

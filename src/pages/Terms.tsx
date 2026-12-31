@@ -14,7 +14,7 @@ const EN: Section[] = [
     h: "Using MeetSpan",
     p: [
       "These terms apply when you use MeetSpan (meetspan.app). By using the service you agree to them. If you don’t agree, please don’t use it.",
-      "MeetSpan helps groups find a meeting time across timezones. You can use it without an account. Some features, such as getting your organizer link by email or syncing your polls across devices, need you to sign in with Google.",
+      "MeetSpan helps groups find a meeting time across time zones. You can use it without an account. Some features, such as getting your organizer link by email or syncing your polls across devices, need you to sign in with Google.",
     ],
   },
   {
@@ -61,7 +61,7 @@ const ZH_SECTIONS: Section[] = [
     h: "使用 MeetSpan",
     p: [
       "你使用 MeetSpan（meetspan.app）时，这些条款即适用。使用本服务即表示你同意这些条款；如果不同意，请不要使用。",
-      "MeetSpan 帮助团队找到跨时区的开会时间。不注册账号也可以使用；部分功能（比如通过邮件收到组织者链接、在不同设备上同步排期）需要你用 Google 登录。",
+      "MeetSpan 帮助团队找到跨时区的开会时间。不注册账号也可以使用；部分功能（比如通过邮件收到管理链接、在不同设备上同步排期）需要你用 Google 登录。",
     ],
   },
   {

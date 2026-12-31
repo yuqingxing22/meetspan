@@ -9,6 +9,7 @@ import { t } from "../lib/i18n";
 interface Props {
   /** The poll's slots. */
   slots: number[];
+  hideSetup?: boolean;
   selected: Set<number>;
   /** Current "if needed" marks; a fill clears them (Undo restores them). */
   maybe?: Set<number>;
@@ -21,7 +22,7 @@ interface Props {
  * nothing is filled automatically, so a week with exceptions isn't submitted
  * by accident.
  */
-export default function ScheduleFill({ slots, selected, maybe, onFill }: Props) {
+export default function ScheduleFill({ slots, selected, maybe, onFill, hideSetup }: Props) {
   const { schedule } = useMySchedule();
   const [undo, setUndo] = useState<{
     prev: Set<number>;
@@ -34,11 +35,12 @@ export default function ScheduleFill({ slots, selected, maybe, onFill }: Props) 
   if (schedule === undefined) return null;
 
   if (schedule === null || schedule.blocks.length === 0) {
+    if (hideSetup) return null;
     return (
       <div className="fill-bar">
         <Icon name="calendar" className="icon-brand" />
         <span>
-          {t("Save your usual weekly times once, then fill any poll in one click.")}{" "}
+          {t("Save your weekly availability to reuse it in any poll.")}{" "}
           <Link to="/settings?tab=schedule" className="link-inline">
             {t("Set up my schedule")}
           </Link>

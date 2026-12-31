@@ -1,3 +1,4 @@
+import { usePhoneLayout } from "./useGridModel";
 import { useMemo, useState } from "react";
 import AvailabilityGrid from "./AvailabilityGrid";
 import DayList from "./DayList";
@@ -10,6 +11,7 @@ interface Props {
   slots: number[];
   tz: string;
   weekdayOnly?: boolean;
+  granularityMin?: number;
   /** The current viewer's own selection (editable). */
   selected: Set<number>;
   /** New "free" set, plus the new "if needed" set when `maybe` is used. */
@@ -48,6 +50,7 @@ export default function AvailabilityBoard({
   slots,
   tz,
   weekdayOnly,
+  granularityMin = 30,
   selected,
   onChange,
   editable,
@@ -61,6 +64,7 @@ export default function AvailabilityBoard({
   focusMs,
   maybe,
 }: Props) {
+  const phone = usePhoneLayout();
   const [mode, setMode] = useState<"paint" | "group">(
     editable ? defaultMode ?? "paint" : "group"
   );
@@ -68,13 +72,10 @@ export default function AvailabilityBoard({
   const [brush, setBrush] = useState<"yes" | "maybe">("yes");
   const view = editable ? (paintOnly ? "paint" : mode) : "group";
 
-  const { statsByMs, total, othersFree, othersTotal } = useMemo(() => {
+  const { othersStats, othersFree, othersTotal } = useMemo(() => {
     // Everyone except the viewer's stored copy — the viewer is represented by
     // their live `selected` set instead, so unsaved edits show up right away.
     const others = participants.filter((p) => p.id !== myId);
-    const meResponded =
-      selected.size > 0 || (maybe?.size ?? 0) > 0 || participants.some((p) => p.id === myId);
-
     const stats = new Map<number, SlotStat>();
     const free = new Map<number, number>();
     for (const ms of slots) {
@@ -92,29 +93,32 @@ export default function AvailabilityBoard({
       }
       for (const ms of p.maybeSlots ?? []) stats.get(ms)?.maybe!.push(p.id);
     }
-    if (meResponded) {
-      for (const ms of selected) {
-        const s = stats.get(ms);
-        if (s) {
-          s.available.push(ME);
-          s.count++;
-        }
-      }
-      for (const ms of maybe ?? []) stats.get(ms)?.maybe!.push(ME);
+    return { othersStats: stats, othersFree: free, othersTotal: others.length };
+  }, [participants, myId, slots]);
+
+  const meResponded = !!(selected.size || maybe?.size || participants.length > othersTotal);
+  const total = othersTotal + Number(meResponded);
+  const statsByMs = useMemo(() => {
+    if (view === "paint" || !meResponded) return othersStats;
+    // Only the heatmap needs the viewer's in-progress answers.
+    const stats = new Map(othersStats);
+    for (const ms of selected) {
+      const s = stats.get(ms);
+      if (s) stats.set(ms, { ...s, available: [...s.available, ME], count: s.count + 1 });
     }
-    return {
-      statsByMs: stats,
-      total: others.length + (meResponded ? 1 : 0),
-      othersFree: free,
-      othersTotal: others.length,
-    };
-  }, [participants, myId, selected, maybe, slots]);
+    for (const ms of maybe ?? []) {
+      const s = stats.get(ms);
+      if (s) stats.set(ms, { ...s, maybe: [...(s.maybe ?? []), ME] });
+    }
+    return stats;
+  }, [view, meResponded, selected, maybe, othersStats]);
 
   const ghost = useMemo(() => {
+    if (phone || !othersTotal) return undefined;
     const m = new Map<number, number>();
     for (const [ms, n] of othersFree) m.set(ms, heatLevel(n, othersTotal));
     return m;
-  }, [othersFree, othersTotal]);
+  }, [phone, othersFree, othersTotal]);
 
   const nameOfWithMe = (id: string) => (id === ME || id === myId ? t("You") : nameOf(id));
 
@@ -126,13 +130,13 @@ export default function AvailabilityBoard({
   const hint =
     view === "paint"
       ? othersTotal > 0
-        ? t("Click or drag across the grid to mark when you're free. Faint blue shows when others are free.")
-        : t("Click or drag across the grid to mark when you're free.")
+        ? t("Select or drag across slots to mark your availability. Light shading shows when others are free.")
+        : t("Select or drag across slots to mark when you’re free.")
       : total > 0
       ? t(
           total === 1
-            ? "Darker means more people are free. 1 person so far. Hover or tap a slot to see who."
-            : "Darker means more people are free. {n} people so far. Hover or tap a slot to see who.",
+            ? "1 person so far. Select a time to see who’s free."
+            : "{n} people so far. Stronger colors mean more people are free. Select a time to see who.",
           { n: total }
         )
       : t("No responses yet. The overlap fills in as people mark their times.");
@@ -178,7 +182,7 @@ export default function AvailabilityBoard({
             {othersTotal > 0 && (
               <>
                 <span className="swatch swatch-ghost" />
-                {t("Others free (faint)")}
+                {t("Others available")}
               </>
             )}
           </div>
@@ -199,10 +203,10 @@ export default function AvailabilityBoard({
         <p className={`board-hint${view === "paint" ? " only-wide" : ""}`}>{hint}</p>
       )}
 
-      {view === "paint" && maybe && (
+      {view === "paint" && !phone && maybe && (
         <div className="brush-row only-wide">
-          <span>{t("Paint as")}</span>
-          <div className="seg seg-sm" role="group" aria-label={t("Paint as")}>
+          <span>{t("Mark as")}</span>
+          <div className="seg seg-sm" role="group" aria-label={t("Mark as")}>
             <button
               type="button"
               className={brush === "yes" ? "active" : ""}
@@ -221,37 +225,38 @@ export default function AvailabilityBoard({
             </button>
           </div>
           <span className="muted small">
-            {t("“If needed” means possible but not ideal. It's used only when no time works for everyone.")}
+            {t("Use “If needed” for times you could attend if no other slot works.")}
           </span>
         </div>
       )}
 
       {view === "paint" ? (
         <>
-          <div className="only-wide">
-            <AvailabilityGrid
-              slots={slots}
-              tz={tz}
-              weekdayOnly={weekdayOnly}
-              selected={selected}
-              onChange={onChange}
-              ghost={othersTotal > 0 ? ghost : undefined}
-              maybe={maybe}
-              brush={brush}
-            />
-          </div>
-          <div className="only-narrow">
+          {phone ? (
             <DayList
               slots={slots}
               tz={tz}
               weekdayOnly={weekdayOnly}
+              granularityMin={granularityMin}
               selected={selected}
               onChange={onChange}
               othersFree={othersFree}
               othersTotal={othersTotal}
               maybe={maybe}
             />
-          </div>
+          ) : (
+            <AvailabilityGrid
+              slots={slots}
+              tz={tz}
+              weekdayOnly={weekdayOnly}
+              granularityMin={granularityMin}
+              selected={selected}
+              onChange={onChange}
+              ghost={ghost}
+              maybe={maybe}
+              brush={brush}
+            />
+          )}
         </>
       ) : (
         <>
@@ -259,6 +264,7 @@ export default function AvailabilityBoard({
             slots={slots}
             tz={tz}
             weekdayOnly={weekdayOnly}
+            granularityMin={granularityMin}
             total={total}
             statsByMs={statsByMs}
             nameOf={nameOfWithMe}
@@ -278,7 +284,7 @@ export default function AvailabilityBoard({
                       ? ` · ${t("if needed: {names}", { names: focusStat.maybe.map(nameOfWithMe).join(", ") })}`
                       : ""
                   }`
-                : t("Hover or tap the grid to see who is free at any time.")}
+                : t("Select a time to see who’s free.")}
             </div>
           )}
         </>

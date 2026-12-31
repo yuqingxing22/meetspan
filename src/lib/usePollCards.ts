@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
 import { forgetParticipant, listAnsweredPolls, loadSeenReplies, removeMyPoll } from "./adminStore";
-import { getParticipants, getPoll } from "./poll";
 import { useMyPolls, type MyPollEntry } from "./useMyPolls";
 import { useAuthState } from "./useAuthState";
 import { isFirebaseConfigured } from "../firebase";
@@ -16,6 +15,7 @@ export interface PollCard {
   createdAt: number;
   /** Unknown until the poll has been read (the card shows a skeleton). */
   meta?: PollMeta;
+  failed?: boolean;
   participants?: Participant[];
   /** Replies that arrived since the organizer last opened the poll. */
   fresh: number;
@@ -32,8 +32,10 @@ export const CARD_LIMIT = 12;
 export function usePollCards(): { cards: PollCard[]; loading: boolean; total: number } {
   const auth = useAuthState();
   const uid = auth !== "loading" && auth !== "error" ? auth : null;
-  const { polls } = useMyPolls();
+  // These cards already read the full poll, including status.
+  const { polls } = useMyPolls({ readLocalStatus: false });
   const [details, setDetails] = useState<Record<string, { meta: PollMeta; participants: Participant[] } | null>>({});
+  const [failed, setFailed] = useState<Set<string>>(() => new Set());
   const answered = useMemo(() => listAnsweredPolls(), [polls]);
 
   const base = useMemo(() => {
@@ -55,8 +57,10 @@ export function usePollCards(): { cards: PollCard[]; loading: boolean; total: nu
   useEffect(() => {
     if (!isFirebaseConfigured || !uid) return;
     let alive = true;
+    setFailed(new Set());
     for (const p of base) {
-      Promise.all([getPoll(p.pollId), getParticipants(p.pollId)])
+      import("./poll")
+        .then(({ getPoll, getParticipants }) => Promise.all([getPoll(p.pollId), getParticipants(p.pollId)]))
         .then(([meta, participants]) => {
           if (!alive) return;
           if (meta === null) {
@@ -67,7 +71,7 @@ export function usePollCards(): { cards: PollCard[]; loading: boolean; total: nu
           setDetails((d) => ({ ...d, [p.pollId]: meta ? { meta, participants } : null }));
         })
         .catch(() => {
-          /* offline: the card keeps its title */
+          if (alive) setFailed((prev) => new Set(prev).add(p.pollId));
         });
     }
     return () => {
@@ -89,14 +93,15 @@ export function usePollCards(): { cards: PollCard[]; loading: boolean; total: nu
             title: d?.meta.title ?? p.title,
             createdAt: d?.meta.createdAt ?? p.createdAt,
             meta: d?.meta,
+            failed: !d && (auth === "error" || !isFirebaseConfigured || failed.has(p.pollId)),
             participants: d?.participants,
             fresh: p.role === "organizer" && d && seen >= 0 ? Math.max(0, count - seen) : 0,
           };
         })
         .sort((a, b) => b.createdAt - a.createdAt),
-    [base, details]
+    [base, details, failed, auth]
   );
 
-  const loading = base.some((p) => details[p.pollId] === undefined);
+  const loading = cards.some((p) => !p.meta && !p.failed);
   return { cards, loading, total: polls.length };
 }

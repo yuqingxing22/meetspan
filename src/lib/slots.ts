@@ -18,11 +18,13 @@ export function buildSlots(
   tz: string
 ): number[] {
   const out: number[] = [];
+  if (!Number.isFinite(granularityMin) || granularityMin <= 0) return out;
   const startMin = window.startHour * 60;
   const endMin = window.endHour * 60; // exclusive
   for (const iso of dates) {
     const day = DateTime.fromISO(iso, { zone: tz });
-    if (!day.isValid) continue;
+    if (!day.isValid || day.toISODate() !== iso) continue;
+    const repeated = day.offset > day.endOf("day").offset;
     for (let m = startMin; m < endMin; m += granularityMin) {
       const dt = day.set({
         hour: Math.floor(m / 60),
@@ -30,7 +32,9 @@ export function buildSlots(
         second: 0,
         millisecond: 0,
       });
-      if (dt.isValid) out.push(dt.toMillis());
+      // Luxon normalizes nonexistent wall times forward into the next hour.
+      if (!dt.isValid || dt.hour * 60 + dt.minute !== m || dt.toISODate() !== iso) continue;
+      for (const instant of repeated ? dt.getPossibleOffsets() : [dt]) out.push(instant.toMillis());
     }
   }
   // De-dup and sort — dates could overlap or be entered out of order.
@@ -54,6 +58,17 @@ export function nextDatesForWeekdays(weekdays: number[], tz: string): string[] {
   return result;
 }
 
+/** Keep the actual date of every retained weekday, including a rolling week
+ * that straddles Monday. Only new weekdays need a date assigned. */
+export function editWeeklyDates(dates: string[], weekdays: number[]): string[] {
+  const first = DateTime.fromISO([...dates].sort()[0], { zone: "UTC" });
+  const original = new Map(dates.map(d => [DateTime.fromISO(d, { zone: "UTC" }).weekday, d]));
+  const rolling = dates.some(d => DateTime.fromISO(d, { zone: "UTC" }) >= first.startOf("week").plus({ weeks: 1 }));
+  const anchor = rolling ? first : first.startOf("week");
+  return weekdays.map(wd => original.get(wd) ??
+    anchor.plus({ days: (wd - anchor.weekday + 7) % 7 }).toISODate()!).sort();
+}
+
 /** All ISO dates from start to end inclusive (order-independent inputs). */
 export function enumerateDateRange(startISO: string, endISO: string): string[] {
   const s = DateTime.fromISO(startISO);
@@ -75,7 +90,7 @@ export interface GridColumn {
   label: string; // e.g. "Mon\nJul 7"
 }
 export interface GridRow {
-  key: number; // minutes from local midnight
+  key: number; // wall minute, plus 1440 for its second occurrence
   label: string; // e.g. "9:00 AM"
   onHour: boolean; // starts exactly on the hour — the only rows that get a label
 }
@@ -86,48 +101,71 @@ export interface GridModel {
   cells: Map<string, number>;
   /** Time of the grid's bottom line (last slot's end), e.g. "5:00 PM". */
   endLabel: string;
+  hasRepeatedTimes: boolean;
 }
 
-/**
- * Project absolute slots into a (date × time-of-day) grid *in the viewer's tz*.
- * Because all slots sit on granularity boundaries and real UTC offsets are
- * multiples of 15 min, every slot lands cleanly on a local date + time-of-day.
- */
+/** Distinguish two occurrences of the same clock time on a fall-back day. */
+function clockLabel(dt: DateTime, ambiguous: boolean) {
+  if (!ambiguous) return dt.toFormat("h:mm a");
+  return dt.toFormat("h:mm a") + " " + (dt.setLocale("en-US").offsetNameShort || dt.toFormat("ZZ"));
+}
+
+export function slotRange(ms: number, tz: string, granularityMin: number) {
+  const start = DateTime.fromMillis(ms, { zone: tz });
+  const end = start.plus({ minutes: granularityMin });
+  const offsets = start.offset !== end.offset;
+  return clockLabel(start, offsets || start.getPossibleOffsets().length > 1) + " – " +
+    clockLabel(end, offsets || end.getPossibleOffsets().length > 1);
+}
+
+/** Project instants into viewer-local rows, keeping the second pass through
+ * a repeated hour together and after the first pass. */
 export function buildGridModel(
   slots: number[],
   tz: string,
-  opts?: { weekdayOnly?: boolean }
+  opts?: { weekdayOnly?: boolean; granularityMin?: number }
 ): GridModel {
-  const colSet = new Map<string, string>(); // dateKey -> label
-  const rowSet = new Map<number, string>(); // minuteOfDay -> label
+  const colSet = new Map<string, string>();
+  const rowSet = new Map<number, GridRow>();
   const cells = new Map<string, number>();
-
+  const rowStart = new Map<number, number>();
+  const fallDays = new Set<string>();
+  let lastRepeated = -1;
   for (const ms of slots) {
     const dt = DateTime.fromMillis(ms, { zone: tz });
     const colKey = dt.toISODate()!;
-    const rowKey = dt.hour * 60 + dt.minute;
-    if (!colSet.has(colKey))
+    if (!colSet.has(colKey)) {
       colSet.set(colKey, opts?.weekdayOnly ? dt.toFormat("cccc") : dt.toFormat("ccc\nLLL d"));
-    if (!rowSet.has(rowKey)) rowSet.set(rowKey, dt.toFormat("h:mm a"));
-    cells.set(`${colKey}|${rowKey}`, ms);
+      if (dt.startOf("day").offset > dt.endOf("day").offset) fallDays.add(colKey);
+    }
+    const minute = dt.hour * 60 + dt.minute;
+    const possible = fallDays.has(colKey) ? dt.getPossibleOffsets() : [dt];
+    const repeated = possible.length > 1;
+    const second = repeated && ms > Math.min(...possible.map(d => d.toMillis()));
+    const key = minute + (second ? 1440 : 0);
+    if (repeated) lastRepeated = Math.max(lastRepeated, minute);
+    if (!rowSet.has(key) || repeated) {
+      const label = clockLabel(dt, repeated);
+      rowSet.set(key, { key, label, onHour: minute % 60 === 0 });
+      rowStart.set(key, ms);
+    }
+    cells.set(`${colKey}|${key}`, ms);
   }
 
   const columns = Array.from(colSet.entries())
     .sort((a, b) => (a[0] < b[0] ? -1 : 1))
     .map(([key, label]) => ({ key, label }));
-  const rows = Array.from(rowSet.entries())
-    .sort((a, b) => a[0] - b[0])
-    .map(([key, label]) => ({ key, label, onHour: key % 60 === 0 }));
+  const sorted = [...rowSet.values()].sort((a, b) => a.key - b.key);
+  const rows = lastRepeated < 0 ? sorted : [
+    ...sorted.filter(r => r.key <= lastRepeated),
+    ...sorted.filter(r => r.key >= 1440),
+    ...sorted.filter(r => r.key > lastRepeated && r.key < 1440),
+  ];
+  const last = rows[rows.length - 1];
+  const endLabel = last ? DateTime.fromMillis(rowStart.get(last.key)!, { zone: tz })
+    .plus({ minutes: opts?.granularityMin ?? 30 }).toFormat("h:mm a") : "";
 
-  // Bottom-of-axis label: the end of the last slot. Infer the slot step from
-  // the row spacing (30 min in this app) and add it to the last row's start.
-  const step = rows.length >= 2 ? rows[1].key - rows[0].key : 30;
-  const lastEndMin = rows.length ? rows[rows.length - 1].key + step : 0;
-  const endLabel = DateTime.fromObject({ hour: 0, minute: 0 })
-    .plus({ minutes: lastEndMin })
-    .toFormat("h:mm a");
-
-  return { columns, rows, cells, endLabel };
+  return { columns, rows, cells, endLabel, hasRepeatedTimes: lastRepeated >= 0 };
 }
 
 /**
@@ -432,11 +470,16 @@ function parseOffset(term: string): { min: number; hours: number; minutes: strin
  * they don't also pull in +10, +11 or +12.
  */
 export function matchTz(info: TzInfo, query: string): number | null {
-  const q = norm(query).trim();
-  if (!q) return 0;
+  return matchTerms(info, searchTerms(query));
+}
+
+function searchTerms(query: string) {
+  return norm(query).trim().split(/\s+/).filter(Boolean).map((term) => ({ term, off: parseOffset(term) }));
+}
+
+function matchTerms(info: TzInfo, terms: ReturnType<typeof searchTerms>): number | null {
   let score = 0;
-  for (const term of q.split(/\s+/)) {
-    const off = parseOffset(term);
+  for (const { term, off } of terms) {
     if (off) {
       const sign = info.offsetMin < 0 ? -1 : 1;
       const abs = Math.abs(info.offsetMin);
@@ -471,8 +514,9 @@ export function matchTz(info: TzInfo, query: string): number | null {
 /** Zones matching `query`, best first (then popular, then by offset). */
 export function searchTimeZones(zones: TzInfo[], query: string): TzInfo[] {
   const scored: { info: TzInfo; score: number }[] = [];
+  const terms = searchTerms(query);
   for (const info of zones) {
-    const score = matchTz(info, query);
+    const score = matchTerms(info, terms);
     if (score !== null) scored.push({ info, score });
   }
   return scored
@@ -522,9 +566,13 @@ export interface TzGroup {
  */
 export function groupTimeZones(names: string[]): TzGroup[] {
   const ref = DateTime.now();
+  return groupZoneInfo(names.map((tz) => tzInfo(tz, ref)));
+}
+
+/** Group an index already prepared in small batches by the time zone picker. */
+export function groupZoneInfo(zones: TzInfo[]): TzGroup[] {
   const byRegion = new Map<string, TzInfo[]>();
-  for (const tz of names) {
-    const info = tzInfo(tz, ref);
+  for (const info of zones) {
     const arr = byRegion.get(info.region);
     if (arr) arr.push(info);
     else byRegion.set(info.region, [info]);

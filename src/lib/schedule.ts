@@ -1,6 +1,4 @@
 import { DateTime } from "luxon";
-import { doc, getDoc, setDoc } from "firebase/firestore";
-import { db } from "../firebase";
 
 /**
  * A signed-in user's usual weekly availability ("My schedule"), so they can
@@ -52,10 +50,12 @@ export function referenceWeekSlots(tz: string, startHour: number, endHour: numbe
 }
 
 export async function loadSchedule(uid: string): Promise<WeeklySchedule | null> {
+  const { db, doc, getDoc } = await import("./database");
   const snap = await getDoc(doc(db(), "schedules", uid));
   return snap.exists() ? (snap.data() as WeeklySchedule) : null;
 }
 
 export async function saveSchedule(uid: string, schedule: WeeklySchedule): Promise<void> {
+  const { db, doc, setDoc } = await import("./database");
   await setDoc(doc(db(), "schedules", uid), schedule);
 }

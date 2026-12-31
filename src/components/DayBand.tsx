@@ -1,7 +1,6 @@
 import { DateTime } from "luxon";
 import { avatarColor, initial } from "../lib/avatar";
 import { hourComfort } from "../lib/comfort";
-import { t } from "../lib/i18n";
 
 export interface BandPerson {
   id: string;
@@ -58,23 +57,29 @@ export default function DayBand({ startMs, people, compact, className }: Props) 
         <span className="dayband-sun" aria-hidden="true" />
         {clusters.map((group) => {
           const mid = group.reduce((s, p) => s + p.minute, 0) / group.length;
+          const inset = 13 + 9 * Math.min(group.length - 1, 2);
           return (
             <span
               key={group.map((p) => p.id).join("|")}
               className="dayband-pin"
               // Kept off the rounded ends so a pin at midnight isn't cut in half.
-              style={{ left: `${Math.min(96.5, Math.max(3.5, (mid / 1440) * 100))}%` }}
+              style={{ left: `clamp(${inset}px, ${(mid / 1440) * 100}%, calc(100% - ${inset}px))` }}
             >
-              {group.map((p) => (
+              {(group.length > 3 ? group.slice(0, 2) : group).map((p) => (
                 <span
                   key={p.id}
-                  className={`dayband-dot${p.away ? " away" : ""} tod-${hourComfort(p.minute)}`}
+                  className={`dayband-dot${p.id === "me" ? " self" : ""}${p.away ? " away" : ""} tod-${hourComfort(p.minute)}`}
                   style={{ background: p.color ?? avatarColor(p.id) }}
                   title={`${p.name} · ${p.label}`}
                 >
                   {initial(p.name)}
                 </span>
               ))}
+              {group.length > 3 && (
+                <span className="dayband-dot dayband-more" title={group.slice(2).map((p) => p.name).join(", ")}>
+                  +{group.length - 2}
+                </span>
+              )}
             </span>
           );
         })}
@@ -83,7 +88,7 @@ export default function DayBand({ startMs, people, compact, className }: Props) 
         <div className="dayband-scale" aria-hidden="true">
           <span>{hour(0)}</span>
           <span>{hour(6)}</span>
-          <span>{t("Noon")}</span>
+          <span>{hour(12)}</span>
           <span>{hour(18)}</span>
           <span>{hour(0)}</span>
         </div>

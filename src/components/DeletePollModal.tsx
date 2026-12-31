@@ -1,3 +1,4 @@
+import Dialog from "./Dialog";
 import { useState } from "react";
 import { getLang, t } from "../lib/i18n";
 
@@ -16,16 +17,7 @@ export default function DeletePollModal({ title, busy, error, onCancel, onConfir
   const [typed, setTyped] = useState("");
   const confirmed = typed.trim().toLowerCase() === word;
   return (
-    <div className="modal-backdrop" onClick={busy ? undefined : onCancel}>
-      <div
-        className="modal modal-narrow"
-        role="alertdialog"
-        aria-label={t("Delete this poll?")}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="modal-head">
-          <h2>{t("Delete this poll?")}</h2>
-        </div>
+    <Dialog title={t("Delete this poll?")} onClose={onCancel} busy={busy} alert className="modal-narrow">
         <p className="modal-text">
           {t("“{title}” will be deleted for good, along with everyone's replies and any email addresses they left. This can't be undone.", {
             title: title || t("Untitled poll"),
@@ -37,15 +29,14 @@ export default function DeletePollModal({ title, busy, error, onCancel, onConfir
           <input
             type="text"
             value={typed}
-            autoFocus
             autoComplete="off"
             onChange={(e) => setTyped(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && confirmed && !busy) onConfirm();
+              if (e.key === "Enter" && !e.nativeEvent.isComposing && confirmed && !busy) onConfirm();
             }}
           />
         </label>
-        {error && <p className="error-text">{error}</p>}
+        {error && <p role="alert" className="error-text">{error}</p>}
         <div className="btn-row modal-actions">
           <button type="button" className="btn btn-ghost" disabled={busy} onClick={onCancel}>
             {t("Cancel")}
@@ -54,7 +45,6 @@ export default function DeletePollModal({ title, busy, error, onCancel, onConfir
             {busy ? t("Deleting…") : t("Delete poll")}
           </button>
         </div>
-      </div>
-    </div>
+    </Dialog>
   );
 }

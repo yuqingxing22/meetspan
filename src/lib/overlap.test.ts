@@ -25,6 +25,14 @@ function run(
 }
 
 describe("computeSchedule", () => {
+  it("prefers two adjacent meetings over one more comfortable middle window", () => {
+    const slots = day(Date.UTC(2027, 0, 4, 8, 30), 4);
+    const people = ["a", "b"].map(id => ({ id, tz: "UTC", selectedSlots: slots }));
+    const result = run(slots, people, 60, 2);
+    expect(result.sessions.map(s => s.startMs)).toEqual([slots[0], slots[2]]);
+    expect(result.suggestions).toEqual([]);
+  });
+
   it("finds a full-overlap window when one exists", () => {
     const slots = day(0, 4); // 0,1,2,3 (×S)
     const res = run(

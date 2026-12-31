@@ -24,7 +24,7 @@ App Review requires Sign in with Apple wherever Google sign-in is offered, and i
 
 1. Firebase console → Project settings → Your apps → Add app → iOS, bundle ID `app.meetspan.ios`. Download `GoogleService-Info.plist` (only its `CLIENT_ID` is used; the file itself is not added to the Xcode project).
 2. Firebase console → Authentication → Sign-in method → Apple → Enable. For revoking tokens on account deletion and for Apple sign-in on the website, also fill in the Services ID, Apple team ID, key ID and private key.
-3. Firestore → Indexes → Single field → add an exemption for collection group `participants`, field `ownerUid`, scope “Collection group”, ascending. Account deletion uses it to find a user's replies in other people's polls; without it only replies the device remembers are removed.
+3. Firestore → Indexes → Single field → add an exemption for collection group `participants`, field `ownerUid`, scope “Collection group”, ascending. Account deletion uses it to find replies across devices. If the index is unavailable, the account stays active so the user can retry.
 4. Xcode → App → Signing & Capabilities: the “Sign in with Apple” capability is already declared in `App/App.entitlements`; pick your team so Xcode adds it to the App ID.
 5. In `.env.ios` set `VITE_APP_SIGNIN=1` and `VITE_GOOGLE_IOS_CLIENT_ID=<CLIENT_ID>`, then `npm run ios:sync`.
 

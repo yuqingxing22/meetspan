@@ -1,6 +1,6 @@
 import {
   collection,
-  deleteDoc,
+  writeBatch,
   deleteField,
   doc,
   getDoc,
@@ -11,7 +11,11 @@ import {
   updateDoc,
   where,
 } from "firebase/firestore";
-import { db } from "../firebase";
+import { db } from "./database";
+import { currentUid } from "../firebase";
+import { loadParticipant, saveParticipant } from "./adminStore";
+import { readDraft } from "./autosave";
+import { managePoll } from "./mailer";
 import { hashToken } from "./ids";
 import type {
   Finalized,
@@ -55,11 +59,14 @@ export async function listPollsByOrganizer(
 /** Live subscription to the poll document. Returns an unsubscribe fn. */
 export function subscribePoll(
   pollId: string,
-  cb: (meta: PollMeta | null) => void
+  cb: (meta: PollMeta | null) => void,
+  onError?: () => void
 ): () => void {
-  return onSnapshot(pollRef(pollId), (snap) => {
+  return onSnapshot(pollRef(pollId), { includeMetadataChanges: true }, (snap) => {
+    // A local, unacknowledged write must not appear as a confirmed meeting.
+    if (snap.metadata.hasPendingWrites) return;
     cb(snap.exists() ? (snap.data() as PollMeta) : null);
-  });
+  }, onError);
 }
 
 /** Everyone who has answered, read once (the home page's poll cards). */
@@ -72,42 +79,47 @@ export async function getParticipants(pollId: string): Promise<Participant[]> {
 /** Live subscription to all participants. Returns an unsubscribe fn. */
 export function subscribeParticipants(
   pollId: string,
-  cb: (list: Participant[]) => void
+  cb: (list: Participant[]) => void,
+  onError?: () => void
 ): () => void {
-  return onSnapshot(participantsRef(pollId), (snap) => {
+  return onSnapshot(participantsRef(pollId), { includeMetadataChanges: true }, (snap) => {
+    if (snap.metadata.hasPendingWrites) return;
     const list = snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Participant, "id">) }));
     list.sort((a, b) => a.updatedAt - b.updatedAt);
     cb(list);
-  });
+  }, onError);
 }
 
-export async function upsertParticipant(
-  pollId: string,
-  participant: Participant
-): Promise<void> {
-  const { id, ...data } = participant;
-  await setDoc(doc(participantsRef(pollId), id), data);
+/** The email is a private write in the same atomic commit, never in the public reply. */
+export type ReplyDraft = Participant & { email?: string };
+
+/** A confirmed identity always comes from a matching owner record. A more
+ * recent draft can restore the grid, but must not set the saved indicator. */
+export function restoreReply(
+  participants: Participant[], uid: string, id: string, key: string, open: boolean
+) {
+  const mine = participants.find(p => p.id === id && p.ownerUid === uid)
+    ?? participants.find(p => p.ownerUid === uid);
+  const draft = readDraft<ReplyDraft>(key);
+  const pending = open && draft?.data?.ownerUid === uid && (!mine || draft.data.updatedAt >= mine.updatedAt)
+    ? draft : undefined;
+  return { mine, pending, answer: pending?.data ?? mine };
 }
 
-/**
- * Store (or clear) a participant's email in the organizer-only `emails`
- * collection, keyed by the writer's uid so only they can edit it. A blank/empty
- * email removes the doc.
- */
-export async function setParticipantEmail(
-  pollId: string,
-  uid: string,
-  email: string,
-  codename: string
-): Promise<void> {
-  const ref = doc(emailsRef(pollId), uid);
-  const trimmed = email.trim();
-  if (trimmed.includes("@")) {
-    await setDoc(ref, { email: trimmed, codename });
-  } else {
-    // No usable address — remove any previously stored one.
-    await deleteDoc(ref).catch(() => {});
+export async function saveReply(pollId: string, draft: ReplyDraft): Promise<void> {
+  const { id, email, ...data } = draft;
+  const { ownerUid, codename, tz } = data;
+  if (currentUid() !== ownerUid) throw new Error("Session changed");
+  const batch = writeBatch(db());
+  batch.set(doc(participantsRef(pollId), id), data);
+  if (email !== undefined) {
+    const ref = doc(emailsRef(pollId), ownerUid);
+    if (email) batch.set(ref, { email, codename });
+    else batch.delete(ref);
   }
+  await batch.commit();
+  if (currentUid() !== ownerUid) return;
+  saveParticipant(pollId, { id, codename, tz, email: email ?? loadParticipant(pollId)?.email });
 }
 
 /**
@@ -132,12 +144,20 @@ export function subscribeEmails(
   );
 }
 
-export async function closePoll(pollId: string): Promise<void> {
-  await updateDoc(pollRef(pollId), { status: "closed", lastActivityAt: Date.now() });
+async function writePoll(pollId: string, patch: Record<string, unknown>, token?: string) {
+  if (token) return managePoll(pollId, token, patch);
+  await updateDoc(pollRef(pollId), {
+    ...Object.fromEntries(Object.entries(patch).map(([k, v]) => [k, v === null ? deleteField() : v])),
+    lastActivityAt: Date.now(),
+  });
 }
 
-export async function reopenPoll(pollId: string): Promise<void> {
-  await updateDoc(pollRef(pollId), { status: "open", lastActivityAt: Date.now() });
+export async function closePoll(pollId: string, token?: string): Promise<void> {
+  await writePoll(pollId, { status: "closed" }, token);
+}
+
+export async function reopenPoll(pollId: string, token?: string): Promise<void> {
+  await writePoll(pollId, { status: "open" }, token);
 }
 
 /** Update organizer-editable poll settings (required people, deadline, dates…). */
@@ -163,22 +183,22 @@ export async function updatePoll(
     repeatEnd?: RepeatEnd | null;
     /** "" removes the link. */
     meetingLink?: string;
-  }
+  },
+  token?: string
 ): Promise<void> {
-  const { repeatEnd, meetingLink, ...rest } = patch;
-  await updateDoc(pollRef(pollId), {
+  const { meetingLink, ...rest } = patch;
+  await writePoll(pollId, {
     ...rest,
-    ...(repeatEnd === null ? { repeatEnd: deleteField() } : repeatEnd ? { repeatEnd } : {}),
-    ...(meetingLink === undefined ? {} : { meetingLink: meetingLink || deleteField() }),
-    lastActivityAt: Date.now(),
-  });
+    ...(meetingLink === undefined ? {} : { meetingLink: meetingLink || null }),
+  }, token);
 }
 
 export async function finalizePoll(
   pollId: string,
-  finalized: Finalized
+  finalized: Finalized,
+  token?: string
 ): Promise<void> {
-  await updateDoc(pollRef(pollId), { finalized, lastActivityAt: Date.now() });
+  await writePoll(pollId, { finalized }, token);
 }
 
 /** Verify a plaintext admin token against the stored hash. */

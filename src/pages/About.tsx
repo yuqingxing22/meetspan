@@ -3,22 +3,22 @@ import { getLang, t } from "../lib/i18n";
 
 const EN = {
   blocks: [
-    ["Why MeetSpan exists", "Finding a meeting time is hard enough. Doing it across timezones, with people who each have to convert times in their head, is worse. MeetSpan was built so that nobody has to do the math: everyone marks when they’re free in their own timezone, and MeetSpan finds the overlap."],
-    ["What we care about", "Simple: no sign-up, one link, a few clicks. Correct: times are stored once and shown in each person’s own timezone, including daylight saving. Respectful: we collect only what the tool needs, we don’t show ads, and we don’t sell your data."],
-    ["Who’s behind it", "MeetSpan is a small independent project. We read every message, and your feedback shapes what we build next."],
+    ["Why we built MeetSpan", "When a team spans several time zones, even a short meeting can take a dozen messages to schedule. With MeetSpan, everyone marks their availability in local time and the organizer can see where those times overlap."],
+    ["How it works", "You can create or answer a poll without an account. MeetSpan adjusts for daylight saving time automatically. We collect only what we need to run the service, show no ads and never sell your data."],
+    ["Who we are", "MeetSpan is a small independent project. We read every message and use your feedback to decide what to improve next."],
   ],
-  cta: "Try it",
+  cta: "Create a poll",
   contact: "Say hello at",
   notices: "Open-source software, fonts and illustrations used in MeetSpan",
 };
 const ZH = {
   blocks: [
-    ["为什么做 MeetSpan", "找一个大家都方便的开会时间本来就不容易，跨时区时每个人还要在脑子里换算，更麻烦。MeetSpan 就是为了让大家不用再算时差：每个人按自己的时区勾选有空的时间，MeetSpan 帮你找出重叠的时段。"],
-    ["我们在意什么", "简单：无需注册，一个链接，点几下就好。准确：时间只存一份，按每个人自己的时区显示，包括夏令时。尊重：只收集工具必需的信息，不投放广告，也不出售你的数据。"],
-    ["背后是谁", "MeetSpan 是一个小型的独立项目。我们会阅读每一条来信，你的反馈会影响我们接下来要做的事情。"],
+    ["为什么做 MeetSpan", "团队成员分散在不同时区，约个短会也要来回发好几轮消息。用 MeetSpan，大家只需按当地时间勾选空闲时段，组织者就能看到哪些时间合适。"],
+    ["我们在意什么", "创建和回复排期都无需注册。MeetSpan 会自动换算时区，并考虑夏令时变化。我们只收集服务所需的信息，不投放广告，也不出售你的数据。"],
+    ["关于我们", "MeetSpan 是一个小型独立项目。我们会阅读每一封来信，根据大家的反馈决定下一步改进什么。"],
   ],
-  cta: "试一试",
-  contact: "来信请发送到",
+  cta: "新建排期",
+  contact: "欢迎写信给我们",
   notices: "MeetSpan 使用的开源软件、字体和插图（第三方许可说明）",
 };
 
@@ -34,12 +34,12 @@ export default function About() {
         </section>
       ))}
       <p>
-        <Link to="/" className="btn">
+        <Link to="/new" className="btn btn-primary">
           {c.cta}
         </Link>
       </p>
       <p>
-        {c.contact} <a href="mailto:hello@meetspan.app">hello@meetspan.app</a>.
+        {c.contact} <a href="mailto:hello@meetspan.app">hello@meetspan.app</a>{getLang() === "zh" ? "。" : "."}
       </p>
       <p className="prose-meta">
         <a href={`${import.meta.env.BASE_URL}third-party-notices.txt`} target="_blank" rel="noopener">

@@ -37,7 +37,7 @@
   --text: #12131a;
   --text-body: #3a3d4a;
   --text-dim: #5a5e6e;
-  --text-faint: #6c7082;
+  --text-faint: #606578;
   --disabled: #c2c5d2;
 
   /* Inverse surfaces (dark buttons, toasts, the locked-in banner) */
@@ -111,7 +111,7 @@ html[data-accent="violet"] {
   --accent-base: #7c3aed;
 }
 html[data-accent="rose"] {
-  --accent-base: #e11d48;
+  --accent-base: #cb1643;
 }
 
 /* "Others are free" tints and the "if needed" hatch follow the accent. */
@@ -183,7 +183,7 @@ html[data-theme="dark"] {
   --text: #f4f5fa;
   --text-body: #cdd0dc;
   --text-dim: #a2a7b8;
-  --text-faint: #8a8fa3;
+  --text-faint: #a1a6ba;
   --disabled: #4a4e60;
 
   --inverse: #f1f2f8;

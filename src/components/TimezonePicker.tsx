@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useId, useEffect, useMemo, useRef, useState } from "react";
 import { DateTime } from "luxon";
 import {
   COMMON_TZS,
   allTzNames,
   canonicalTz,
   detectTz,
-  groupTimeZones,
+  groupZoneInfo,
   searchTimeZones,
   tzInfo,
   type TzGroup,
@@ -13,16 +13,53 @@ import {
 } from "../lib/slots";
 import { listRecentTzs, rememberTz } from "../lib/recentZones";
 import Icon from "./Icon";
-import { t } from "../lib/i18n";
+import { getLang, t, uses24h } from "../lib/i18n";
+
+const BATCH = 40;
+const EMPTY: TzGroup[] = [];
+let lastIndex: { key: string; groups: TzGroup[] } | undefined;
+
+// Intl needs to resolve hundreds of time zones. Prepare a few milliseconds
+// at a time, never blocking the first render of a form or a keystroke.
+function useZoneIndex(lang: string, minute: number) {
+  const key = `${lang}:${minute}`;
+  const [index, setIndex] = useState(lastIndex);
+  useEffect(() => {
+    if (lastIndex?.key === key) {
+      setIndex(lastIndex);
+      return;
+    }
+    const ref = DateTime.now();
+    const names = allTzNames();
+    const zones: TzInfo[] = [];
+    let timer: number;
+    function batch() {
+      const end = performance.now() + 4;
+      while (zones.length < names.length && performance.now() < end) {
+        zones.push(tzInfo(names[zones.length], ref));
+      }
+      if (zones.length < names.length) {
+        timer = window.setTimeout(batch, 0);
+      } else {
+        lastIndex = { key, groups: groupZoneInfo(zones) };
+        setIndex(lastIndex);
+      }
+    }
+    timer = window.setTimeout(batch, 0);
+    return () => window.clearTimeout(timer);
+  }, [key]);
+  return index?.key.startsWith(lang + ":") ? index.groups : EMPTY;
+}
 
 interface Props {
   /** IANA zone, or "" for none picked yet. */
   value: string;
   onChange: (tz: string) => void;
   label?: string;
-  /** Shown while nothing is picked (default "Choose a timezone"). */
+  /** Shown while nothing is picked (default "Choose a time zone"). */
   placeholder?: string;
   id?: string;
+  labelledBy?: string;
 }
 
 type Row =
@@ -36,7 +73,11 @@ type Row =
  * best first. Every zone shows its code in parentheses, e.g.
  * "Los Angeles (PDT)", and its current local time.
  */
-export default function TimezonePicker({ value, onChange, label, placeholder, id }: Props) {
+export default function TimezonePicker({ value, onChange, label, placeholder, id, labelledBy }: Props) {
+  const lang = getLang();
+  const uid = useId();
+  const inputId = id ?? uid;
+  const listId = uid + "-zones";
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
@@ -44,15 +85,20 @@ export default function TimezonePicker({ value, onChange, label, placeholder, id
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
 
-  // Full zone list grouped by region. Guarantee the current value is present
-  // even if the runtime's list happens to omit it (e.g. an alias).
-  const groups = useMemo<TzGroup[]>(() => {
-    const names = allTzNames();
-    if (value && !names.some((n) => canonicalTz(n) === canonicalTz(value))) names.push(value);
-    return groupTimeZones(names);
-  }, [value]);
+  const [limit, setLimit] = useState(BATCH);
+  const minute = Math.floor(Date.now() / 60000);
+  const index = useZoneIndex(lang, minute);
+  // Some runtimes omit older aliases. Keep an existing selection searchable.
+  const groups = useMemo(() => {
+    if (!index.length || !value) return index;
+    const key = canonicalTz(value);
+    if (index.some((g) => g.zones.some((z) => z.key === key))) return index;
+    return groupZoneInfo([...index.flatMap((group) => group.zones), tzInfo(value)]);
+  }, [value, index]);
 
-  const selected = useMemo(() => (value ? tzInfo(value) : null), [value]);
+  const zones = useMemo(() => groups.flatMap((g) => g.zones), [groups]);
+  const byKey = useMemo(() => new Map(zones.map((z) => [z.key, z])), [zones]);
+  const selected = useMemo(() => (value ? tzInfo(value) : null), [value, lang, minute]);
   const shown = selected ? `${selected.city} (${selected.abbr})` : "";
 
   // Re-read when the list opens, so a zone picked in another picker shows up.
@@ -61,32 +107,33 @@ export default function TimezonePicker({ value, onChange, label, placeholder, id
   // No query: this device, recent picks, common zones, then every region.
   // With a query: one flat list, best match first.
   const rows = useMemo<Row[]>(() => {
+    if (!open) return [];
     const out: Row[] = [];
     if (query.trim()) {
-      const all = groups.flatMap((g) => g.zones);
-      for (const info of searchTimeZones(all, query))
+      for (const info of searchTimeZones(zones, query))
         out.push({ kind: "option", key: `hit:${info.tz}`, info });
       return out;
     }
+    const lookup = (tz: string) => byKey.get(canonicalTz(tz)) ?? tzInfo(tz);
     const device = detectTz();
     out.push({ kind: "header", key: "h:device", label: "This device" });
-    out.push({ kind: "option", key: `device:${device}`, info: tzInfo(device) });
+    out.push({ kind: "option", key: `device:${device}`, info: lookup(device) });
     const recentZones = recent.filter((tz) => canonicalTz(tz) !== canonicalTz(device));
     if (recentZones.length) {
       out.push({ kind: "header", key: "h:recent", label: "Recently used" });
       for (const tz of recentZones)
-        out.push({ kind: "option", key: `recent:${tz}`, info: tzInfo(tz) });
+        out.push({ kind: "option", key: `recent:${tz}`, info: lookup(tz) });
     }
     out.push({ kind: "header", key: "h:common", label: "Common" });
     for (const tz of COMMON_TZS)
-      out.push({ kind: "option", key: `common:${tz}`, info: tzInfo(tz) });
+      out.push({ kind: "option", key: `common:${tz}`, info: lookup(tz) });
     for (const g of groups) {
       out.push({ kind: "header", key: `h:${g.region}`, label: g.label });
       for (const info of g.zones)
         out.push({ kind: "option", key: `${g.region}:${info.tz}`, info });
     }
     return out;
-  }, [groups, query, recent]);
+  }, [open, groups, query, recent, zones, byKey, lang]);
 
   // Row indices that are selectable options (for keyboard navigation).
   const optionIdxs = useMemo(
@@ -97,6 +144,28 @@ export default function TimezonePicker({ value, onChange, label, placeholder, id
       }, []),
     [rows]
   );
+
+  const clock = uses24h();
+  // Compute each wall clock once, independent of the user's filter text.
+  const timeLabels = useMemo(() => {
+    const labels = new Map<number, string>();
+    const localDay = Math.floor((minute - new Date(minute * 60000).getTimezoneOffset()) / 1440);
+    return (offset: number) => {
+      let label = labels.get(offset);
+      if (label === undefined) {
+        const wallMinute = minute + offset;
+        const days = Math.floor(wallMinute / 1440) - localDay;
+        const time = DateTime.fromMillis(wallMinute * 60000, { zone: "utc" }).toFormat("h:mm a");
+        label = time + (days > 0 ? ` +${days}` : days < 0 ? ` −${-days}` : "");
+        labels.set(offset, label);
+      }
+      return label;
+    };
+  }, [minute, clock, lang]);
+  useEffect(() => {
+    setLimit(BATCH);
+    if (listRef.current) listRef.current.scrollTop = 0;
+  }, [query, open]);
 
   // Keep the active option in range as the filtered list changes.
   useEffect(() => {
@@ -134,19 +203,23 @@ export default function TimezonePicker({ value, onChange, label, placeholder, id
   }
 
   function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (e.nativeEvent.isComposing) return;
     if (e.key === "ArrowDown") {
       e.preventDefault();
       if (!open) setOpen(true);
-      else setActive((a) => Math.min(a + 1, optionIdxs.length - 1));
+      else if (optionIdxs.length) setActive((a) => Math.min(a + 1, optionIdxs.length - 1));
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
       setActive((a) => Math.max(a - 1, 0));
     } else if (e.key === "Enter") {
-      if (open && optionIdxs.length) {
+      if (open) {
         e.preventDefault();
         const row = rows[optionIdxs[active]];
         if (row?.kind === "option") choose(row.info.tz);
       }
+    } else if (e.key === "Tab") {
+      setOpen(false);
+      setQuery("");
     } else if (e.key === "Escape") {
       if (open) {
         e.preventDefault();
@@ -159,14 +232,18 @@ export default function TimezonePicker({ value, onChange, label, placeholder, id
   return (
     <div className="field tz-field" ref={rootRef}>
       {label && (
-        <label className="field-label" htmlFor={id}>
+        <label className="field-label" htmlFor={inputId}>
           {label}
         </label>
       )}
       <div className="tz-combo">
         <input
           ref={inputRef}
-          id={id}
+          id={inputId}
+          aria-labelledby={labelledBy}
+          autoComplete="off"
+          aria-controls={open ? listId : undefined}
+          aria-activedescendant={open && optionIdxs[active] !== undefined ? `${listId}-${optionIdxs[active]}` : undefined}
           type="text"
           role="combobox"
           aria-expanded={open}
@@ -174,7 +251,8 @@ export default function TimezonePicker({ value, onChange, label, placeholder, id
           spellCheck={false}
           className={`tz-input${selected ? "" : " tz-input-empty"}`}
           value={open ? query : shown}
-          placeholder={shown || placeholder || t("Choose a timezone")}
+          placeholder={shown || placeholder || t("Choose a time zone")}
+          onClick={() => setOpen(true)}
           onFocus={() => {
             setOpen(true);
             setActive(0);
@@ -190,8 +268,14 @@ export default function TimezonePicker({ value, onChange, label, placeholder, id
           <Icon name="chevronDown" />
         </span>
         {open && (
-          <ul className="tz-list" role="listbox" ref={listRef}>
-            {rows.map((row, i) =>
+          <ul id={listId} className="tz-list" role="listbox" ref={listRef}
+            aria-busy={!index.length}
+            onScroll={(e) => {
+              const el = e.currentTarget;
+              if (el.scrollHeight - el.scrollTop - el.clientHeight < 240 && limit < rows.length)
+                setLimit((n) => n + BATCH);
+            }}>
+            {rows.slice(0, Math.max(limit, (optionIdxs[active] ?? 0) + 8)).map((row, i) =>
               row.kind === "header" ? (
                 <li key={row.key} className="tz-group" role="presentation">
                   {t(row.label)}
@@ -200,6 +284,7 @@ export default function TimezonePicker({ value, onChange, label, placeholder, id
                 <li
                   key={row.key}
                   role="option"
+                  id={`${listId}-${i}`}
                   aria-selected={row.info.key === selected?.key}
                   className={
                     "tz-opt" +
@@ -217,29 +302,19 @@ export default function TimezonePicker({ value, onChange, label, placeholder, id
                     <span className="tz-abbr">({row.info.abbr})</span>
                   </span>
                   <span className="tz-right">
-                    <span className="tz-now">{nowIn(row.info.tz)}</span>
+                    <span className="tz-now">{timeLabels(row.info.offsetMin)}</span>
                     <span className="tz-off">{row.info.offsetLabel}</span>
                   </span>
                 </li>
               )
             )}
-            {rows.length === 0 && (
-              <li className="tz-empty">{t("No matching timezone")}</li>
+            {!index.length && <li className="tz-empty">{t("Loading…")}</li>}
+            {index.length > 0 && rows.length === 0 && (
+              <li className="tz-empty">{t("No matching time zone")}</li>
             )}
           </ul>
         )}
       </div>
     </div>
   );
-}
-
-/** Current local time in `tz`, e.g. "3:20 PM", with "+1" / "−1" if it's another day there. */
-function nowIn(tz: string): string {
-  const here = DateTime.now();
-  const dt = here.setZone(tz);
-  if (!dt.isValid) return "";
-  const days = Math.round(
-    DateTime.fromISO(dt.toISODate()!).diff(DateTime.fromISO(here.toISODate()!), "days").days
-  );
-  return dt.toFormat("h:mm a") + (days > 0 ? ` +${days}` : days < 0 ? ` −${-days}` : "");
 }

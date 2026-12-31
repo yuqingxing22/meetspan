@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useAccountKey } from "./lib/accountStorage";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { isFirebaseConfigured } from "./firebase";
 import AccountMenu from "./components/AccountMenu";
@@ -17,14 +18,30 @@ const CREATE_PATH = "/new";
 export default function App() {
   const { pathname } = useLocation();
   const nav = useNavigate();
+  const account = useAccountKey(pathname === CREATE_PATH);
   const [lang, setLang] = useLang();
-  const { clock, theme } = usePrefs();
+  const { theme } = usePrefs();
   const [touring, setTouring] = useState(false);
   const dark = resolvedTheme() === "dark";
 
   useEffect(() => startPrefsSync(), []);
   // Inside the iPhone / iPad app: status bar, keyboard, and links opened from outside.
-  useEffect(() => startNative((route) => nav(route)), [nav]);
+  // React Router replaces navigate on a route change. Reuse the listeners and
+  // read the cold-start URL only once, even after opening another screen.
+  const navRef = useRef(nav);
+  useEffect(() => { navRef.current = nav; }, [nav]);
+  useEffect(() => startNative((route) => navRef.current(route)), []);
+
+  // Warm just the most likely next screen after the landing page has painted.
+  useEffect(() => {
+    if (pathname !== "/") return;
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+    if (connection?.saveData) return;
+    const timer = window.setTimeout(() => {
+      void import("./pages/Create").catch(() => { /* Offline. The route handles a later navigation. */ });
+    }, 450);
+    return () => window.clearTimeout(timer);
+  }, [pathname]);
 
   useEffect(() => {
     const onTour = () => setTouring(true);
@@ -45,6 +62,14 @@ export default function App() {
     startTour();
   }
 
+  useEffect(() => {
+    const title = ({
+      "/new": "New poll", "/settings": "Settings", "/about": "About MeetSpan",
+      "/faq": "FAQ", "/support": "Support", "/terms": "Terms of use", "/privacy": "Privacy policy",
+    } as Record<string, string>)[pathname];
+    document.title = title ? `${t(title)} · MeetSpan` : t("MeetSpan · Schedule meetings across time zones");
+  }, [lang, pathname]);
+
   const onSettings = pathname === "/settings";
   const publicPath = lang === "zh" ? "/zh/" : "/";
   // Only built web pages have these paths. Keep native and local hash routes intact.
@@ -54,7 +79,7 @@ export default function App() {
     if (!docs || !labels?.textContent) return;
     const [title, description] = JSON.parse(labels.textContent)[lang];
     const url = "https://meetspan.app" + publicPath;
-    document.title = title;
+    if (pathname === "/") document.title = title;
     document.querySelector('link[rel="canonical"]')?.setAttribute("href", url);
     document.querySelector('meta[property="og:url"]')?.setAttribute("content", url);
     document.querySelector('meta[property="og:title"]')?.setAttribute("content", title);
@@ -65,15 +90,14 @@ export default function App() {
     if (schema?.textContent) schema.textContent = JSON.stringify({
       ...JSON.parse(schema.textContent), url, description, inLanguage: document.documentElement.lang,
     });
-  }, [lang, docs, publicPath]);
+  }, [lang, docs, publicPath, pathname]);
 
   const info = (page: string, label: string) => docs
     ? <a href={publicPath + page + "/"}>{t(label)}</a>
     : <Link to={"/" + page}>{t(label)}</Link>;
 
   return (
-    // Keyed by language and clock so every page re-renders its text and dates.
-    <div className="app" key={`${lang}-${clock}`} data-theme-pref={theme}>
+    <div className="app" data-theme-pref={theme}>
       <header className="topbar">
         <Link to="/" className="brand">
           <img className="brand-mark" src={markUrl} alt="" width={30} height={30} />
@@ -98,8 +122,8 @@ export default function App() {
             }}
           >
             <span className={`theme-icon${dark ? " is-dark" : ""}`}>
-              <Icon name="sun" />
               <Icon name="moon" />
+              <Icon name="sun" />
             </span>
           </button>
           <button
@@ -140,17 +164,19 @@ export default function App() {
 
       {!isFirebaseConfigured && (
         <div className="banner banner-warn">
-          {t("Firebase isn't configured yet. Copy .env.example to .env and fill in your Firebase web config (see README.md). Until then, creating and joining polls won't work.")}
+          {t("Polls are unavailable until the site owner finishes setup.")}
         </div>
       )}
 
       <main className="content">
         {/* Keyed so each page fades and rises in (see motion.css). */}
-        <div className="page-enter" key={pathname}>
-          <Outlet />
+        <div className="page-enter" key={account + ":" + pathname}>
+          <Suspense fallback={<p className="muted" role="status">{t("Loading…")}</p>}>
+            <Outlet />
+            {touring && pathname === CREATE_PATH && <Tour onClose={() => setTouring(false)} />}
+          </Suspense>
         </div>
       </main>
-      {touring && pathname === CREATE_PATH && <Tour onClose={() => setTouring(false)} />}
 
       {/* The app keeps these links in Settings instead of a web footer. */}
       {!isNative && (
@@ -161,7 +187,7 @@ export default function App() {
                 <img src={markUrl} alt="" width={24} height={24} />
                 MeetSpan
               </Link>
-              <p>{t("No sign-up · Share-link only · Your times stay in your timezone")}</p>
+              <p>{t("Schedule across time zones with one link.")}</p>
             </div>
             <nav className="footer-col" aria-label={t("Help")}>
               <h2>{t("Help")}</h2>
@@ -176,7 +202,7 @@ export default function App() {
             </nav>
           </div>
           <p className="footer-feedback">
-            {t("How was your experience? Give feedback about our website:")}{" "}
+            {t("Send feedback to")}{" "}
             <a href="mailto:hello@meetspan.app?subject=MeetSpan%20feedback">hello@meetspan.app</a>
           </p>
           <p className="footer-copy">{t("© {year} MeetSpan. All rights reserved.", { year: String(new Date().getFullYear()) })}</p>
@@ -191,8 +217,9 @@ export default function App() {
         </NavLink>
         <NavLink to={CREATE_PATH} className="tab tab-new" onClick={tick} aria-label={t("New poll")}>
           <span className="tab-plus">
-            <Icon name="plus" size={24} strokeWidth={2.4} />
+            <Icon name="plus" size={22} strokeWidth={2.4} />
           </span>
+          <span>{t("New poll")}</span>
         </NavLink>
         <NavLink to="/settings" className="tab" data-tour="settings" onClick={tick}>
           <Icon name="settings" size={22} />

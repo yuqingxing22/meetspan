@@ -22,7 +22,7 @@ export default class ErrorBoundary extends Component<{ children: ReactNode }, { 
     return (
       <div className="crash">
         <h1>{t("Something went wrong")}</h1>
-        <p>{t("Sorry, this page hit an error. Reloading usually fixes it; your saved times are safe.")}</p>
+        <p>{t("This page couldn’t load. Try reloading it. Your saved times won’t change.")}</p>
         <button type="button" className="btn btn-primary" onClick={() => location.reload()}>
           {t("Reload")}
         </button>

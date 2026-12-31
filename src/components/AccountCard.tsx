@@ -1,3 +1,4 @@
+import Dialog from "./Dialog";
 import { useState } from "react";
 import Icon from "./Icon";
 import SignInButtons from "./SignInButtons";
@@ -31,7 +32,7 @@ export default function AccountCard() {
       {!signedIn ? (
         <>
           <p className="hint">
-            {t("Optional. Signing in keeps your polls, weekly schedule and settings on all your devices. Everything else works the same without an account.")}
+            {t("You can create and answer polls without an account. Sign in to sync your polls, weekly availability and settings across devices.")}
           </p>
           <SignInButtons />
         </>
@@ -65,7 +66,7 @@ export default function AccountCard() {
             )}
           </div>
           <p className="setting-note account-note">
-            {t("Signing out keeps your polls safe in your account; this device goes back to a fresh, signed-out state.")}
+            {t("Your polls stay in your account when you sign out. Sign back in to see them on this device.")}
           </p>
         </>
       )}
@@ -86,29 +87,17 @@ function DeleteAccountModal({ onClose }: { onClose: () => void }) {
     setError("");
     try {
       await deleteMyAccount(listAnsweredPolls().map((p) => p.pollId));
-      // Nothing of the old account may linger on this device either (the language choice stays).
-      try {
-        for (const key of Object.keys(localStorage)) {
-          if (key.startsWith("meetspan.") && key !== "meetspan.lang") localStorage.removeItem(key);
-        }
-      } catch {
-        /* private mode */
-      }
       window.location.hash = "#/";
       window.location.reload();
     } catch (e) {
       console.error("account deletion failed", e);
-      setError(t("Couldn't delete the account. Please try again, or write to privacy@meetspan.app."));
+      setError(t("Account deletion is incomplete. Some data may already be gone. Try again to finish, or write to privacy@meetspan.app."));
       setBusy(false);
     }
   }
 
   return (
-    <div className="modal-backdrop" onClick={busy ? undefined : onClose}>
-      <div className="modal modal-narrow" role="alertdialog" aria-label={t("Delete your account?")} onClick={(e) => e.stopPropagation()}>
-        <div className="modal-head">
-          <h2>{t("Delete your account?")}</h2>
-        </div>
+    <Dialog title={t("Delete your account?")} onClose={onClose} busy={busy} alert className="modal-narrow">
         <p className="modal-text">{t("This deletes, for good:")}</p>
         <ul className="delete-list">
           <li>{t("every poll you created, with everyone's replies and email addresses")}</li>
@@ -122,16 +111,15 @@ function DeleteAccountModal({ onClose }: { onClose: () => void }) {
           <input
             type="text"
             value={typed}
-            autoFocus
             autoComplete="off"
             autoCapitalize="off"
             onChange={(e) => setTyped(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && confirmed && !busy) void run();
+              if (e.key === "Enter" && !e.nativeEvent.isComposing && confirmed && !busy) void run();
             }}
           />
         </label>
-        {error && <p className="error-text">{error}</p>}
+        {error && <p role="alert" className="error-text">{error}</p>}
         <div className="btn-row modal-actions">
           <button type="button" className="btn btn-ghost" disabled={busy} onClick={onClose}>
             {t("Cancel")}
@@ -140,7 +128,6 @@ function DeleteAccountModal({ onClose }: { onClose: () => void }) {
             {busy ? t("Deleting…") : t("Delete account")}
           </button>
         </div>
-      </div>
-    </div>
+    </Dialog>
   );
 }

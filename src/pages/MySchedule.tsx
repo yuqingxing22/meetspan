@@ -1,3 +1,6 @@
+import { usePhoneLayout } from "../components/useGridModel";
+import { useAuthState } from "../lib/useAuthState";
+import ConnectionNotice from "../components/ConnectionNotice";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DateTime } from "luxon";
 import AvailabilityGrid from "../components/AvailabilityGrid";
@@ -5,10 +8,11 @@ import DayList from "../components/DayList";
 import TimezonePicker from "../components/TimezonePicker";
 import Icon from "../components/Icon";
 import CalendarImport from "../components/CalendarImport";
-import { blockKey, blockOf, referenceWeekSlots, saveSchedule } from "../lib/schedule";
+import { blockKey, blockOf, referenceWeekSlots, saveSchedule, type WeeklySchedule } from "../lib/schedule";
 import { detectTz } from "../lib/slots";
 import { useMySchedule } from "../lib/useMySchedule";
-import { isFirebaseConfigured, signInWithGoogle } from "../firebase";
+import { draftKey, queueSave, readDraft, useFlushOnLeave } from "../lib/autosave";
+import { currentUid, isFirebaseConfigured, signInWithGoogle } from "../firebase";
 import { isNative } from "../lib/native";
 import { t } from "../lib/i18n";
 import { getPrefs } from "../lib/prefs";
@@ -30,7 +34,13 @@ const PRESETS: { label: string; days: number[]; start: number; end: number }[] =
 
 /** The weekly-schedule editor. `embedded` renders it as a Settings tab instead of a page. */
 export default function MySchedule({ embedded = false }: { embedded?: boolean }) {
-  const { signedIn, uid, schedule, setSchedule } = useMySchedule();
+  const auth = useAuthState();
+  return <ScheduleEditor key={auth} embedded={embedded} auth={auth} />;
+}
+
+function ScheduleEditor({ embedded, auth }: { embedded: boolean; auth: ReturnType<typeof useAuthState> }) {
+  const { signedIn, uid, schedule, setSchedule, failed, retry } = useMySchedule();
+  const phone = usePhoneLayout();
   const [tz, setTz] = useState(() => getPrefs().tz || detectTz());
   const [blocks, setBlocks] = useState<Set<string>>(new Set());
   const [fullDay, setFullDay] = useState(false);
@@ -41,40 +51,39 @@ export default function MySchedule({ embedded = false }: { embedded?: boolean })
   const [signingIn, setSigningIn] = useState(false);
   const loaded = useRef(false);
 
-  // Seed from the saved schedule once it arrives.
+  const key = draftKey(uid, "schedule");
+  useFlushOnLeave(key);
   useEffect(() => {
-    if (loaded.current || schedule === undefined) return;
+    if (loaded.current || !uid || uid !== auth || schedule === undefined) return;
     loaded.current = true;
-    if (schedule) {
-      setTz(schedule.tz);
-      setBlocks(new Set(schedule.blocks));
-      setSaveState("saved");
-      // Show the whole day if the saved times reach outside the default hours.
-      if (schedule.blocks.some((b) => {
-        const min = Number(b.split("-")[1]);
-        return min < DAY_START * 60 || min >= DAY_END * 60;
-      })) setFullDay(true);
-    }
-  }, [schedule]);
+    const draft = readDraft<WeeklySchedule>(key);
+    const pending = draft && (!schedule || draft.data.updatedAt > schedule.updatedAt) ? draft : undefined;
+    const initial = pending?.data ?? schedule;
+    if (!initial) return;
+    setTz(initial.tz);
+    setBlocks(new Set(initial.blocks));
+    setSaveState(pending ? pending.failed ? "error" : "idle" : "saved");
+    setDirty(!!pending && !pending.failed);
+    if (initial.blocks.some((b) => {
+      const min = Number(b.split("-")[1]);
+      return min < DAY_START * 60 || min >= DAY_END * 60;
+    })) setFullDay(true);
+  }, [schedule, uid, auth, key]);
 
-  // Autosave shortly after the last change.
   useEffect(() => {
-    if (!dirty || !uid) return;
-    const t = window.setTimeout(async () => {
-      setDirty(false);
-      setSaveState("saving");
-      const next = { tz, blocks: [...blocks].sort(), updatedAt: Date.now() };
-      try {
-        await saveSchedule(uid, next);
-        setSchedule(next);
-        setSaveState("saved");
-      } catch (e) {
-        console.error("Couldn't save your schedule", e);
-        setSaveState("error");
-      }
-    }, 800);
-    return () => window.clearTimeout(t);
-  }, [dirty, uid, tz, blocks, setSchedule]);
+    if (!dirty || !uid || uid !== auth || !loaded.current) return;
+    setDirty(false);
+    setSaveState("saving");
+    const next = { tz, blocks: [...blocks].sort(), updatedAt: Date.now() };
+    queueSave(key, next, async (data) => {
+      if (currentUid() !== uid) throw new Error("Session changed");
+      await saveSchedule(uid, data);
+    }, (ok) => {
+      if (currentUid() !== uid) return;
+      if (ok) setSchedule(next);
+      setSaveState(ok ? "saved" : "error");
+    });
+  }, [dirty, uid, auth, tz, blocks, setSchedule, key]);
 
   const slots = useMemo(
     () => (fullDay ? referenceWeekSlots(tz, 0, 24) : referenceWeekSlots(tz, DAY_START, DAY_END)),
@@ -98,13 +107,20 @@ export default function MySchedule({ embedded = false }: { embedded?: boolean })
   }
 
   if (!isFirebaseConfigured) {
-    return <p className="muted">{t("Firebase isn't configured yet (see README).")}</p>;
+    return <p className="muted">{t("This feature is unavailable until setup is complete.")}</p>;
   }
 
-  if (schedule === undefined) return <p className="muted">{t("Loading…")}</p>;
+  if (auth === "error" && !uid) return <ConnectionNotice />;
+  if (failed) return (
+    <div className="notice notice-warn connection-notice">
+      <span role="alert"><b>{t("Couldn’t load your schedule")}</b> {t("Try again before making changes. Your saved times haven’t been replaced.")}</span>
+      <button className="btn btn-sm" type="button" onClick={retry}>{t("Try again")}</button>
+    </div>
+  );
+  if (schedule === undefined || uid !== auth) return <p className="muted">{t("Loading…")}</p>;
 
   const statusText =
-    saveState === "error"
+    saveState === "error" && !dirty
       ? t("Couldn't save")
       : dirty || saveState === "saving"
       ? t("Saving…")
@@ -118,13 +134,18 @@ export default function MySchedule({ embedded = false }: { embedded?: boolean })
         <div>
           {embedded ? <h2>{t("My schedule")}</h2> : <h1 className="page-title">{t("My schedule")}</h1>}
           <p className="page-sub">
-            {t("The times you're usually free each week. In any poll, “Fill from my schedule” marks these for you, converted to that poll's timezone.")}
+            {t("Save your usual weekly availability here. Choose “Fill from my schedule” in a poll to reuse it in that poll’s time zone.")}
           </p>
         </div>
         {statusText && (
-          <span className={`save-pill ${saveState === "error" ? "warn" : dirty || saveState === "saving" ? "busy" : "ok"}`} role="status">
+          <span className={`save-pill ${saveState === "error" && !dirty ? "warn" : dirty || saveState === "saving" ? "busy" : "ok"}`} role="status">
             <span className="dot" />
             {statusText}
+            {saveState === "error" && !dirty && (
+              <button className="link-btn" type="button" onClick={() => setDirty(true)}>
+                {t("Try again")}
+              </button>
+            )}
           </span>
         )}
       </div>
@@ -133,7 +154,7 @@ export default function MySchedule({ embedded = false }: { embedded?: boolean })
         <div className="fill-bar schedule-device-note">
           <Icon name="user" className="icon-brand" />
           <span>
-            {t("Saved on this device. Sign in with Google to keep your schedule on all your devices.")}{" "}
+            {t("Your schedule is available on this device. Sign in to use it on your other devices.")}{" "}
             <button
               type="button"
               className="link-btn link-inline"
@@ -161,7 +182,7 @@ export default function MySchedule({ embedded = false }: { embedded?: boolean })
                 setCalBusy(new Set());
                 setDirty(true);
               }}
-              label={t("My timezone")}
+              label={t("My time zone")}
             />
           </div>
           <div className="schedule-presets">
@@ -221,10 +242,7 @@ export default function MySchedule({ embedded = false }: { embedded?: boolean })
             {fullDay ? t("Show {a} – {b} only", { a: hourText(DAY_START), b: hourText(DAY_END) }) : t("Show all 24 hours")}
           </button>
         </div>
-        <div className="only-wide">
-          <AvailabilityGrid slots={slots} tz={tz} weekdayOnly selected={selected} onChange={paint} busy={calBusy} />
-        </div>
-        <div className="only-narrow">
+        {phone ? (
           <DayList
             slots={slots}
             tz={tz}
@@ -235,7 +253,9 @@ export default function MySchedule({ embedded = false }: { embedded?: boolean })
             othersTotal={0}
             busy={calBusy}
           />
-        </div>
+        ) : (
+          <AvailabilityGrid slots={slots} tz={tz} weekdayOnly selected={selected} onChange={paint} busy={calBusy} />
+        )}
         <p className="hint schedule-note">
           <Icon name="info" className="icon-brand" />{" "}
           {t("Private to you. Nothing is filled in automatically: in each poll you choose when to use it, and you can still adjust that week.")}

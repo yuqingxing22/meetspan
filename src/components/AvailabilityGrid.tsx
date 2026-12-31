@@ -1,5 +1,7 @@
 import { useRef } from "react";
-import { buildGridModel } from "../lib/slots";
+import { useGridModel } from "./useGridModel";
+import { t } from "../lib/i18n";
+import { useSlotNavigation } from "./useSlotNavigation";
 import { tick } from "../lib/native";
 
 interface Props {
@@ -7,6 +9,7 @@ interface Props {
   tz: string;
   /** Show weekday-only column labels (Mon/Wed) instead of dated ones. */
   weekdayOnly?: boolean;
+  granularityMin?: number;
   selected: Set<number>;
   /**
    * Called with the new "free" set — and, when `maybe` is given, the new
@@ -31,6 +34,7 @@ export default function AvailabilityGrid({
   slots,
   tz,
   weekdayOnly,
+  granularityMin = 30,
   selected,
   onChange,
   ghost,
@@ -38,7 +42,8 @@ export default function AvailabilityGrid({
   brush = "yes",
   busy,
 }: Props) {
-  const model = buildGridModel(slots, tz, { weekdayOnly });
+  const model = useGridModel(slots, tz, weekdayOnly, granularityMin);
+  const nav = useSlotNavigation(model);
   const dragging = useRef(false);
   const mode = useRef<"add" | "remove">("add");
   const working = useRef<Set<number>>(selected);
@@ -86,14 +91,20 @@ export default function AvailabilityGrid({
     return Number.isFinite(ms) ? ms : null;
   }
 
+  function toggle(ms: number) {
+    const target = maybe && brush === "maybe" ? maybe : selected;
+    mode.current = target.has(ms) ? "remove" : "add";
+    apply(ms);
+  }
+
   function onPointerDown(e: React.PointerEvent) {
+    if (!e.isPrimary || e.button !== 0) return;
     const ms = slotAtPoint(e.clientX, e.clientY);
     if (ms === null) return;
     dragging.current = true;
-    const target = maybe && brush === "maybe" ? maybe : selected;
-    mode.current = target.has(ms) ? "remove" : "add";
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    apply(ms);
+    nav.setCurrent(ms);
+    toggle(ms);
     e.preventDefault();
   }
 
@@ -108,13 +119,16 @@ export default function AvailabilityGrid({
   }
 
   const gridStyle = {
-    gridTemplateColumns: `70px repeat(${model.columns.length}, minmax(var(--cellw), 1fr))`,
+    gridTemplateColumns: `${model.hasRepeatedTimes ? 126 : 70}px repeat(${model.columns.length}, minmax(var(--cellw), 1fr))`,
   };
 
   return (
     <div className="grid-wrap">
       <div
         className="grid grid-paint"
+        role="group"
+        aria-label={t("Use arrow keys to move and Space to mark a time.")}
+        onKeyDown={nav.onKeyDown}
         style={gridStyle}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
@@ -134,6 +148,9 @@ export default function AvailabilityGrid({
           <RowFragment
             key={r.key}
             rowKey={r.key}
+            rowIndex={i}
+            nav={nav}
+            toggle={toggle}
             rowLabel={r.label}
             onHour={r.onHour}
             first={i === 0}
@@ -156,6 +173,9 @@ export default function AvailabilityGrid({
 
 function RowFragment({
   rowKey,
+  rowIndex,
+  nav,
+  toggle,
   rowLabel,
   onHour,
   first,
@@ -168,6 +188,9 @@ function RowFragment({
   busy,
 }: {
   rowKey: number;
+  rowIndex: number;
+  nav: ReturnType<typeof useSlotNavigation>;
+  toggle: (ms: number) => void;
   rowLabel: string;
   onHour: boolean;
   first: boolean;
@@ -193,10 +216,22 @@ function RowFragment({
         if (ms === undefined) {
           return <div key={c.key} className={`cell empty${edge}`} />;
         }
+        const state = selected.has(ms) ? t("Free") : maybe?.has(ms) ? t("If needed") : busy?.has(ms) ? t("Busy on calendar") : t("Unmarked");
         return (
-          <div
+          <button
             key={c.key}
+            type="button"
             data-slot={ms}
+            data-col={ci}
+            data-row={rowIndex}
+            tabIndex={nav.tabStop === ms ? 0 : -1}
+            aria-label={`${c.label.replace("\n", " ")} · ${rowLabel} · ${state}`}
+            aria-pressed={selected.has(ms) ? true : maybe?.has(ms) ? "mixed" : false}
+            onFocus={() => nav.setCurrent(ms)}
+            onClick={(e) => {
+              // Pointer presses were handled above, including the start of a drag.
+              if (e.detail === 0) toggle(ms);
+            }}
             className={`cell${
               selected.has(ms)
                 ? " sel"

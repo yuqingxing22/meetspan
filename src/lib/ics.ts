@@ -1,4 +1,5 @@
-import { DateTime } from "luxon";
+import { DateTime, IANAZone } from "luxon";
+import { calendarZone, localStamp } from "./icalZone";
 import type { Session } from "./overlap";
 import type { Participant, PollMeta } from "./types";
 import { sessionInFirstWeek, weeklyRRule } from "./repeat";
@@ -42,8 +43,7 @@ function fold(line: string): string {
 }
 
 /**
- * Build a downloadable .ics calendar with one VEVENT per chosen session. Times
- * are absolute (UTC), so every guest's calendar renders them in their own zone.
+ * A one-off is an instant. A weekly event repeats in the organizer's time zone.
  * `nowMs` is passed in (not read from the clock) to keep output deterministic.
  */
 export function buildICS(input: IcsInput, nowMs: number): string {
@@ -60,7 +60,17 @@ export function buildICS(input: IcsInput, nowMs: number): string {
     "METHOD:PUBLISH",
   ];
 
-  sessions.map((s) => (recurring ? sessionInFirstWeek(meta, s) : s)).forEach((s, i) => {
+  const events = sessions.map(s => recurring ? sessionInFirstWeek(meta, s) : s);
+  const zone = recurring && meta.organizerTz !== "UTC" && IANAZone.isValidZone(meta.organizerTz)
+    ? meta.organizerTz : null;
+  if (zone && events.length) {
+    const start = Math.min(...events.map(s => s.startMs));
+    const end = meta.repeatEnd;
+    const untilYear = !end ? undefined : "until" in end ? Number(end.until.slice(0, 4))
+      : DateTime.fromMillis(start, { zone }).plus({ weeks: end.count + 1 }).year;
+    lines.push(...calendarZone(zone, start, untilYear));
+  }
+  events.forEach((s, i) => {
     const desc = [
       `Proposed with MeetSpan.`,
       names ? `Attendees: ${names}.` : "",
@@ -72,8 +82,12 @@ export function buildICS(input: IcsInput, nowMs: number): string {
     lines.push("BEGIN:VEVENT");
     lines.push(`UID:${s.startMs}-${i}@meetspan`);
     lines.push(`DTSTAMP:${dtstamp}`);
-    lines.push(`DTSTART:${stamp(s.startMs)}`);
-    lines.push(`DTEND:${stamp(s.endMs)}`);
+    if (zone) {
+      lines.push(`DTSTART;TZID=${zone}:${localStamp(s.startMs, zone)}`);
+      lines.push(`DTEND;TZID=${zone}:${localStamp(s.endMs, zone)}`);
+    } else {
+      lines.push(`DTSTART:${stamp(s.startMs)}`, `DTEND:${stamp(s.endMs)}`);
+    }
     lines.push(fold(`SUMMARY:${esc(title)}`));
     if (desc) lines.push(fold(`DESCRIPTION:${esc(desc)}`));
     if (meta.meetingLink) {
@@ -100,7 +114,8 @@ export function googleCalendarLink(
   endMs: number,
   details: string,
   recur?: string,
-  location?: string
+  location?: string,
+  organizerTz?: string
 ): string {
   const q = new URLSearchParams({
     action: "TEMPLATE",
@@ -109,6 +124,7 @@ export function googleCalendarLink(
     details: location ? `${details}\n${location}` : details,
   });
   if (recur) q.set("recur", recur);
+  if (recur && organizerTz) q.set("ctz", organizerTz);
   if (location) q.set("location", location);
   return `https://calendar.google.com/calendar/render?${q.toString()}`;
 }

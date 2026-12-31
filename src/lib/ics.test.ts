@@ -75,6 +75,21 @@ describe("buildICS", () => {
     expect(ics).toContain("RRULE:FREQ=WEEKLY");
   });
 
+  it.each([
+    ["20270308", Date.UTC(2027, 2, 8, 14), "20270314T020000", "-0400"],
+    ["20271101", Date.UTC(2027, 10, 1, 13), "20271107T020000", "-0500"],
+  ])("keeps 9 AM for weekly New York events from %s", (day, startMs, transition, offset) => {
+    const meta = baseMeta({ dateMode: "weekly", organizerTz: "America/New_York", repeatEnd: { count: 3 } });
+    const s = { ...session, startMs, endMs: startMs + 3600_000 };
+    const ics = buildICS({ meta, meetingName: "Sync", sessions: [s], participants, recurring: true }, NOW);
+    expect(ics).toContain("BEGIN:VTIMEZONE");
+    expect(ics).toContain(transition);
+    expect(ics).toContain("TZOFFSETTO:" + offset);
+    expect(ics).toContain("DTSTART;TZID=America/New_York:" + day + "T090000");
+    expect(ics).toContain("DTEND;TZID=America/New_York:" + day + "T100000");
+    expect(ics).toContain("RRULE:FREQ=WEEKLY;COUNT=3");
+  });
+
   it("emits one VEVENT per session", () => {
     const s2: Session = { ...session, startMs: START + 86400_000, endMs: END + 86400_000 };
     const ics = buildICS(

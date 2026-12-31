@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { DateTime } from "luxon";
 import Icon from "./Icon";
-import { t } from "../lib/i18n";
+import { getLang, t } from "../lib/i18n";
 import { usePrefs } from "../lib/prefs";
 
 interface Props {
@@ -62,9 +62,14 @@ export default function Calendar({ selectedDates, onDayClick, initialMonth, tz }
   const lastYear = today.year + MAX_YEARS_AHEAD;
   const canGoNext = view.year < lastYear || view.month < 12;
 
-  const cells: (DateTime | null)[] = [];
-  for (let i = 0; i < lead; i++) cells.push(null);
-  for (let d = 1; d <= daysInMonth; d++) cells.push(view.set({ day: d }));
+  const todayIso = today.toISODate()!;
+  const lang = getLang();
+  // Typing in the form or changing a selection leaves the month's labels intact.
+  const cells = useMemo(() => Array.from({ length: lead + daysInMonth }, (_, i) => {
+    if (i < lead) return null;
+    const dt = view.set({ day: i - lead + 1 });
+    return { iso: dt.toISODate()!, label: dt.toFormat("cccc, LLLL d"), day: dt.day };
+  }), [view, daysInMonth, lead, lang]);
 
   function openPicker() {
     setPickYear(view.year);
@@ -157,7 +162,7 @@ export default function Calendar({ selectedDates, onDayClick, initialMonth, tz }
           type="button"
           className="cal-title cal-title-btn"
           onClick={openPicker}
-          aria-label={t("Choose month and year")}
+          aria-label={`${t("Choose month and year")} · ${view.toFormat("LLLL yyyy")}`}
           title={t("Choose month and year")}
         >
           {view.toFormat("LLLL yyyy")}
@@ -180,15 +185,15 @@ export default function Calendar({ selectedDates, onDayClick, initialMonth, tz }
             {t(d)}
           </div>
         ))}
-        {cells.map((dt, i) => {
-          if (!dt) return <div key={i} />;
-          const iso = dt.toISODate()!;
-          const disabled = dt < today;
+        {cells.map((cell, i) => {
+          if (!cell) return <div key={i} />;
+          const { iso, label, day } = cell;
+          const disabled = iso < todayIso;
           const sel = selectedDates.has(iso);
           const cls = [
             "cal-day",
             sel ? "sel" : "",
-            iso === today.toISODate() ? "today" : "",
+            iso === todayIso ? "today" : "",
           ]
             .filter(Boolean)
             .join(" ");
@@ -199,10 +204,11 @@ export default function Calendar({ selectedDates, onDayClick, initialMonth, tz }
               className={cls}
               disabled={disabled}
               aria-pressed={sel}
-              aria-label={dt.toFormat("cccc, LLLL d")}
+              aria-current={iso === todayIso ? "date" : undefined}
+              aria-label={label}
               onClick={(e) => onDayClick(iso, e.shiftKey)}
             >
-              {dt.day}
+              {day}
             </button>
           );
         })}

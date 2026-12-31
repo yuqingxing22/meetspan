@@ -21,27 +21,27 @@ const STEPS: Step[] = [
   {
     target: "basics",
     title: "Name your meeting",
-    body: "Give the meeting a name and add your own name. Guests see both on the invite.",
+    body: "A meeting name and your name help guests recognize the invitation. Both are optional.",
   },
   {
     target: "tz",
-    title: "Choose your timezone",
-    body: "The days and hours you pick are read in this timezone. Each guest sees them converted to their own. MeetSpan remembers your choice for next time.",
+    title: "Choose your time zone",
+    body: "The days and hours you pick are read in this time zone. Each guest sees them converted to their own. MeetSpan remembers your choice for next time.",
   },
   {
     target: "days",
     title: "Pick the days",
-    body: "Click specific dates (hold Shift to select a range), or switch to “Repeats weekly” for a regular meeting.",
+    body: "Select dates on the calendar or choose “Repeats weekly” for a recurring meeting.",
   },
   {
     target: "hours",
     title: "Set the hours",
-    body: "Use a preset or set your own. Your last 3 custom hours are saved here so you can reuse them in one click.",
+    body: "Choose a preset or set your own hours. Your three most recent custom time ranges appear here.",
   },
   {
     target: "create",
     title: "Create and share",
-    body: "Check the preview, then create the poll. You get an invite link for your group and a private link to manage the poll.",
+    body: "Review the dates and hours, then create your poll. Send guests the invite link and keep the organizer link private.",
   },
   {
     target: "polls",
@@ -111,6 +111,7 @@ export default function Tour({ onClose }: { onClose: () => void }) {
     const popH = popRef.current?.offsetHeight ?? 210;
     const r = el.getBoundingClientRect();
     const glide = (to: Rect, scrollTop: number) => {
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
       move.current = { from: shown.current ?? to, to, start: performance.now(), scrollTop };
     };
 
@@ -136,7 +137,7 @@ export default function Tour({ onClose }: { onClose: () => void }) {
     window.scrollTo({ top, behavior: "instant" });
     const landed = padded(el);
     window.scrollTo({ top: startTop, behavior: "instant" });
-    window.scrollTo({ top, behavior: "smooth" });
+    window.scrollTo({ top, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
     glide(landed, top);
     const finalTop = landed.top;
     if (!fits) placement.current = "pinned";
@@ -194,7 +195,16 @@ export default function Tour({ onClose }: { onClose: () => void }) {
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Tab") {
+        const controls = popRef.current?.querySelectorAll("button");
+        if (!controls?.length) return;
+        const first = controls[0];
+        const last = controls[controls.length - 1];
+        if (document.activeElement === (e.shiftKey ? first : last)) {
+          e.preventDefault();
+          (e.shiftKey ? last : first).focus();
+        }
+      } else if (e.key === "Escape") onClose();
       else if (e.key === "ArrowRight") setI((n) => Math.min(n + 1, steps.length - 1));
       else if (e.key === "ArrowLeft") setI((n) => Math.max(n - 1, 0));
     }
@@ -212,7 +222,7 @@ export default function Tour({ onClose }: { onClose: () => void }) {
         <div className="tour-count">
           {t("Step {n} of {total}", { n: i + 1, total: steps.length })}
         </div>
-        <h2 className="tour-title">{t(step.title)}</h2>
+        <h2 className="tour-title" aria-live="polite">{t(step.title)}</h2>
         <p className="tour-body">{t(step.body)}</p>
         <div className="tour-dots" aria-hidden="true">
           {steps.map((s, k) => (

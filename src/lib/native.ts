@@ -52,6 +52,10 @@ export function linkBase(): string {
   return window.location.href.split("#")[0];
 }
 
+export function isLocalPreview(): boolean {
+  return !isNative && typeof window !== "undefined" && ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname);
+}
+
 export function inviteLink(pollId: string): string {
   return `${linkBase()}#/p/${pollId}`;
 }

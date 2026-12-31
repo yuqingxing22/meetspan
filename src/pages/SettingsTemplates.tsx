@@ -1,3 +1,4 @@
+import Dialog from "../components/Dialog";
 import { useRef, useState } from "react";
 import { nanoid } from "nanoid";
 import Icon from "../components/Icon";
@@ -98,7 +99,7 @@ export default function SettingsTemplates() {
           <div>
             <h2>{t("Built-in categories")}</h2>
             <p className="page-sub">
-              {t("The emails MeetSpan writes for each meeting type, in English and Chinese. Edit one to use your own wording; you can restore the original any time.")}
+              {t("Edit the English or Chinese version of each template. You can restore the original at any time.")}
             </p>
           </div>
         </div>
@@ -226,6 +227,7 @@ function Editor({
   onCancel: () => void;
 }) {
   const [tpl, setTpl] = useState(initial);
+  const [discard, setDiscard] = useState(false);
   // Which language version is being edited; starts with the interface language.
   const [lang, setLang] = useState<Lang>(getLang());
   const [preview, setPreview] = useState<"body" | "optionsBody">("body");
@@ -276,8 +278,11 @@ function Editor({
   }
 
   const values = sampleTemplateValues(lang);
-  const shownBody = preview === "optionsBody" && text.optionsBody.trim() ? text.optionsBody : text.body;
+  const shownBody = showOptions[lang] && preview === "optionsBody" && text.optionsBody.trim() ? text.optionsBody : text.body;
   // A built-in category keeps its own name when the name is cleared.
+  const changed = tpl.name !== initial.name || LANGS.some(({ id }) =>
+    !same(tpl[id], initial[id]) || (!showOptions[id] && !!initial[id].optionsBody.trim())
+  );
   const canSave = (!!builtin || tpl.name.trim() !== "") && (written(tpl.en) || written(tpl.zh));
 
   return (
@@ -285,7 +290,7 @@ function Editor({
       <div className="settings-section-head">
         <h2>{builtin ? t("Edit a built-in category") : initial.name ? t("Edit template") : t("New template")}</h2>
         <div className="btn-row">
-          <button type="button" className="btn btn-ghost btn-sm" onClick={onCancel}>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => changed ? setDiscard(true) : onCancel()}>
             {t("Cancel")}
           </button>
           <button
@@ -306,6 +311,18 @@ function Editor({
         </div>
       </div>
 
+      {discard && (
+        <Dialog alert className="modal-narrow" title={t("Discard template changes?")} onClose={() => setDiscard(false)}>
+          <p className="modal-text">{t("Unsaved changes in both languages will be lost.")}</p>
+          <div className="btn-row modal-actions">
+            <button className="btn" type="button" onClick={() => setDiscard(false)}>{t("Keep editing")}</button>
+            <button className="btn btn-danger" type="button" onClick={onCancel}>{t("Discard changes")}</button>
+          </div>
+        </Dialog>
+      )}
+      {!canSave && <p className="hint" role="status">{t(!builtin && !tpl.name.trim()
+        ? "Give this template a name to save it."
+        : "Write a message in at least one language to save this template.")}</p>}
       <label className="field tpl-name-field">
         <span className="field-label">{t("Category name")}</span>
         <input
@@ -317,13 +334,12 @@ function Editor({
         />
       </label>
 
-      <div className="tpl-lang-tabs" role="tablist" aria-label={t("Email language")}>
+      <div className="tpl-lang-tabs" role="group" aria-label={t("Email language")}>
         {LANGS.map((l) => (
           <button
             type="button"
             key={l.id}
-            role="tab"
-            aria-selected={lang === l.id}
+            aria-pressed={lang === l.id}
             className={lang === l.id ? "active" : ""}
             onClick={() => switchTo(l.id)}
           >
@@ -333,10 +349,10 @@ function Editor({
         ))}
       </div>
       <p className="hint">
-        {t("An email uses the version in its own language, so you can write in Chinese and still send in English.")}{" "}
+        {t("Choose a language to edit its version.")}{" "}
         {builtin
-          ? t("A version you leave as the original keeps adjusting its wording on its own.")
-          : t("If one version is left empty, emails in that language use the other one.")}
+          ? t("Unedited versions adapt to the meeting details.")
+          : t("Leave one language blank to use the other version for both.")}
       </p>
 
       <div className="tpl-grid">
@@ -401,7 +417,14 @@ function Editor({
             <input
               type="checkbox"
               checked={showOptions[lang]}
-              onChange={(e) => setShowOptions((s) => ({ ...s, [lang]: e.target.checked }))}
+              onChange={(e) => {
+                const checked = e.target.checked;
+                setShowOptions((s) => ({ ...s, [lang]: checked }));
+                if (!checked) {
+                  setPreview("body");
+                  last.current = { field: "body", start: text.body.length, end: text.body.length };
+                }
+              }}
             />
             {t("Write a different email for sending several time options")}
           </label>
@@ -441,11 +464,11 @@ function Editor({
           <div className="tpl-preview-head">
             <span className="field-label">{t("Preview with sample details")}</span>
             {showOptions[lang] && (
-              <div className="seg seg-sm" role="group">
-                <button type="button" className={preview === "body" ? "active" : ""} onClick={() => setPreview("body")}>
+              <div className="seg seg-sm" role="group" aria-label={t("Preview with sample details")}>
+                <button type="button" aria-pressed={preview === "body"} className={preview === "body" ? "active" : ""} onClick={() => setPreview("body")}>
                   {t("Confirmed")}
                 </button>
-                <button type="button" className={preview === "optionsBody" ? "active" : ""} onClick={() => setPreview("optionsBody")}>
+                <button type="button" aria-pressed={preview === "optionsBody"} className={preview === "optionsBody" ? "active" : ""} onClick={() => setPreview("optionsBody")}>
                   {t("Options")}
                 </button>
               </div>
@@ -465,7 +488,7 @@ function Editor({
               </div>
             )}
           </div>
-          <p className="hint">{t("In a real email, the times list every person in their own timezone.")}</p>
+          <p className="hint">{t("In a real email, the times list every person in their own time zone.")}</p>
         </div>
       </div>
     </section>

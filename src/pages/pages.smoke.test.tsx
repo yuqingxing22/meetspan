@@ -1,4 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { withLang } from "../lib/i18n";
+import { getPrefs, setPrefs } from "../lib/prefs";
 import { renderToString } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
 import Home from "./Home";
@@ -25,7 +27,28 @@ describe("page render smoke tests", () => {
         <Home />
       </MemoryRouter>
     );
-    expect(html).toContain("Find a time that works for everyone");
+    expect(html.replace(/<[^>]*>/g, "")).toContain("Find a time that works for everyone");
+  });
+
+  it("shows the next local date in the Chinese time zone preview", () => {
+    const prefs = getPrefs();
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2026-12-31T18:00:00Z"));
+      setPrefs({ tz: "America/Los_Angeles", clock: "auto" });
+      const html = withLang("zh", () => renderToString(
+        <MemoryRouter>
+          <Home />
+        </MemoryRouter>
+      ));
+      expect(html).toContain('aria-label="提前 30 分钟"');
+      expect(html).toContain('aria-valuetext="10:00"');
+      expect(html).toContain('class="heroband-date">12月31日');
+      expect(html).toContain('class="heroband-date changed">1月1日');
+    } finally {
+      setPrefs(prefs, { fromAccount: true });
+      vi.useRealTimers();
+    }
   });
 
   it("Participate mounts (loading or not-configured state)", () => {
@@ -36,7 +59,7 @@ describe("page render smoke tests", () => {
     );
     // Depending on whether a local .env configures Firebase, it shows the
     // not-configured notice, the sign-in state, or loading — all mean it mounted.
-    expect(html).toMatch(/Firebase|Loading|Signing you in/);
+    expect(html).toMatch(/setup is complete|Loading|Connecting/);
   });
 
   it("Organizer mounts (loading or not-configured state)", () => {
@@ -45,6 +68,6 @@ describe("page render smoke tests", () => {
         <Organizer />
       </MemoryRouter>
     );
-    expect(html).toMatch(/Firebase|Loading|Signing you in/);
+    expect(html).toMatch(/setup is complete|Loading|Connecting/);
   });
 });

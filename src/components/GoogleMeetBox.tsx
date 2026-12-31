@@ -14,7 +14,7 @@ interface Props {
   /** Guests who left an email address; Google sends them the invitation. */
   emails: string[];
   /** Called with the new Meet link, to save it on the poll for the guests' page. */
-  onMeetLink?: (link: string) => void;
+  onMeetLink?: (link: string) => Promise<void>;
 }
 
 /**
@@ -56,9 +56,15 @@ export default function GoogleMeetBox({ meta, meetingName, sessions, emails, onM
         })),
         withMeet
       );
+      if (made.meetLink && onMeetLink) {
+        try {
+          await onMeetLink(made.meetLink);
+        } catch {
+          setError(t("The event was created, but we couldn’t save its Meet link. Add the link in Poll settings."));
+        }
+      }
       setDone(made);
       success();
-      if (made.meetLink) onMeetLink?.(made.meetLink);
     } catch (e) {
       const code = (e as { code?: string }).code;
       // Closing Google's window isn't an error worth showing.
@@ -79,7 +85,8 @@ export default function GoogleMeetBox({ meta, meetingName, sessions, emails, onM
                 n: emails.length,
               })
             : t("Nobody left an email address, so no invitations went out.")}{" "}
-          {done.meetLink && t("The Meet link is saved on this poll: guests see it on the invite page.")}
+          {error && <span role="alert" className="error-text">{error}</span>}
+          {!error && done.meetLink && onMeetLink && t("The Meet link is saved on this poll: guests see it on the invite page.")}
           {done.eventLinks[0] && (
             <>
               {" "}

@@ -1,7 +1,7 @@
-import { useRef, useState } from "react";
-import { DateTime } from "luxon";
+import { useMemo, useRef, useState } from "react";
+import { slotRange } from "../lib/slots";
 import Icon from "./Icon";
-import { buildGridModel } from "../lib/slots";
+import { useGridModel } from "./useGridModel";
 import { t } from "../lib/i18n";
 import { tick } from "../lib/native";
 
@@ -9,6 +9,7 @@ interface Props {
   slots: number[];
   tz: string;
   weekdayOnly?: boolean;
+  granularityMin?: number;
   selected: Set<number>;
   onChange: (next: Set<number>, nextMaybe?: Set<number>) => void;
   /** "If needed" slots; when given, a tap cycles free → if needed → clear. */
@@ -31,6 +32,7 @@ export default function DayList({
   slots,
   tz,
   weekdayOnly,
+  granularityMin = 30,
   selected,
   onChange,
   othersFree,
@@ -38,13 +40,22 @@ export default function DayList({
   maybe,
   busy,
 }: Props) {
-  const model = buildGridModel(slots, tz, { weekdayOnly });
-  const [day, setDay] = useState(0);
-  const col = model.columns[Math.min(day, model.columns.length - 1)];
-  if (!col) return null;
-  const step = model.rows.length >= 2 ? model.rows[1].key - model.rows[0].key : 30;
-  const fmt = (min: number) =>
-    DateTime.fromObject({ hour: 0, minute: 0 }).plus({ minutes: min }).toFormat("h:mm a");
+  const model = useGridModel(slots, tz, weekdayOnly, granularityMin);
+  const [activeDay, setDay] = useState(0);
+  const day = Math.min(activeDay, model.columns.length - 1);
+  const col = model.columns[day];
+  const tabs = useRef<HTMLDivElement>(null);
+
+  function selectDay(index: number) {
+    setDay(index);
+    const tab = tabs.current?.querySelectorAll("button")[index];
+    tab?.focus({ preventScroll: true });
+    tab?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+  const dayRanges = useMemo(() => model.rows.map((r) => {
+    const ms = col && model.cells.get(`${col.key}|${r.key}`);
+    return ms === undefined ? "" : slotRange(ms, tz, granularityMin);
+  }), [model, col, tz, granularityMin]);
 
   function toggle(ms: number) {
     const next = new Set(selected);
@@ -159,30 +170,31 @@ export default function DayList({
     drag.current = null;
   }
 
+  if (!col) return null;
   const todays = daySlots(col).map((x) => x.ms);
   const anyToday = todays.some((ms) => selected.has(ms) || maybe?.has(ms));
   const allToday = todays.length > 0 && todays.every((ms) => selected.has(ms));
 
   return (
     <div className="daylist">
-      <div className="day-tabs" role="tablist" aria-label={t("Days")}>
+      <div className="day-tabs" ref={tabs} role="group" aria-label={t("Days")}>
         {model.columns.map((c, i) => {
           const [dow, date] = c.label.split("\n");
           const has = model.rows.some((r) => {
             const ms = model.cells.get(`${c.key}|${r.key}`);
-            return ms !== undefined && selected.has(ms);
+            return ms !== undefined && (selected.has(ms) || maybe?.has(ms));
           });
           return (
             <button
               type="button"
-              role="tab"
               key={c.key}
-              aria-selected={i === day}
+              aria-pressed={i === day}
+              aria-label={c.label.replace("\n", " ")}
               className={`day-tab${i === day ? " on" : ""}`}
-              onClick={() => setDay(i)}
+              onClick={() => selectDay(i)}
             >
               <span className="day-tab-dow">{weekdayOnly ? dow.slice(0, 3) : dow}</span>
-              {date && <span className="day-tab-date">{date.match(/(\d+)\D*$/)?.[1]}</span>}
+              {date && <span className="day-tab-date">{date}</span>}
               {has && <span className="day-tab-dot" />}
             </button>
           );
@@ -191,11 +203,11 @@ export default function DayList({
 
       <div className="day-quick">
         <button type="button" className="chip" disabled={allToday} onClick={() => setMany(todays, true)}>
-          {t("All day")}
+          {t("Select all times")}
         </button>
         {day > 0 && (
           <button type="button" className="chip" onClick={copyPrevious}>
-            <Icon name="copy" size={13} /> {t("Same as previous day")}
+            <Icon name="copy" size={13} /> {t("Copy previous day")}
           </button>
         )}
         <button type="button" className="chip" disabled={!anyToday} onClick={() => setMany(todays, false)}>
@@ -205,13 +217,13 @@ export default function DayList({
       <div className="daylist-head">
         <span>
           {maybe
-            ? t("Tap once for free, twice for “if needed”. Drag down the boxes to mark several.")
-            : t("Tap the times you're free. Drag down the boxes to mark several.")}
+            ? t("Tap once for Free, twice for If needed and again to clear. Drag down the boxes to select more than one.")
+            : t("Tap a time or drag along the boxes to select several slots.")}
         </span>
         {othersTotal > 0 && <span>{t("Others free")}</span>}
       </div>
       <div className="daylist-rows">
-        {model.rows.map((r) => {
+        {model.rows.map((r, i) => {
           const ms = model.cells.get(`${col.key}|${r.key}`);
           if (ms === undefined) return null;
           const mine = selected.has(ms);
@@ -241,7 +253,7 @@ export default function DayList({
                 <Icon name="check" size={14} strokeWidth={3} />
               </span>
               <span className="slot-time">
-                {fmt(r.key)} – {fmt(r.key + step)}
+                {dayRanges[i]}
                 {ifNeeded && <span className="slot-tag">{t("If needed")}</span>}
                 {taken && <span className="slot-tag slot-tag-busy">{t("Busy on calendar")}</span>}
               </span>
@@ -260,7 +272,7 @@ export default function DayList({
         })}
       </div>
       {!isLast && (
-        <button type="button" className="btn btn-block" onClick={() => setDay(day + 1)}>
+        <button type="button" className="btn btn-block" onClick={() => selectDay(day + 1)}>
           {t("Next day")} <Icon name="arrowRight" />
         </button>
       )}

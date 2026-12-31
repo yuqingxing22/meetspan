@@ -5,6 +5,7 @@ import { t } from "../lib/i18n";
 
 interface Props {
   id: string;
+  labelledBy?: string;
   /** The saved link ("" for none). */
   value: string;
   /** Called with a tidy link, or "" when the field is emptied. Not called while the text isn't a link. */
@@ -19,15 +20,17 @@ interface Props {
  * invitation and keeps just the link, names the service it recognizes, and
  * refuses text that isn't a web link.
  */
-export default function MeetingLinkField({ id, value, onChange, onValidity, className }: Props) {
-  const [text, setText] = useState(value);
+export default function MeetingLinkField({ id, labelledBy, value, onChange, onValidity, className }: Props) {
+  // Keep an in-progress paste intact, but show a new link loaded from a template.
+  const [draft, setDraft] = useState<{ text: string; link: string } | null>(null);
+  const text = draft?.link === value ? draft.text : value;
   const cleaned = cleanMeetingLink(text);
   const bad = cleaned === null;
   const service = cleaned ? meetingService(cleaned) : "";
 
   function update(next: string) {
-    setText(next);
     const c = cleanMeetingLink(next);
+    setDraft({ text: next, link: c ?? value });
     onValidity?.(c !== null);
     if (c !== null) onChange(c);
   }
@@ -38,17 +41,18 @@ export default function MeetingLinkField({ id, value, onChange, onValidity, clas
         <Icon name="video" />
         <input
           id={id}
+          aria-labelledby={labelledBy}
           type="url"
           inputMode="url"
           autoCapitalize="off"
           autoCorrect="off"
           spellCheck={false}
           value={text}
-          placeholder={t("Paste a Zoom, Meet, Teams or other link")}
+          placeholder={t("Paste a meeting link or invitation")}
           aria-invalid={bad}
           aria-describedby={`${id}-note`}
           onChange={(e) => update(e.target.value)}
-          onBlur={() => cleaned && cleaned !== text && setText(cleaned)}
+          onBlur={() => !bad && setDraft(null)}
         />
         {cleaned && <span className="badge badge-brand link-service">{service}</span>}
         {text && (
@@ -59,8 +63,8 @@ export default function MeetingLinkField({ id, value, onChange, onValidity, clas
       </div>
       <p id={`${id}-note`} className={bad ? "error-text" : "field-note"}>
         {bad
-          ? t("That doesn't look like a link. Paste the full address, starting with https://")
-          : t("Guests see it once you confirm a time. It goes into the email and the calendar invite.")}
+          ? t("Enter a full meeting link starting with https://")
+          : t("Once you confirm a time, guests will see the link on the poll, in the email draft and in the calendar invite.")}
       </p>
     </div>
   );

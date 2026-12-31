@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import { QRCodeCanvas } from "qrcode.react";
+import { isLocalPreview } from "../lib/native";
 import Icon from "./Icon";
 import { t } from "../lib/i18n";
 
@@ -30,8 +31,9 @@ export default function InviteQR({ url, title, compact }: { url: string; title?:
         <div className="qr-code" ref={wrap}>
           <QRCodeCanvas
             value={url}
-            size={104}
-            marginSize={2}
+            size={640}
+            style={{ width: 104, height: 104 }}
+            marginSize={4}
             fgColor="#14151A"
             bgColor="#FFFFFF"
             level="M"
@@ -50,8 +52,9 @@ export default function InviteQR({ url, title, compact }: { url: string; title?:
       <div className="qr-code" ref={wrap}>
         <QRCodeCanvas
           value={url}
-          size={176}
-          marginSize={2}
+          size={640}
+          style={{ width: 204, height: 204 }}
+          marginSize={4}
           fgColor="#14151A"
           bgColor="#FFFFFF"
           level="M"
@@ -59,7 +62,7 @@ export default function InviteQR({ url, title, compact }: { url: string; title?:
         />
       </div>
       <div className="qr-side">
-        <p>{t("Scan to open the invite on a phone. Handy for a slide, a printout or someone in the room.")}</p>
+        <p>{t(isLocalPreview() ? "Local preview only. This link and QR code work on this computer only." : "Scan the code to open the poll, or download it to share.")}</p>
         <button type="button" className="btn btn-sm" onClick={download}>
           <Icon name="download" /> {t("Download PNG")}
         </button>

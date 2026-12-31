@@ -1,3 +1,4 @@
+import { accountKey } from "./accountStorage";
 // Timezones this browser picked by hand, shown as "Recent" in the picker.
 
 import { canonicalTz } from "./slots";
@@ -13,7 +14,7 @@ export function withRecentTz(list: string[], tz: string): string[] {
 
 export function listRecentTzs(): string[] {
   try {
-    const list = JSON.parse(localStorage.getItem(KEY) ?? "[]");
+    const list = JSON.parse(localStorage.getItem(accountKey(KEY)) ?? "[]");
     return Array.isArray(list) ? list.filter((x) => typeof x === "string") : [];
   } catch {
     return [];
@@ -22,7 +23,7 @@ export function listRecentTzs(): string[] {
 
 export function rememberTz(tz: string): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify(withRecentTz(listRecentTzs(), tz)));
+    localStorage.setItem(accountKey(KEY), JSON.stringify(withRecentTz(listRecentTzs(), tz)));
   } catch {
     /* ignore private-mode failures */
   }

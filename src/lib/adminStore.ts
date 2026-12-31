@@ -1,3 +1,4 @@
+import { accountKey } from "./accountStorage";
 import { getPrefs, setPrefs } from "./prefs";
 
 // Small localStorage helpers so a returning organizer keeps control of their
@@ -19,7 +20,7 @@ function announce(): void {
 
 export function saveAdminToken(pollId: string, token: string): void {
   try {
-    localStorage.setItem(ADMIN_PREFIX + pollId, token);
+    localStorage.setItem(accountKey(ADMIN_PREFIX + pollId), token);
   } catch {
     /* ignore private-mode failures */
   }
@@ -27,7 +28,7 @@ export function saveAdminToken(pollId: string, token: string): void {
 
 export function loadAdminToken(pollId: string): string | null {
   try {
-    return localStorage.getItem(ADMIN_PREFIX + pollId);
+    return localStorage.getItem(accountKey(ADMIN_PREFIX + pollId));
   } catch {
     return null;
   }
@@ -43,7 +44,7 @@ export interface MyPoll {
 
 export function listMyPolls(): MyPoll[] {
   try {
-    const raw = localStorage.getItem(MYPOLLS_KEY);
+    const raw = localStorage.getItem(accountKey(MYPOLLS_KEY));
     const list = raw ? (JSON.parse(raw) as MyPoll[]) : [];
     return list.sort((a, b) => b.createdAt - a.createdAt);
   } catch {
@@ -55,7 +56,7 @@ export function addMyPoll(p: MyPoll): void {
   try {
     const list = listMyPolls().filter((x) => x.pollId !== p.pollId);
     list.unshift(p);
-    localStorage.setItem(MYPOLLS_KEY, JSON.stringify(list));
+    localStorage.setItem(accountKey(MYPOLLS_KEY), JSON.stringify(list));
     announce();
   } catch {
     /* ignore */
@@ -65,7 +66,7 @@ export function addMyPoll(p: MyPoll): void {
 export function removeMyPoll(pollId: string): void {
   try {
     const list = listMyPolls().filter((x) => x.pollId !== pollId);
-    localStorage.setItem(MYPOLLS_KEY, JSON.stringify(list));
+    localStorage.setItem(accountKey(MYPOLLS_KEY), JSON.stringify(list));
     announce();
   } catch {
     /* ignore */
@@ -81,7 +82,8 @@ export interface StoredParticipant {
 
 export function saveParticipant(pollId: string, p: StoredParticipant): void {
   try {
-    localStorage.setItem(PART_PREFIX + pollId, JSON.stringify(p));
+    localStorage.setItem(accountKey(PART_PREFIX + pollId), JSON.stringify(p));
+    announce();
   } catch {
     /* ignore */
   }
@@ -89,7 +91,7 @@ export function saveParticipant(pollId: string, p: StoredParticipant): void {
 
 export function loadParticipant(pollId: string): StoredParticipant | null {
   try {
-    const raw = localStorage.getItem(PART_PREFIX + pollId);
+    const raw = localStorage.getItem(accountKey(PART_PREFIX + pollId));
     return raw ? (JSON.parse(raw) as StoredParticipant) : null;
   } catch {
     return null;
@@ -102,9 +104,9 @@ export function listAnsweredPolls(): { pollId: string; codename: string }[] {
   try {
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
-      if (!key?.startsWith(PART_PREFIX)) continue;
+      if (!key?.startsWith(accountKey(PART_PREFIX))) continue;
       const p = JSON.parse(localStorage.getItem(key) ?? "null") as StoredParticipant | null;
-      if (p?.id) out.push({ pollId: key.slice(PART_PREFIX.length), codename: p.codename });
+      if (p?.id) out.push({ pollId: key.slice(accountKey(PART_PREFIX).length), codename: p.codename });
     }
   } catch {
     /* private mode */
@@ -115,7 +117,7 @@ export function listAnsweredPolls(): { pollId: string; codename: string }[] {
 /** Forget this browser's answer identity for a poll (e.g. the poll was deleted). */
 export function forgetParticipant(pollId: string): void {
   try {
-    localStorage.removeItem(PART_PREFIX + pollId);
+    localStorage.removeItem(accountKey(PART_PREFIX + pollId));
   } catch {
     /* ignore */
   }
@@ -126,8 +128,8 @@ const SEEN_PREFIX = "meetspan.seen.";
 /** How many replies the organizer had seen when they last looked at this poll (-1: never looked). */
 export function loadSeenReplies(pollId: string): number {
   try {
-    const n = Number(localStorage.getItem(SEEN_PREFIX + pollId));
-    return localStorage.getItem(SEEN_PREFIX + pollId) !== null && Number.isFinite(n) ? n : -1;
+    const n = Number(localStorage.getItem(accountKey(SEEN_PREFIX + pollId)));
+    return localStorage.getItem(accountKey(SEEN_PREFIX + pollId)) !== null && Number.isFinite(n) ? n : -1;
   } catch {
     return -1;
   }
@@ -135,7 +137,7 @@ export function loadSeenReplies(pollId: string): number {
 
 export function saveSeenReplies(pollId: string, n: number): void {
   try {
-    localStorage.setItem(SEEN_PREFIX + pollId, String(n));
+    localStorage.setItem(accountKey(SEEN_PREFIX + pollId), String(n));
   } catch {
     /* ignore */
   }

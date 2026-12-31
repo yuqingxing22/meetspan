@@ -37,7 +37,7 @@ export default function AccountMenu() {
         code !== "auth/cancelled-popup-request" &&
         code !== "cancelled"
       ) {
-        setErr(code || t("Sign-in failed"));
+        setErr(t("Sign-in didn't finish. Please try again."));
       }
     } finally {
       setBusy(false);
@@ -70,7 +70,7 @@ export default function AccountMenu() {
           <Icon name="user" />
           <span className="hide-narrow">{t("Sign in with Google")}</span>
         </button>
-        {err && <span className="account-err">{err}</span>}
+        {err && <span role="alert" className="account-err">{err}</span>}
       </div>
     );
   }
@@ -103,7 +103,7 @@ export default function AccountMenu() {
       >
         {t("Sign out")}
       </button>
-      {err && <span className="account-err">{err}</span>}
+      {err && <span role="alert" className="account-err">{err}</span>}
     </div>
   );
 }

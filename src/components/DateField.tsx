@@ -36,7 +36,8 @@ export default function DateField({ value, onChange, id, placeholder, format, cl
       if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
     }
     function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") {
+      if (e.key === "Escape" && !e.defaultPrevented) {
+        e.preventDefault();
         setOpen(false);
         buttonRef.current?.focus();
       }

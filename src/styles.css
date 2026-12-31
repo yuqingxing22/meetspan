@@ -204,8 +204,8 @@ a:hover {
   width: 28px;
   height: 28px;
   border-radius: 999px;
-  background: var(--brand);
-  color: #fff;
+  background: var(--accent-base);
+  color: var(--on-brand);
   font-size: 12px;
   font-weight: 600;
   display: inline-flex;
@@ -1140,15 +1140,6 @@ div.field.tz-field {
   flex: 1 1 480px;
   min-width: 0;
 }
-.eyebrow-pill {
-  display: inline-flex;
-  padding: 5px 12px;
-  border-radius: 999px;
-  background: var(--brand-soft);
-  color: var(--brand-ink);
-  font-size: 13px;
-  font-weight: 500;
-}
 .hero-title {
   margin: 14px 0 8px;
   font-size: 40px;
@@ -1186,7 +1177,7 @@ div.field.tz-field {
   flex: 1 1 320px;
   min-width: 0;
   position: sticky;
-  top: 88px;
+  top: calc(78px + var(--safe-top));
 }
 .step-head {
   display: flex;
@@ -1334,8 +1325,18 @@ div.field.tz-field {
 }
 .preset-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
+}
+@media (min-width: 761px) and (max-width: 1050px) {
+  .preset-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.preset:last-child {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
 }
 .preset {
   text-align: left;
@@ -1397,54 +1398,57 @@ div.field.tz-field {
 .meta-list svg {
   color: var(--text-faint);
 }
-.mini-grid-box {
-  margin: 16px 0;
-  padding: 14px;
-  border-radius: var(--radius);
+.preview-dates {
+  margin: 18px 0;
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+.preview-dates p {
+  margin: 0;
+  padding: 18px 12px;
+  width: 100%;
+  border-radius: var(--radius-sm);
+  text-align: center;
   background: var(--surface-2);
 }
-.mini-grid {
-  display: flex;
-  gap: 4px;
-}
-.mini-col {
-  flex: 1 1 0;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.mini-col-head {
-  font-size: 11px;
-  font-weight: 500;
-  color: var(--text-dim);
+.preview-dates span {
+  display: grid;
+  place-content: center;
   text-align: center;
+  gap: 2px;
+  min-width: 56px;
+  padding: 8px 6px;
+  border-radius: var(--radius-sm);
+  background: var(--brand-softer);
+  color: var(--brand-ink);
+}
+.preview-dates b {
+  font-weight: 600;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  margin-bottom: 4px;
 }
-.mini-cell {
-  display: block;
-  height: 9px;
-  border-radius: 3px;
-  background: #e3e5fb;
+.poll-extras {
+  border-top: 1px solid var(--border-card);
+  margin: 2px 0 -10px;
 }
-.mini-grid-empty {
-  height: 120px;
+.poll-extras summary {
   display: flex;
   align-items: center;
-  justify-content: center;
-  text-align: center;
-  font-size: 13px;
-  color: var(--text-faint);
+  gap: 8px;
+  list-style: none;
+  cursor: pointer;
+  color: var(--brand-ink);
+  font-size: 14px;
+  font-weight: 550;
+  min-height: 46px;
 }
-.mini-more {
-  margin-top: 8px;
-  font-size: 12px;
-  color: var(--text-dim);
-  text-align: right;
-}
+.poll-extras summary::-webkit-details-marker { display: none; }
+.poll-extras summary svg:first-child { transform: rotate(-90deg); }
+.poll-extras[open] summary svg { transform: none; }
+.poll-extras summary svg:last-child:not(:first-child) { margin-left: auto; }
+.poll-extras[open] summary { margin-bottom: 4px; }
 .preview-note {
   margin: 12px 0 0;
   font-size: 13px;
@@ -1649,7 +1653,8 @@ div.field.tz-field {
 /* ---------- Calendar ---------- */
 .cal {
   flex: 0 1 320px;
-  min-width: 260px;
+  min-width: 0;
+  max-width: 100%;
 }
 .cal-head {
   display: flex;
@@ -1676,6 +1681,8 @@ div.field.tz-field {
   padding: 4px 0;
 }
 .cal-day {
+  min-width: 0;
+  padding: 0;
   aspect-ratio: 1;
   border: 0;
   border-radius: var(--radius-sm);
@@ -1701,8 +1708,8 @@ div.field.tz-field {
   box-shadow: inset 0 0 0 1.5px var(--brand);
 }
 .cal-day.sel {
-  background: var(--brand);
-  color: #fff;
+  background: var(--accent-base);
+  color: var(--on-brand);
   font-weight: 600;
 }
 /* Month title doubles as the button that opens the month picker. */
@@ -1754,8 +1761,8 @@ div.field.tz-field {
   box-shadow: inset 0 0 0 1.5px var(--brand);
 }
 .cal-month.sel {
-  background: var(--brand);
-  color: #fff;
+  background: var(--accent-base);
+  color: var(--on-brand);
   font-weight: 600;
 }
 /* A month that has picked days. */
@@ -1875,12 +1882,17 @@ div.field.tz-field {
   top: calc(100% + 6px);
   left: 0;
   width: 300px;
-  max-width: calc(100vw - 32px);
+  max-width: min(100%, calc(100vw - 32px));
   padding: 12px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   box-shadow: var(--shadow-lg);
+}
+.repeat-end-row .date-field-pop {
+  left: auto;
+  right: 0;
+  max-width: min(300px, calc(100vw - 76px));
 }
 .date-field-pop .cal {
   min-width: 0;
@@ -2044,6 +2056,19 @@ div.field.tz-field {
   transform: translateY(-50%);
 }
 
+:where(button).cell {
+  appearance: none;
+  border: none;
+  padding: 0;
+  border-radius: 0;
+  scroll-margin-left: 72px;
+}
+button.cell:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -3px;
+  position: relative;
+  z-index: 1;
+}
 .cell {
   min-width: var(--cellw);
   height: var(--cellh);
@@ -2151,7 +2176,7 @@ div.field.tz-field {
 }
 /* Group heatmap */
 .cell.heat {
-  cursor: default;
+  cursor: pointer;
 }
 .cell.h0 {
   background: var(--h0);
@@ -2206,7 +2231,7 @@ div.field.tz-field {
 }
 .day-tab {
   position: relative;
-  flex: 1 0 56px;
+  flex: 1 0 72px;
   height: 56px;
   border-radius: var(--radius);
   border: 1px solid var(--border);
@@ -2232,7 +2257,8 @@ div.field.tz-field {
   opacity: 0.8;
 }
 .day-tab-date {
-  font-size: 17px;
+  white-space: nowrap;
+  font-size: 13px;
   font-weight: 600;
   line-height: 1.2;
 }
@@ -2289,8 +2315,8 @@ div.field.tz-field {
   box-shadow: inset 0 0 0 1.5px var(--disabled);
 }
 .slot-row.on .slot-check {
-  background: var(--brand);
-  color: #fff;
+  background: var(--accent-base);
+  color: var(--on-brand);
   box-shadow: none;
 }
 .slot-time {
@@ -2360,6 +2386,9 @@ div.field.tz-field {
   flex: 1 1 240px;
   min-width: 0;
 }
+.identity-bar .inline-field:first-child {
+  flex-basis: 202px;
+}
 .inline-field > span,
 .inline-tz .field-label {
   font-size: 14px;
@@ -2372,7 +2401,7 @@ div.field.tz-field {
   height: 40px;
 }
 .inline-tz {
-  flex: 1 1 280px;
+  flex: 1 1 315px;
   min-width: 0;
 }
 .inline-tz .tz-field {
@@ -2596,8 +2625,8 @@ div.field.tz-field {
 }
 .req-toggle.on {
   border-color: var(--brand);
-  background: var(--brand);
-  color: #fff;
+  background: var(--accent-base);
+  color: var(--on-brand);
 }
 .waiting-on {
   margin-top: 14px;
@@ -2868,8 +2897,8 @@ div.field.tz-field {
   color: #fff;
 }
 .setup-rail li.current:not(.done) .step-dot {
-  background: var(--brand);
-  color: #fff;
+  background: var(--accent-base);
+  color: var(--on-brand);
   box-shadow: 0 0 0 4px var(--brand-soft);
 }
 .setup-rail li.current .step-text b {
@@ -3029,30 +3058,88 @@ div.field.tz-field {
 }
 
 /* ---------- Modal (email draft) ---------- */
+html:has(dialog[open]) {
+  overflow: hidden;
+}
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: var(--scrim);
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  background: transparent;
+  color: var(--text-body);
+  border: 0;
+  padding: calc(24px + var(--safe-top)) calc(16px + var(--safe-right)) calc(24px + var(--safe-bottom)) calc(16px + var(--safe-left));
+  overflow: hidden;
+}
+.modal-backdrop[open] {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: center;
-  padding: 40px 16px;
-  z-index: 50;
-  overflow-y: auto;
+}
+.modal-backdrop::backdrop {
+  background: var(--scrim);
 }
 .modal {
+  --dialog-pad: 24px;
+  --dialog-bottom: 20px;
   background: var(--surface);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-lg);
   width: 100%;
+  min-width: 0;
   max-width: 680px;
-  padding: 24px;
+  max-height: 100%;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+  scroll-padding-block: 84px;
+  padding: 0 var(--dialog-pad) var(--dialog-bottom);
+}
+.modal-head,
+.modal > .modal-actions {
+  position: sticky;
+  background: var(--surface);
+  margin-inline: calc(-1 * var(--dialog-pad));
+  padding-inline: var(--dialog-pad);
 }
 .modal-head {
+  top: 0;
+  z-index: 45;
   display: flex;
+  gap: 12px;
   justify-content: space-between;
   align-items: center;
+  padding-block: 10px;
   margin-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+.modal-head .btn.icon-only {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  background: var(--surface-2);
+  border-radius: 50%;
+}
+.modal > .modal-actions {
+  bottom: calc(-1 * var(--dialog-bottom));
+  z-index: 10;
+  padding-block: 12px var(--dialog-bottom);
+  margin-bottom: calc(-1 * var(--dialog-bottom));
+  border-top: 1px solid var(--border);
+}
+.modal .btn:not(.icon-only) {
+  white-space: normal;
+  min-height: 44px;
+  height: auto;
+  padding-block: 8px;
+  line-height: 1.35;
+}
+@media (max-height: 480px) {
+  .modal > .modal-actions { position: static; }
 }
 .modal-head h2 {
   margin: 0;
@@ -3117,7 +3204,10 @@ div.field.tz-field {
   font-weight: 500;
   z-index: 60;
   box-shadow: var(--shadow-lg);
-  max-width: calc(100vw - 32px);
+  width: max-content;
+  max-width: calc(100% - 32px);
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 
 /* ---------- Small screens ---------- */
@@ -3288,7 +3378,7 @@ div.field.tz-field {
 /* ---------- Delete poll ---------- */
 .modal-narrow {
   max-width: 460px;
-  margin-top: 12vh;
+
 }
 .modal-text {
   margin: 0 0 8px;
@@ -3374,7 +3464,7 @@ html[data-accent="violet"] {
   --h5: #7a45e0;
 }
 html[data-accent="rose"] {
-  --brand: #e11d48;
+  --brand: #cb1643;
   --brand-rgb: 225, 29, 72;
   --brand-hover: #be123c;
   --brand-ink: #9f1239;
@@ -3567,7 +3657,9 @@ html[data-textsize="xl"] .app {
 .settings-tabs::-webkit-scrollbar {
   display: none;
 }
-.settings-tabs button {
+.settings-tabs a {
+  text-decoration: none;
+  text-align: center;
   border: 0;
   background: none;
   padding: 10px 14px;
@@ -3578,10 +3670,10 @@ html[data-textsize="xl"] .app {
   white-space: nowrap;
   cursor: pointer;
 }
-.settings-tabs button:hover {
+.settings-tabs a:hover {
   color: var(--ink);
 }
-.settings-tabs button.active {
+.settings-tabs a.active {
   color: var(--brand-ink);
   border-bottom-color: var(--brand);
   font-weight: 600;
@@ -3949,6 +4041,8 @@ html[data-textsize="xl"] .app {
   border-top: 1px solid var(--border-card);
 }
 .tpl-main {
+  max-width: 100%;
+  overflow-wrap: anywhere;
   flex: 1;
   min-width: 0;
   display: flex;

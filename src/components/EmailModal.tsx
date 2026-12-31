@@ -1,3 +1,5 @@
+import Icon from "./Icon";
+import Dialog from "./Dialog";
 import { useMemo, useState } from "react";
 import { generateEmail, gmailLink, mailtoLink, outlookLink, templateTextFor } from "../lib/email";
 import { buildICS, downloadICS } from "../lib/ics";
@@ -27,7 +29,7 @@ interface Props {
   /** One of the organizer's own templates to start with (Settings → Email templates). */
   templateId?: string | null;
   /** Save a Meet link made here onto the poll. */
-  onMeetLink?: (link: string) => void;
+  onMeetLink?: (link: string) => Promise<void>;
   onClose: () => void;
 }
 
@@ -74,7 +76,7 @@ export default function EmailModal({
   const used = template ? templateTextFor(template, emailLang) : null;
   const mailTip = defaultMailTip();
 
-  const email = useMemo(
+  const generated = useMemo(
     () =>
       generateEmail({
         meta,
@@ -90,6 +92,16 @@ export default function EmailModal({
       }),
     [meta, meetingName, durationMin, sessionsPerWeek, type, sessions, participants, emailLang, options, template]
   );
+
+  // Keep edits separate when previewing another language or template.
+  type Draft = Partial<typeof generated>;
+  const [drafts, setDrafts] = useState<Record<string, Draft>>({});
+  const key = `${choice}:${emailLang}`;
+  const email = { ...generated, ...drafts[key] };
+  function editDraft(changes: Draft) {
+    setDrafts((old) => ({ ...old, [key]: { ...old[key], ...changes } }));
+  }
+  const edited = email.subject !== generated.subject || email.body !== generated.body;
 
   // Recipients collected from participants who shared an email (organizer-only).
   const emails = useMemo(
@@ -121,14 +133,7 @@ export default function EmailModal({
   }
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-head">
-          <h2>{tr("Draft email")}</h2>
-          <button className="btn btn-ghost btn-sm" onClick={onClose}>
-            ✕ {tr("Close")}
-          </button>
-        </div>
+    <Dialog title={tr("Draft email")} onClose={onClose} className="draft-modal">
 
         <div className="email-lang">
           <span className="field-label">{tr("Email language")}</span>
@@ -201,40 +206,48 @@ export default function EmailModal({
           )}
         </div>
 
-        <div className="field-label">{tr("Subject")}</div>
-        <div className="linkbox" style={{ marginBottom: 12 }}>
-          <code style={{ whiteSpace: "normal" }}>{email.subject}</code>
-          <button
-            className="btn btn-sm"
-            onClick={() => {
-              copyText(email.subject);
-              show(tr("Subject copied"));
-            }}
-          >
-            {tr("Copy")}
-          </button>
+        <div className="field">
+          <div className="field-label-row">
+            <label className="field-label" htmlFor="draft-subject">{tr("Subject")}</label>
+            <button type="button" className="link-btn" onClick={async () => {
+              const ok = await copyText(email.subject);
+              show(ok ? tr("Subject copied") : tr("Couldn’t copy. Select the text and copy it manually."));
+            }}>{tr("Copy subject")}</button>
+          </div>
+          <textarea id="draft-subject" rows={2} value={email.subject}
+            onChange={(e) => editDraft({ subject: e.target.value.replace(/[\r\n]+/g, " ") })} />
         </div>
 
-        <div className="field-label">{tr("Body")}</div>
-        <div className="email-preview">{email.body}</div>
+        <div className="field">
+          <div className="field-label-row">
+            <label className="field-label" htmlFor="draft-body">{tr("Body")}</label>
+            <button type="button" className="link-btn" onClick={async () => {
+              const ok = await copyText(email.body);
+              show(ok ? tr("Message copied") : tr("Couldn’t copy. Select the text and copy it manually."));
+            }}>{tr("Copy message")}</button>
+          </div>
+          <textarea id="draft-body" className="email-preview" rows={10} value={email.body}
+            onChange={(e) => editDraft({ body: e.target.value })} />
+          {edited && <p className="hint">{tr("Copy or open this draft before closing. Edits won’t change your template.")}</p>}
+          {edited && meta.meetingLink && !email.body.includes(meta.meetingLink) && (
+            <button type="button" className="link-btn" onClick={() => editDraft({ body: email.body.trimEnd() + "\n\n" + meta.meetingLink })}>
+              {tr("Add meeting link to message")}
+            </button>
+          )}
+        </div>
 
-        <div className="spacer" />
         <button
+          type="button"
           className="btn btn-primary btn-block"
-          onClick={() => {
-            copyText(`${email.subject}\n\n${email.body}`);
-            show(tr("Email copied — paste it into any email"));
+          onClick={async () => {
+            const ok = await copyText(`${email.subject}\n\n${email.body}`);
+            show(ok ? tr("Subject and message copied") : tr("Couldn’t copy. Select the text and copy it manually."));
           }}
         >
-          {tr("Copy email to clipboard")}
+          <Icon name="copy" />{tr("Copy subject and message")}
         </button>
-        <p className="hint" style={{ marginTop: 8, marginBottom: 0 }}>
-          {tr("Works on any device — paste into Gmail, Outlook, Apple Mail, or whatever you use.")}
-        </p>
-
-        <div className="field-label" style={{ marginTop: 18 }}>
-          {tr("Or open a ready-made draft in")}
-        </div>
+        <div className="divider" />
+        <div className="field-label">{tr("Open draft in")}</div>
         <div className="compose-links">
           <a
             className="btn"
@@ -265,20 +278,19 @@ export default function EmailModal({
           </a>
         </div>
         {emails.length > 0 ? (
-          <p className="hint" style={{ marginTop: 8, marginBottom: 0 }}>
-            {tr(emails.length === 1 ? "Recipients prefilled from 1 shared email: {list}" : "Recipients prefilled from {n} shared emails: {list}", {
-              n: emails.length,
-              list: emails.join(", "),
-            })}
-          </p>
+          <details className="draft-details">
+            <summary>{tr(emails.length === 1 ? "1 recipient" : "{n} recipients", { n: emails.length })}</summary>
+            <p>{emails.join(", ")}</p>
+            {emails.length > 1 && <p>{tr("Addresses appear in To. Move them to Bcc in your email app to keep them private.")}</p>}
+          </details>
         ) : (
-          <p className="hint" style={{ marginTop: 8, marginBottom: 0 }}>
-            {tr("No participant emails collected, so the “To” field is left blank — add recipients yourself.")}
-          </p>
+          <p className="hint">{tr("Add recipients in your email app. No addresses were shared.")}</p>
         )}
-        <p className="hint" style={{ marginTop: 10, marginBottom: 0 }}>
-          {tr("Gmail and Outlook open in your browser and work on any computer. “Mail app” opens your device’s default email program — {tip} If nothing opens, just copy the email above.", { tip: mailTip })}
-        </p>
+        <details className="draft-details">
+          <summary>{tr("Email app won’t open?")}</summary>
+          <p>{tr("Copy the draft above or open Gmail or Outlook in your browser.")}</p>
+          <p>{mailTip}</p>
+        </details>
 
         {!options && isMeetConfigured && (
           <>
@@ -306,7 +318,7 @@ export default function EmailModal({
                 onClick={() =>
                   void addSessionsToCalendar(meta, meetingName || meta.title || tr("Meeting"), sessions)
                     .then((n) => n > 0 && show(tr("Added to your calendar")))
-                    .catch(() => {})
+                    .catch(() => show(tr("Couldn’t open Calendar. Try again.")))
                 }
               >
                 {tr("Add to Calendar")}
@@ -317,22 +329,21 @@ export default function EmailModal({
             </>
           ) : (
           <>
-          <div className="field-label">{tr("Add to everyone’s calendar")}</div>
+          <div className="field-label">{tr("Share a calendar file")}</div>
           <button className="btn btn-block" onClick={saveIcs}>
-            ⤓ {tr("Download calendar file (.ics)")}
+            <Icon name="download" /> {tr("Download calendar file (.ics)")}
           </button>
           <p className="hint" style={{ marginTop: 8, marginBottom: 0 }}>
             {tr(
               meta.dateMode === "weekly"
-                ? "Opens in Apple Calendar, Google Calendar, Outlook and more. Attach it to the email so guests add it in one click — it shows in each person’s own timezone and repeats weekly."
-                : "Opens in Apple Calendar, Google Calendar, Outlook and more. Attach it to the email so guests add it in one click — it shows in each person’s own timezone."
+                ? "Attach this file so guests can add the weekly meeting to Apple Calendar, Google Calendar or Outlook. Times appear in each guest’s time zone."
+                : "Attach this file so guests can add the meeting to Apple Calendar, Google Calendar or Outlook. Times appear in each guest’s time zone."
             )}
           </p>
           </>
           )
         )}
         {node}
-      </div>
-    </div>
+    </Dialog>
   );
 }

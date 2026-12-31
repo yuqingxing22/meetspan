@@ -1,3 +1,5 @@
+import { currentUid } from "../firebase";
+import Dialog from "./Dialog";
 import { useState } from "react";
 import { DateTime } from "luxon";
 import Calendar from "./Calendar";
@@ -7,7 +9,7 @@ import { firstWeekMonday, repeatEndError } from "../lib/repeat";
 import Icon from "./Icon";
 import TimezonePicker from "./TimezonePicker";
 import MeetingLinkField from "./MeetingLinkField";
-import { buildSlots, enumerateDateRange, tzInfo } from "../lib/slots";
+import { buildSlots, editWeeklyDates, enumerateDateRange, tzInfo } from "../lib/slots";
 import { updatePoll } from "../lib/poll";
 import type { PollMeta, RepeatEnd } from "../lib/types";
 import { t } from "../lib/i18n";
@@ -30,6 +32,7 @@ function hourLabel(h: number): string {
 
 interface Props {
   pollId: string;
+  managementToken?: string;
   meta: PollMeta;
   /** How many people have answered (to warn before changing times). */
   responses: number;
@@ -38,7 +41,7 @@ interface Props {
 }
 
 /** Organizer settings after creation: names, timezone, deadline, expected people, days and hours. */
-export default function EditPollModal({ pollId, meta, responses, onClose, onSaved }: Props) {
+export default function EditPollModal({ pollId, managementToken, meta, responses, onClose, onSaved }: Props) {
   const weekly = meta.dateMode === "weekly";
   const [title, setTitle] = useState(meta.title);
   const [organizerName, setOrganizerName] = useState(meta.organizerName);
@@ -59,13 +62,7 @@ export default function EditPollModal({ pollId, meta, responses, onClose, onSave
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  // Weekly polls keep their first week; changed weekdays map onto it.
-  const firstMonday = DateTime.fromISO([...meta.dates].sort()[0] ?? DateTime.now().toISODate()!, {
-    zone: tz,
-  }).startOf("week");
-  const resolvedDates = weekly
-    ? [...weekdays].sort((a, b) => a - b).map((wd) => firstMonday.plus({ days: wd - 1 }).toISODate()!)
-    : [...dates].sort();
+  const resolvedDates = weekly ? editWeeklyDates(meta.dates, weekdays) : [...dates].sort();
 
   const tzChanged = tz !== meta.organizerTz;
   const timesChanged =
@@ -75,11 +72,10 @@ export default function EditPollModal({ pollId, meta, responses, onClose, onSave
     resolvedDates.join() !== [...meta.dates].sort().join();
   const badRange = endHour <= startHour;
   // The first meeting day in the (possibly moved) start week, to check the end against.
-  const firstMeetingDay = weekly
-    ? DateTime.fromISO(firstWeek, { zone: tz })
-        .startOf("week")
-        .plus({ days: Math.min(...weekdays, 7) - 1 })
-        .toISODate()!
+  const firstCandidate = DateTime.fromISO(resolvedDates[0] ?? firstWeek, { zone: tz });
+  const firstMeetingDay = weekly && resolvedDates.length
+    ? DateTime.fromISO(firstWeek, { zone: tz }).startOf("week")
+        .plus({ days: firstCandidate.weekday - 1 }).toISODate()!
     : undefined;
   const endError = weekly ? repeatEndError(repeatEnd, firstMeetingDay) : "";
   const canSave = !busy && !!tz && !badRange && !endError && linkOk && resolvedDates.length > 0;
@@ -96,6 +92,7 @@ export default function EditPollModal({ pollId, meta, responses, onClose, onSave
 
   async function save() {
     if (!canSave) return;
+    const uid = currentUid();
     setBusy(true);
     setError("");
     try {
@@ -125,26 +122,24 @@ export default function EditPollModal({ pollId, meta, responses, onClose, onSave
           meta.granularityMin,
           tz
         );
+        if (!patch.slots.length) {
+          setError(t("No times exist during those hours on the selected dates. Choose different hours."));
+          setBusy(false);
+          return;
+        }
       }
-      await updatePoll(pollId, patch);
-      if (tzChanged) setPrefs({ tz });
+      await updatePoll(pollId, patch, managementToken);
+      if (tzChanged && currentUid() === uid) setPrefs({ tz });
       onSaved(t("Poll updated"));
       onClose();
-    } catch (e) {
-      setError(t("Couldn't save: {msg}", { msg: (e as Error).message }));
+    } catch {
+      setError(t("Couldn’t update the poll. Check your connection and try again."));
       setBusy(false);
     }
   }
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal" role="dialog" aria-label={t("Edit poll")} onClick={(e) => e.stopPropagation()}>
-        <div className="modal-head">
-          <h2>{t("Edit poll")}</h2>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>
-            <Icon name="x" /> {t("Close")}
-          </button>
-        </div>
+    <Dialog title={t("Edit poll")} onClose={onClose} busy={busy} className="edit-modal">
 
         <label className="field">
           <span className="field-label">{t("Meeting name")}</span>
@@ -156,11 +151,11 @@ export default function EditPollModal({ pollId, meta, responses, onClose, onSave
             <span className="field-label">{t("Your name")}</span>
             <input type="text" value={organizerName} onChange={(e) => setOrganizerName(e.target.value)} />
           </label>
-          <TimezonePicker id="edit-tz" value={tz} onChange={setTz} label={t("Your timezone")} />
+          <TimezonePicker id="edit-tz" value={tz} onChange={setTz} label={t("Your time zone")} />
         </div>
         {tzChanged && (
           <p className="hint">
-            {t("The days and hours below will be read in {city} time. Guests still see everything in their own timezone.", {
+            {t("The days and hours below will be read in {city} time. Guests still see everything in their own time zone.", {
               city: tzInfo(tz).city,
             })}
           </p>
@@ -278,28 +273,31 @@ export default function EditPollModal({ pollId, meta, responses, onClose, onSave
             </select>
           </label>
         </div>
+        {!resolvedDates.length && <p role="alert" className="error-text">{t("Select at least one day to save your changes.")}</p>}
+        {meta.finalized && (timesChanged || firstWeek !== initialFirstWeek) && (
+          <p className="notice notice-warn">{t("The meeting is already confirmed. Check the final time and notify guests after saving.")}</p>
+        )}
         {badRange && <p className="error-text">{t("The end time needs to be after the start time.")}</p>}
         {timesChanged && responses > 0 && (
           <div className="notice notice-warn">
             {t(
               responses === 1
-                ? "1 person has already answered. Their marks stay for times you keep; times you remove are dropped, and new times start empty, so you may want to ask them to check again."
-                : "{n} people have already answered. Their marks stay for times you keep; times you remove are dropped, and new times start empty, so you may want to ask them to check again.",
+                ? "1 person has replied. Removed times won’t count toward suggestions. Ask them to review new times."
+                : "{n} people have replied. Removed times won’t count toward suggestions. Ask them to review new times.",
               { n: responses }
             )}
           </div>
         )}
-        {error && <p className="error-text">{error}</p>}
+        {error && <p role="alert" className="error-text">{error}</p>}
 
         <div className="btn-row modal-actions">
-          <button type="button" className="btn btn-ghost" onClick={onClose}>
+          <button type="button" className="btn btn-ghost" disabled={busy} onClick={onClose}>
             {t("Cancel")}
           </button>
           <button type="button" className="btn btn-primary" disabled={!canSave} onClick={save}>
             {busy ? t("Saving…") : t("Save changes")}
           </button>
         </div>
-      </div>
-    </div>
+    </Dialog>
   );
 }

@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { DateTime } from "luxon";
 import DayBand from "./DayBand";
 import Icon from "./Icon";
 import { detectTz, tzInfo } from "../lib/slots";
-import { hourComfort, type Comfort } from "../lib/comfort";
-import { joinNames, t } from "../lib/i18n";
-import { getPrefs } from "../lib/prefs";
+import { hourComfort } from "../lib/comfort";
+import { t } from "../lib/i18n";
+import { usePrefs } from "../lib/prefs";
 import { tick } from "../lib/native";
 
 const CAST = [
@@ -17,17 +17,9 @@ const CAST = [
   { name: "Liam", tz: "Australia/Sydney", color: "#1D4ED8" },
 ];
 
-/** Half-hour steps the slider covers: 6:00 to 23:30, the hours someone would propose. */
-const FIRST = 12;
-const LAST = 47;
-
-/**
- * The landing page's live demo: drag a meeting time on your own clock and
- * watch where it lands on two other people's day. It plays by itself until
- * touched.
- */
+/** A local wall-clock preview. Move the time only on user input. */
 export default function HeroBand() {
-  const myTz = useMemo(() => getPrefs().tz || detectTz(), []);
+  const myTz = usePrefs().tz || detectTz();
   const cast = useMemo(() => {
     const mine = DateTime.now().setZone(myTz).offset;
     const picked: typeof CAST = [];
@@ -42,95 +34,77 @@ export default function HeroBand() {
     return picked;
   }, [myTz]);
 
-  const [step, setStep] = useState(20); // 10:00
-  const touched = useRef(false);
-  useEffect(() => {
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
-    let dir = 1;
-    const id = window.setInterval(() => {
-      if (touched.current) return;
-      setStep((s) => {
-        if (s >= 42) dir = -1;
-        else if (s <= 16) dir = 1;
-        return s + dir;
-      });
-    }, 900);
-    return () => window.clearInterval(id);
-  }, []);
-
-  const start = DateTime.now()
-    .setZone(myTz)
-    .startOf("day")
-    .plus({ minutes: step * 30 });
+  const [step, setStep] = useState(20);
+  const start = DateTime.now().setZone(myTz).set({
+    hour: Math.floor(step / 2), minute: (step % 2) * 30, second: 0, millisecond: 0,
+  });
   const ms = start.toMillis();
   const people = [
-    { id: "me", name: t("You"), tz: myTz, color: "var(--brand)" },
+    { id: "me", name: t("You"), tz: myTz, color: "var(--accent-base)" },
     ...cast.map((c) => ({ id: c.name, name: c.name, tz: c.tz, color: c.color })),
   ];
-  const comfort = (tz: string): Comfort => {
-    const dt = DateTime.fromMillis(ms, { zone: tz });
-    return hourComfort(dt.hour * 60 + dt.minute);
-  };
-  const night = people.filter((p) => comfort(p.tz) === "night").map((p) => p.name);
-  const edge = people.filter((p) => comfort(p.tz) === "edge").map((p) => p.name);
-  const tone = night.length ? "night" : edge.length ? "edge" : "day";
+
+  function move(value: number) {
+    setStep(value);
+    tick();
+  }
 
   return (
-    <div className="heroband card">
+    <section className="heroband card" aria-label={t("Time zone preview")}>
       <div className="heroband-head">
-        <span className="eyebrow">{t("Try it")}</span>
-        <span className={`heroband-verdict ${tone}`} role="status">
-          {tone === "night" && <Icon name="moon" size={13} />}
-          {tone === "day" && <Icon name="check" size={13} strokeWidth={2.6} />}
-          {tone === "night"
-            ? t("Late night for {names}", { names: joinNames(night) })
-            : tone === "edge"
-            ? t("Outside work hours for {names}", { names: joinNames(edge) })
-            : t("Daytime for everyone")}
-        </span>
+        <h2><Icon name="globe" size={17} />{t("Time zone preview")}</h2>
+        <span>{start.toFormat("ccc, LLL d")}</span>
       </div>
       <div className="heroband-time">
         <span className="heroband-clock">{start.toFormat("h:mm a")}</span>
         <span className="heroband-zone">{t("your time")}</span>
+        <div className="heroband-controls">
+          <button type="button" disabled={step === 0} aria-label={t("30 minutes earlier")} onClick={() => move(step - 1)}>
+            <Icon name="chevronLeft" size={19} />
+          </button>
+          <button type="button" disabled={step === 47} aria-label={t("30 minutes later")} onClick={() => move(step + 1)}>
+            <Icon name="chevronRight" size={19} />
+          </button>
+        </div>
       </div>
-      <input
-        type="range"
-        className="heroband-slider"
-        min={FIRST}
-        max={LAST}
-        step={1}
-        value={step}
-        aria-label={t("Meeting time on your clock")}
-        aria-valuetext={start.toFormat("h:mm a")}
-        onChange={(e) => {
-          touched.current = true;
-          setStep(Number(e.target.value));
-          tick();
-        }}
-        onPointerDown={() => (touched.current = true)}
-      />
-      <DayBand startMs={ms} people={people} />
-      <ul className="heroband-people">
+      <div className="heroband-axis">
+        <DayBand startMs={ms} people={people} />
+        <input
+          type="range"
+          className="heroband-slider"
+          min={0}
+          max={47}
+          step={1}
+          value={step}
+          aria-label={t("Meeting time on your clock")}
+          aria-valuetext={start.toFormat("h:mm a")}
+          onChange={(e) => move(Number(e.target.value))}
+        />
+      </div>
+      <p className="heroband-guide">{t("Drag the timeline to compare local times.")}</p>
+      <ul className="heroband-people" aria-live="polite" aria-atomic="true">
         {people.map((p) => {
-          const dt = DateTime.fromMillis(ms, { zone: p.tz });
-          const c = comfort(p.tz);
+          const dt = start.setZone(p.tz);
+          const c = hourComfort(dt.hour * 60 + dt.minute);
+          const differentDay = dt.toISODate() !== start.toISODate();
           return (
             <li key={p.id} className={`tod-${c}`}>
-              <span className="avatar avatar-sm" style={{ background: p.color }}>
+              <span aria-hidden="true" className="avatar avatar-sm" style={{ background: p.color }}>
                 {p.name.charAt(0)}
               </span>
               <span className="heroband-who">
                 <b>{p.name}</b>
                 <span>{tzInfo(p.tz).city}</span>
               </span>
+              <span className={`heroband-date${differentDay ? " changed" : ""}`}>{dt.toFormat("LLL d")}</span>
               <span className="heroband-local">
-                {c === "night" && <Icon name="moon" size={12} />}
+                {c === "night" && <><Icon name="moon" size={14} /><span className="sr-only">{t("Night")}</span></>}
                 {dt.toFormat("h:mm a")}
               </span>
             </li>
           );
         })}
       </ul>
-    </div>
+    </section>
   );
 }

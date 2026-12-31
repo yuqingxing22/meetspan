@@ -37,7 +37,13 @@ The app uses relative asset paths (`base: "./"`) and hash routing (`#/`), so it 
 
 1. Authentication, Sign-in method: **Anonymous** and **Google** are both enabled. Do not turn on Anonymous auto clean-up, because deleting old anonymous accounts would orphan the polls and availability they created.
 2. Authentication, Settings, Authorized domains: `meetspan.app`, `www.meetspan.app` and `yuqingxing22.github.io` must be listed, otherwise Google sign-in fails with `auth/unauthorized-domain`.
-3. Firestore, Rules: must match `firestore.rules` in this repo. After editing the file, paste it into the console Rules tab and publish. The rules file is not deployed automatically.
+3. Before publishing stricter rules, deploy the Worker in `mailer/` with
+   `/manage-poll` and the account-deletion changes. Check the collection-group
+   index on `participants.ownerUid` (ascending) is ready. Publish the web app
+   with `VITE_MAILER_URL` pointing to this Worker, then publish the rules.
+   Test a private organizer link on a second device. A creator can still
+   manage directly if the Worker is unavailable.
+4. Firestore, Rules: must match `firestore.rules` in this repo. After editing the file, paste it into the console Rules tab and publish. The rules file is not deployed automatically.
 
 ## Google Cloud API key restrictions
 

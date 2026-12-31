@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { MYPOLLS_EVENT, listMyPolls, removeMyPoll, type MyPoll } from "./adminStore";
-import { closePoll, getPoll, listPollsByOrganizer } from "./poll";
 import { deletePoll } from "./mailer";
 import { isFirebaseConfigured } from "../firebase";
 import { useAuthState } from "./useAuthState";
@@ -15,7 +14,7 @@ export interface MyPollEntry extends MyPoll {
  * polls tied to this account on the server (any device where the same Google
  * account is signed in), newest first, with each poll's open/closed status.
  */
-export function useMyPolls(): { polls: MyPollEntry[]; refresh: () => void } {
+export function useMyPolls({ readLocalStatus = true } = {}): { polls: MyPollEntry[]; refresh: () => void } {
   const auth = useAuthState();
   const uid = typeof auth === "string" && auth !== "loading" && auth !== "error" ? auth : null;
   const [local, setLocal] = useState<MyPoll[]>(() => listMyPolls());
@@ -34,7 +33,7 @@ export function useMyPolls(): { polls: MyPollEntry[]; refresh: () => void } {
     setLocal(listMyPolls());
     if (!isFirebaseConfigured || !uid) return;
     let alive = true;
-    listPollsByOrganizer(uid)
+    import("./poll").then(({ listPollsByOrganizer }) => listPollsByOrganizer(uid))
       .then((list) => {
         if (!alive) return;
         setCloud(
@@ -58,10 +57,11 @@ export function useMyPolls(): { polls: MyPollEntry[]; refresh: () => void } {
   useEffect(() => {
     if (!isFirebaseConfigured || !uid) return;
     let alive = true;
+    if (!readLocalStatus) return;
     const cloudIds = new Set(cloud.map((p) => p.pollId));
     for (const p of local) {
       if (cloudIds.has(p.pollId)) continue;
-      getPoll(p.pollId)
+      import("./poll").then(({ getPoll }) => getPoll(p.pollId))
         .then((meta) => {
           if (!alive) return;
           if (meta === null) removeMyPoll(p.pollId);
@@ -74,7 +74,7 @@ export function useMyPolls(): { polls: MyPollEntry[]; refresh: () => void } {
     return () => {
       alive = false;
     };
-  }, [uid, local, cloud, tick]);
+  }, [uid, local, cloud, tick, readLocalStatus]);
 
   const polls = useMemo(() => {
     const byId = new Map<string, MyPollEntry>();
@@ -102,7 +102,15 @@ async function each(polls: MyPollEntry[], fn: (p: MyPollEntry) => Promise<void>)
 
 /** Close several polls (they stop taking answers; they can be reopened). */
 export function closePolls(polls: MyPollEntry[]): Promise<BatchResult> {
-  return each(polls, (p) => closePoll(p.pollId));
+  return each(polls, async (p) => {
+    const { closePoll } = await import("./poll");
+    try {
+      await closePoll(p.pollId);
+    } catch (e) {
+      if (!p.token || (e as { code?: string }).code !== "permission-denied") throw e;
+      await closePoll(p.pollId, p.token);
+    }
+  });
 }
 
 /** Delete several polls with their replies and emails, and forget them here. */

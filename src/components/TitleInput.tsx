@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useId, useEffect, useMemo, useRef, useState } from "react";
 import { forgetTitle, listRecentTitles, type RecentTitle } from "../lib/titleHistory";
 import Icon from "./Icon";
 import { t } from "../lib/i18n";
@@ -15,6 +15,7 @@ interface Props {
  * opens on focus, narrows as you type, and each entry can be removed.
  */
 export default function TitleInput({ id, value, onChange, placeholder }: Props) {
+  const uid = useId();
   const [recent, setRecent] = useState<RecentTitle[]>(() => listRecentTitles());
   const [open, setOpen] = useState(false);
   // -1 = nothing highlighted, so Enter never replaces what was typed by accident.
@@ -53,9 +54,11 @@ export default function TitleInput({ id, value, onChange, placeholder }: Props) 
 
   function remove(title: string) {
     setRecent(forgetTitle(title));
+    setActive(-1);
   }
 
   function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (e.nativeEvent.isComposing) return;
     if (e.key === "ArrowDown") {
       e.preventDefault();
       if (!open) setOpen(true);
@@ -64,7 +67,7 @@ export default function TitleInput({ id, value, onChange, placeholder }: Props) 
       e.preventDefault();
       setActive((a) => Math.max(a - 1, -1));
     } else if (e.key === "Enter") {
-      if (showList && active >= 0) {
+      if (showList && matches[active]) {
         e.preventDefault();
         choose(matches[active].title);
       }
@@ -86,6 +89,8 @@ export default function TitleInput({ id, value, onChange, placeholder }: Props) 
         className="input-lg"
         role="combobox"
         aria-expanded={showList}
+        aria-controls={showList ? `${uid}-history` : undefined}
+        aria-activedescendant={showList && matches[active] ? `${uid}-option-${active}` : undefined}
         aria-autocomplete="list"
         autoComplete="off"
         value={value}
@@ -99,7 +104,7 @@ export default function TitleInput({ id, value, onChange, placeholder }: Props) 
         onKeyDown={onKeyDown}
       />
       {showList && (
-        <ul className="tz-list" role="listbox">
+        <ul id={`${uid}-history`} className="tz-list" role="listbox">
           <li className="tz-group" role="presentation">
             {t("Recent meeting names")}
           </li>
@@ -107,6 +112,7 @@ export default function TitleInput({ id, value, onChange, placeholder }: Props) 
             <li
               key={r.title}
               role="option"
+              id={`${uid}-option-${i}`}
               aria-selected={i === active}
               className={"tz-opt title-opt" + (i === active ? " active" : "")}
               onMouseDown={(e) => {
@@ -124,6 +130,8 @@ export default function TitleInput({ id, value, onChange, placeholder }: Props) 
                 onMouseDown={(e) => {
                   e.preventDefault();
                   e.stopPropagation();
+                }}
+                onClick={() => {
                   remove(r.title);
                 }}
               >

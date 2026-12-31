@@ -78,13 +78,11 @@ function sessionBlock(input: EmailInput, lang: Lang): string {
         ? `Session ${i + 1}`
         : "Time";
     lines.push(`  ${label}${lang === "zh" ? "：" : ": "}${formatRange(s.startMs, s.endMs, meta.organizerTz, weekly)}`);
-    // Attendees who are free for this window, in their own timezone.
-    const free = participants.filter((p) => s.freeIds.includes(p.id));
-    const shown = free.length ? free : participants;
-    for (const p of shown) {
-      lines.push(
-        `      • ${p.codename} — ${formatRange(s.startMs, s.endMs, p.tz, weekly)}`
-      );
+    for (const p of participants) {
+      const flexible = s.flexibleIds?.includes(p.id);
+      if (!flexible && !s.freeIds.includes(p.id)) continue;
+      const note = flexible ? lang === "zh" ? "（备选）" : " (if needed)" : "";
+      lines.push(`      • ${p.codename} — ${formatRange(s.startMs, s.endMs, p.tz, weekly)}${note}`);
     }
     lines.push("");
   });
@@ -137,30 +135,30 @@ function flavorZh(type: MeetingType): Flavor {
     case "team":
       return {
         subjectTag: "团队例会",
-        intro: "感谢大家提供空闲时间。根据大家重叠的时间，我们的定期例会安排如下：",
-        extra: "议程：[填写议程]\n会议链接：[填写视频会议链接]\n请把时间加到日历里，方便我们保持节奏。",
+        intro: "谢谢大家填写空闲时间。会议时间已确定，安排如下。",
+        extra: "会议链接：[填写视频会议链接]",
         outro: "到时见，",
       };
     case "one_on_one":
       return {
         // Neutral and polite either way (student ↔ advisor, colleague ↔ colleague).
         subjectTag: "一对一",
-        intro: "感谢您提供空闲时间，以下时间我们都方便：",
-        extra: "讨论内容：[填写话题]\n会议链接：[填写视频会议链接]",
-        outro: "如时间有变，请随时告知。谢谢！",
+        intro: "感谢您提供空闲时间。以下是确认后的会议安排。",
+        extra: "会议链接：[填写视频会议链接]",
+        outro: "谢谢！",
       };
     case "study":
       return {
         subjectTag: "学习小组",
-        intro: "谢谢大家提供空闲时间。我们的学习小组 / 研讨会时间定在：",
-        extra: "本次重点：[填写阅读材料 / 主题]\n地点 / 链接：[填写教室或视频会议链接]\n欢迎带着问题来！",
+        intro: "谢谢大家填写空闲时间。以下是本次学习小组的安排。",
+        extra: "会议链接：[填写视频会议链接]",
         outro: "期待与大家一起讨论，",
       };
     case "interview":
       return {
         subjectTag: "面试",
         intro: "感谢您的配合。现确认通话时间如下：",
-        extra: "会议链接：[填写视频会议链接]\n议程：[填写议程 / 需要准备的内容]\n如需改期，请尽早告知。",
+        extra: "会议链接：[填写视频会议链接]",
         outro: "期待与您交流，谢谢！",
       };
   }
@@ -170,29 +168,26 @@ function flavor(type: MeetingType): Flavor {
   switch (type) {
     case "team":
       return {
-        subjectTag: "Recurring team sync",
+        subjectTag: "Team meeting",
         intro:
-          "Thanks everyone for sharing your availability. Based on when we all overlap, here's the proposed schedule for our recurring team sync:",
-        extra:
-          "Agenda: [add agenda items]\nMeeting link: [add video call link]\nPlease add these to your calendars so we keep the cadence.",
+          "Thanks for sharing your availability. Here’s our confirmed meeting schedule.",
+        extra: "Meeting link: [add video call link]",
         outro: "See you there,",
       };
     case "one_on_one":
       return {
         subjectTag: "1:1",
         intro:
-          "Thanks for letting me know your availability. Here's a time that works for both of us:",
-        extra:
-          "Agenda / things to cover: [add topics]\nMeeting link: [add video call link]",
+          "Thanks for sharing your availability. Here are the details for our meeting.",
+        extra: "Meeting link: [add video call link]",
         outro: "Looking forward to catching up,",
       };
     case "study":
       return {
         subjectTag: "Study group",
         intro:
-          "Thanks all for sending your availability. Here's when we can meet for our study group / seminar:",
-        extra:
-          "Focus for this session: [add readings / topics]\nLocation / link: [add room or video link]\nBring your questions!",
+          "Thanks for sharing your availability. Here’s when our study group will meet.",
+        extra: "Location / link: [add room or video link]",
         outro: "Happy studying,",
       };
     case "interview":
@@ -200,8 +195,7 @@ function flavor(type: MeetingType): Flavor {
         subjectTag: "Interview",
         intro:
           "Thank you for your flexibility. I'd like to confirm the following time for our call:",
-        extra:
-          "Meeting link: [add video call link]\nAgenda: [add agenda / what to prepare]\nIf you need to reschedule, please let me know as soon as possible.",
+        extra: "Meeting link: [add video call link]",
         outro: "Best regards,",
       };
   }
@@ -215,7 +209,7 @@ export function generateEmail(input: EmailInput): GeneratedEmail {
   // Dates in the email follow the email's language, not the interface's.
   const text = input.template && templateTextFor(input.template, lang);
   const email = text
-    ? withLang(lang, () => fromTemplate(input, text.text, lang))
+    ? withLang(text.lang, () => fromTemplate(input, text.text, text.lang))
     : withLang(lang, () => (lang === "zh" ? generateZh(input) : generateEn(input)));
   return withMeetingLink(email, input.meta.meetingLink);
 }
@@ -226,7 +220,11 @@ const LINK_BLANK =
 
 /** Fill those blanks with the poll's meeting link, when it has one. */
 function withMeetingLink(email: GeneratedEmail, link: string | undefined): GeneratedEmail {
-  return link ? { ...email, body: email.body.replace(LINK_BLANK, link) } : email;
+  // Never send a blank meeting-link prompt in an otherwise ready-to-send email.
+  const body = email.body.replace(LINK_BLANK, () => link ?? "")
+    .replace(/^(?:Meeting link:|Location \/ link:|会议链接：|地点 \/ 链接：)[ \t]*$/gm, "")
+    .replace(/\n{3,}/g, "\n\n").trimEnd();
+  return { ...email, body };
 }
 
 // ---- The user's own templates ----------------------------------------------
@@ -269,7 +267,7 @@ function templateValues(input: EmailInput, lang: Lang): TemplateValues {
     duration: lang === "zh" ? `${input.durationMin} 分钟` : `${input.durationMin} min`,
     frequency: weekly ? freqLabel(input.sessionsPerWeek, lang) : "",
     start: [startLine(input, lang), dstLine(input, lang)].filter(Boolean).join("\n"),
-    organizer: input.meta.organizerName || (lang === "zh" ? "[你的名字]" : "[your name]"),
+    organizer: input.meta.organizerName || "",
     link: input.meta.meetingLink || (lang === "zh" ? "[填写链接]" : "[add link]"),
   };
 }
@@ -289,8 +287,12 @@ export function templateTextFor(tpl: EmailTemplate, lang: Lang): { text: Templat
 function fromTemplate(input: EmailInput, tpl: TemplateText, lang: Lang): GeneratedEmail {
   const values = templateValues(input, lang);
   const body = input.options && tpl.optionsBody.trim() ? tpl.optionsBody : tpl.body;
+  // A customized built-in template may still share its original confirmation subject.
+  const subject = input.options && tpl.subject === builtinTemplate(input.type, lang).subject
+    ? (lang === "zh" ? "{会议}：请选择时间" : "{meeting} — choose a time")
+    : tpl.subject;
   return {
-    subject: fillTemplate(tpl.subject, values).replace(/\s*\n\s*/g, " "),
+    subject: fillTemplate(subject, values).replace(/\s*\n\s*/g, " "),
     body: fillTemplate(body, values),
   };
 }
@@ -320,7 +322,7 @@ export function builtinTemplate(type: MeetingType, lang: Lang): TemplateText {
   if (lang === "zh") {
     const f = flavorZh(type);
     return {
-      subject: `{会议}：拟定时间（${f.subjectTag}）`,
+      subject: "{会议}：时间已确定",
       body: [
         personal ? "您好，" : "大家好，",
         "",
@@ -335,7 +337,7 @@ export function builtinTemplate(type: MeetingType, lang: Lang): TemplateText {
         "",
         f.extra,
         "",
-        personal ? "如果这个时间合适，请回复确认；如需调整也请告知。" : "如果这个时间可以，请回复确认；如需调整也请告诉我。",
+        personal ? "如需调整时间，请提前告知。" : "如需调整时间，请提前告诉我。",
         "",
         f.outro,
         "{称呼}",
@@ -363,7 +365,7 @@ export function builtinTemplate(type: MeetingType, lang: Lang): TemplateText {
   }
   const f = flavor(type);
   return {
-    subject: `{meeting} — proposed time (${f.subjectTag})`,
+    subject: "{meeting} — time confirmed",
     body: [
       "Hi all,",
       "",
@@ -378,7 +380,7 @@ export function builtinTemplate(type: MeetingType, lang: Lang): TemplateText {
       "",
       f.extra,
       "",
-      "Please reply to confirm this works for you, or suggest an adjustment.",
+      "Please let me know if you need to reschedule.",
       "",
       f.outro,
       "{organizer}",
@@ -440,9 +442,7 @@ function generateEn(input: EmailInput): GeneratedEmail {
       ? `${durationMin} min each, ${freqLabel(sessionsPerWeek, "en")}`
       : `${durationMin} min`;
 
-  const subject = `${meetingName} — proposed time${
-    sessions.length > 1 ? "s" : ""
-  } (${f.subjectTag})`;
+  const subject = `${meetingName} — time confirmed`;
 
   const body = [
     "Hi all,",
@@ -458,10 +458,10 @@ function generateEn(input: EmailInput): GeneratedEmail {
     "",
     f.extra,
     "",
-    "Please reply to confirm this works for you, or suggest an adjustment.",
+    "Please let me know if you need to reschedule.",
     "",
     f.outro,
-    meta.organizerName || "[your name]",
+    meta.organizerName || "",
   ].join("\n");
 
   return { subject, body };
@@ -476,7 +476,7 @@ function generateZh(input: EmailInput): GeneratedEmail {
       ? `每次 ${durationMin} 分钟，${freqLabel(sessionsPerWeek, "zh")}`
       : `${durationMin} 分钟`;
 
-  const subject = `${meetingName}：拟定时间（${f.subjectTag}）`;
+  const subject = `${meetingName}：时间已确定`;
 
   const body = [
     type === "one_on_one" || type === "interview" ? "您好，" : "大家好，",
@@ -493,11 +493,11 @@ function generateZh(input: EmailInput): GeneratedEmail {
     f.extra,
     "",
     type === "one_on_one" || type === "interview"
-      ? "如果这个时间合适，请回复确认；如需调整也请告知。"
-      : "如果这个时间可以，请回复确认；如需调整也请告诉我。",
+      ? "如需调整时间，请提前告知。"
+      : "如需调整时间，请提前告诉我。",
     "",
     f.outro,
-    meta.organizerName || "[你的名字]",
+    meta.organizerName || "",
   ].join("\n");
 
   return { subject, body };
@@ -553,7 +553,7 @@ function optionsEn(input: EmailInput, f: Flavor): GeneratedEmail {
     next,
     "",
     "Thanks,",
-    meta.organizerName || "[your name]",
+    meta.organizerName || "",
   ].join("\n");
   return { subject: `${meetingName} — time options (${f.subjectTag})`, body };
 }
@@ -604,7 +604,7 @@ function optionsZh(input: EmailInput, f: Flavor): GeneratedEmail {
     next,
     "",
     personal ? "谢谢！" : "谢谢大家！",
-    meta.organizerName || "[你的名字]",
+    meta.organizerName || "",
   ].join("\n");
   return { subject: `${meetingName}：时间选项（${f.subjectTag}）`, body };
 }

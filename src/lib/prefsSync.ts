@@ -1,5 +1,4 @@
-import { doc, getDoc, setDoc } from "firebase/firestore";
-import { db, isFirebaseConfigured, subscribeUserChanges } from "../firebase";
+import { currentUid, isFirebaseConfigured, subscribeUserChanges } from "../firebase";
 import { cleanPrefs, getPrefs, setPrefs, subscribePrefs, type Prefs } from "./prefs";
 
 /**
@@ -18,7 +17,12 @@ export function startPrefsSync(): () => void {
     const target = uid;
     window.clearTimeout(timer);
     timer = window.setTimeout(() => {
-      setDoc(doc(db(), "prefs", target), p).catch((e) => console.warn("Couldn't save settings to your account", e));
+      import("./database")
+        .then(({ db, doc, setDoc }) => {
+          if (uid !== target || currentUid() !== target) return;
+          return setDoc(doc(db(), "prefs", target), p);
+        })
+        .catch((e) => console.warn("Couldn't save settings to your account", e));
     }, 600);
   };
 
@@ -26,12 +30,14 @@ export function startPrefsSync(): () => void {
   const offUser = subscribeUserChanges((u) => {
     const next = u && !u.isAnonymous ? u.uid : null;
     if (next === uid) return; // token refresh
+    window.clearTimeout(timer);
     uid = next;
     if (!uid) return;
     const target = uid;
-    getDoc(doc(db(), "prefs", target))
+    import("./database")
+      .then(({ db, doc, getDoc }) => getDoc(doc(db(), "prefs", target)))
       .then((snap) => {
-        if (uid !== target) return;
+        if (uid !== target || currentUid() !== target) return;
         const remote = snap.exists() ? cleanPrefs(snap.data()) : null;
         // The newer copy wins: the account's on a fresh device, this one after offline changes.
         if (remote && remote.updatedAt > getPrefs().updatedAt) setPrefs(remote, { fromAccount: true });
@@ -45,6 +51,7 @@ export function startPrefsSync(): () => void {
   });
 
   return () => {
+    uid = null;
     offUser();
     offPrefs();
     window.clearTimeout(timer);

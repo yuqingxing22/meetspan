@@ -1,4 +1,5 @@
 import { accessToken, getDoc, verifyIdToken, type IdTokenClaims } from "./google";
+import { managePoll } from "./management";
 import { isEmail, sha256Hex } from "./logic";
 import { cleanupInactivePolls } from "./cleanup";
 import { deleteAccount, deletePollAndChildren } from "./deletion";
@@ -220,9 +221,14 @@ async function deletePoll(
 async function deleteMyAccount(req: Request, env: Env, claims: IdTokenClaims, body: { pollIds?: unknown }) {
   const known = Array.isArray(body.pollIds) ? body.pollIds.filter((x): x is string => typeof x === "string") : [];
   const token = await accessToken(env.FIREBASE_SERVICE_ACCOUNT);
-  const result = await deleteAccount(env.FIREBASE_PROJECT_ID, token, claims.sub, known);
-  await env.STATE.delete(`welcome:${claims.sub}`);
-  return json(req, env, 200, { deleted: true, ...result });
+  try {
+    const result = await deleteAccount(env.FIREBASE_PROJECT_ID, token, claims.sub, known);
+    await env.STATE.delete(`welcome:${claims.sub}`).catch(e => console.warn("Welcome cleanup failed", e));
+    return json(req, env, 200, { deleted: true, ...result });
+  } catch (e) {
+    console.error("Incomplete account deletion", e);
+    return json(req, env, 503, { deleted: false, complete: false, retryable: true });
+  }
 }
 
 /** A browser error report (no sign-in; capped per day). */
@@ -277,6 +283,11 @@ export default {
       const body = (await req.json().catch(() => ({}))) as Record<string, never>;
       if (path === "/welcome") return await welcome(req, env, claims, body);
       if (path === "/invite") return await invite(req, env, claims, body);
+      if (path === "/manage-poll") {
+        const access = await accessToken(env.FIREBASE_SERVICE_ACCOUNT);
+        const status = await managePoll(env.FIREBASE_PROJECT_ID, access, claims.sub, body);
+        return json(req, env, status, status === 200 ? { updated: true } : { error: "Could not update poll" });
+      }
       if (path === "/delete-poll") return await deletePoll(req, env, claims, body);
       if (path === "/delete-account") return await deleteMyAccount(req, env, claims, body);
       if (path === "/organizer-link") return await organizerLink(req, env, claims, body);

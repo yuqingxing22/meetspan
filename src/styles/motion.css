@@ -231,7 +231,7 @@
 }
 
 /* ---------- Overlays ---------- */
-.modal-backdrop {
+.modal-backdrop::backdrop {
   animation: fade var(--dur-2) ease backwards;
   -webkit-backdrop-filter: blur(3px);
   backdrop-filter: blur(3px);
@@ -359,47 +359,21 @@
 .dayband-pin:nth-child(n + 5) .dayband-dot {
   animation-delay: 210ms;
 }
-.mini-cell {
-  animation: heat-in 0.3s var(--ease-out) backwards;
-}
-.mini-col:nth-child(2) .mini-cell {
-  animation-delay: 30ms;
-}
-.mini-col:nth-child(3) .mini-cell {
-  animation-delay: 60ms;
-}
-.mini-col:nth-child(4) .mini-cell {
-  animation-delay: 90ms;
-}
-.mini-col:nth-child(n + 5) .mini-cell {
-  animation-delay: 120ms;
-}
 details.more-settings[open] > *:not(summary) {
   animation: rise 0.28s var(--ease-out) backwards;
 }
 
 /* ---------- Phone sheets: dialogs come up from the bottom ---------- */
 @media (max-width: 640px) {
-  .modal-backdrop {
+  .modal-backdrop[open] {
     align-items: flex-end;
-    padding: 0;
+    padding: calc(12px + var(--safe-top)) var(--safe-right) 0 var(--safe-left);
   }
   .modal {
-    max-width: none;
-    max-height: calc(100dvh - 24px - var(--safe-top));
-    overflow-y: auto;
-    border-radius: 24px 24px 0 0;
-    padding: 12px 18px calc(20px + var(--safe-bottom));
-    animation: sheet-up 0.42s var(--ease-out) backwards;
-  }
-  .modal::before {
-    content: "";
-    display: block;
-    width: 38px;
-    height: 5px;
-    margin: 0 auto 12px;
-    border-radius: 999px;
-    background: var(--border-input);
+    --dialog-pad: 16px;
+    --dialog-bottom: calc(16px + var(--safe-bottom));
+    border-radius: 22px 22px 0 0;
+    animation: sheet-up 0.32s var(--ease-out) backwards;
   }
 }
 

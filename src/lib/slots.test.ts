@@ -1,8 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { DateTime } from "luxon";
-import { allTzNames, buildSlots, buildGridModel, tzInfo, groupTimeZones, searchTimeZones } from "./slots";
+import { allTzNames, buildSlots, editWeeklyDates, slotRange, buildGridModel, tzInfo, groupTimeZones, searchTimeZones } from "./slots";
 
 const S30 = 30 * 60_000;
+
+it("keeps existing concrete dates when a weekly poll straddles Monday", () => {
+  const dates = ["2027-01-04", "2027-01-06", "2027-01-01"];
+  expect(editWeeklyDates(dates, [1, 3, 5])).toEqual([...dates].sort());
+  expect(editWeeklyDates(dates, [2, 3, 5])).toEqual(["2027-01-01", "2027-01-05", "2027-01-06"]);
+});
 
 describe("buildSlots", () => {
   it("expands a simple day at the right spacing", () => {
@@ -53,6 +59,28 @@ describe("buildSlots", () => {
 });
 
 describe("buildGridModel", () => {
+  it("uses the actual granularity across midnight even for isolated rows", () => {
+    const ms = Date.parse("2027-01-04T18:00:00Z");
+    const tz = "Asia/Kolkata";
+    expect(slotRange(ms, tz, 30)).toBe("11:30 PM – 12:00 AM");
+    expect(slotRange(ms + S30, tz, 30)).toBe("12:00 AM – 12:30 AM");
+    expect(buildGridModel([ms, ms + S30], tz, { granularityMin: 15 }).endLabel).toBe("11:45 PM");
+  });
+
+  it("drops skipped local hours instead of moving them outside the window", () => {
+    expect(buildSlots(["2027-03-14"], { startHour: 2, endHour: 3 }, 30, "America/New_York")).toEqual([]);
+  });
+
+  it("keeps both passes through a repeated hour selectable in chronological order", () => {
+    const tz = "America/New_York";
+    const slots = buildSlots(["2027-11-07"], { startHour: 1, endHour: 2 }, 30, tz);
+    expect(slots).toEqual([0, 1, 2, 3].map(i => Date.UTC(2027, 10, 7, 5) + i * S30));
+    const grid = buildGridModel(slots, tz);
+    expect(grid.rows.map(r => grid.cells.get("2027-11-07|" + r.key))).toEqual(slots);
+    expect(new Set(grid.rows.map(r => r.label)).size).toBe(4);
+    expect(slotRange(slots[0], tz, 30)).not.toBe(slotRange(slots[2], tz, 30));
+  });
+
   it("groups slots into date columns and time rows", () => {
     const slots = buildSlots(
       ["2026-07-06", "2026-07-07"],

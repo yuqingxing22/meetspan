@@ -54,7 +54,7 @@ describe("weekly repeat", () => {
   it("carries the start week and end into the .ics and the email", () => {
     const m = meta({ firstWeek: "2027-01-11", repeatEnd: { count: 10 } });
     const ics = buildICS({ meta: m, meetingName: "Lab sync", sessions: [session], participants: [], recurring: true }, 0);
-    expect(ics).toContain("DTSTART:20270111T170000Z"); // 9 AM PST
+    expect(ics).toContain("DTSTART;TZID=America/Los_Angeles:20270111T090000"); // 9 AM PST
     expect(ics).toContain("RRULE:FREQ=WEEKLY;COUNT=10");
     const input = { meta: m, meetingName: "Lab sync", durationMin: 60, sessionsPerWeek: 1, type: "team" as const, sessions: [session], participants: [] };
     expect(generateEmail({ ...input, lang: "en" }).body).toContain("Starting the week of Jan 11, for 10 weeks.");

@@ -38,6 +38,8 @@ export interface Session {
   /** How many participants are free for the WHOLE window. */
   count: number;
   freeIds: string[];
+  /** Can attend using at least one "if needed" slot. */
+  flexibleIds?: string[];
   /** Participant ids not free for the whole window. */
   missing: string[];
   /** Contiguous-block index (proxy for "day"). */
@@ -85,10 +87,6 @@ function intersectInto(a: Set<string>, b: Set<string>): Set<string> {
   const out = new Set<string>();
   for (const x of a) if (b.has(x)) out.add(x);
   return out;
-}
-
-function overlaps(a: Session, b: Session): boolean {
-  return a.startMs < b.endMs && b.startMs < a.endMs;
 }
 
 /** Per-slot availability sets, plus a contiguous-block id per slot. */
@@ -155,34 +153,41 @@ function windowsOfSize(
   return out;
 }
 
-/**
- * Pick up to `n` non-overlapping sessions, preferring coverage, then times that
- * are reasonable hours for everyone, then distinct days.
- */
+/** Weighted interval scheduling. Compare complete plans, since the most
+ * comfortable single window can block two adjacent meetings. */
 function selectSessions(windows: Session[], n: number, penalty: Penalty = noPenalty): Session[] {
-  const ranked = [...windows].sort(
-    (a, b) => b.count - a.count || penalty(a) - penalty(b) || a.startMs - b.startMs
-  );
-  const chosen: Session[] = [];
-  const usedBlocks = new Set<number>();
-  // Pass 1: one per day (distinct block), non-overlapping.
-  for (const w of ranked) {
-    if (chosen.length >= n) break;
-    if (usedBlocks.has(w.blockId)) continue;
-    if (chosen.some((c) => overlaps(c, w))) continue;
-    chosen.push(w);
-    usedBlocks.add(w.blockId);
-  }
-  // Pass 2: fill remaining from any non-overlapping window.
-  if (chosen.length < n) {
-    for (const w of ranked) {
-      if (chosen.length >= n) break;
-      if (chosen.includes(w)) continue;
-      if (chosen.some((c) => overlaps(c, w))) continue;
-      chosen.push(w);
+  if (!windows.length || n < 1) return [];
+  type Plan = { sessions: Session[]; blocks: number; coverage: number; cost: number };
+  const better = (a: Plan, b: Plan) =>
+    a.sessions.length - b.sessions.length || a.blocks - b.blocks || a.coverage - b.coverage || b.cost - a.cost;
+  // All candidates in a call have equal length and come from disjoint blocks.
+  const sorted = [...windows].sort((a, b) => a.endMs - b.endMs);
+  const empty: Plan = { sessions: [], blocks: 0, coverage: 0, cost: 0 };
+  const limit = Math.min(n, sorted.length);
+  const best: Plan[][] = [Array(limit + 1).fill(empty)];
+  let compatible = 0;
+  let blockStart = 0;
+  for (const [i, w] of sorted.entries()) {
+    while (compatible < i && sorted[compatible].endMs <= w.startMs) compatible++;
+    if (i && w.blockId !== sorted[i - 1].blockId) blockStart = i;
+    const cost = penalty(w);
+    const row = [...best[i]];
+    for (let k = 1; k <= limit; k++) {
+      // Consider both adding another meeting on this day and starting a new day.
+      for (const prefix of [compatible, blockStart]) {
+        const prev = best[prefix][k - 1];
+        const plan: Plan = {
+          sessions: [...prev.sessions, w],
+          blocks: prev.blocks + (prev.sessions[prev.sessions.length - 1]?.blockId === w.blockId ? 0 : 1),
+          coverage: prev.coverage + w.count,
+          cost: prev.cost + cost,
+        };
+        if (better(plan, row[k]) > 0) row[k] = plan;
+      }
     }
+    best.push(row);
   }
-  return chosen.sort((a, b) => a.startMs - b.startMs);
+  return best[sorted.length][limit].sessions;
 }
 
 /** Largest window size ≤ maxK that still has a full-overlap window. */
@@ -249,7 +254,7 @@ export function computeSchedule(input: ComputeInput): ComputeResult {
         kind: "better_days",
         title: t("Only {n} of {total} sessions fit with everyone free", { n: chosen.length, total: F }),
         detail: t(
-          "There aren't enough separate windows where all participants overlap. Consider fewer sessions per week, a shorter duration, or excluding someone (see below)."
+          "There aren’t enough times when everyone is free. Try fewer meetings per week, a shorter meeting or one of the alternatives below."
         ),
       });
       // Also surface fallbacks so the organizer has options.

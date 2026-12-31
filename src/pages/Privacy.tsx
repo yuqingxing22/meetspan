@@ -13,18 +13,18 @@ const EN: Section[] = [
   {
     h: "What MeetSpan is",
     p: [
-      "MeetSpan helps people in different timezones find a time to meet. You create a poll, share the link, and everyone marks when they’re free. You don’t need an account to use it.",
+      "MeetSpan helps people in different time zones find a time to meet. You create a poll, share the link, and everyone marks when they’re free. You don’t need an account to use it.",
     ],
   },
   {
     h: "What we collect",
     p: [
-      "Poll data: the poll’s name, dates and hours, the organizer’s name and timezone, the deadline and list of expected names if the organizer sets them, and a meeting link (for example a Zoom or Google Meet address) if the organizer adds one. Anyone with the poll’s link can see the meeting link once the time is confirmed, so add only a link you’re happy to share with the group.",
-      "Replies: the name or nickname a participant types, their timezone, and the times they mark as free or “if needed”. Anyone with a poll’s link can see these replies.",
+      "Poll data: the poll’s name, dates and hours, the organizer’s name and time zone, the deadline and list of expected names if the organizer sets them, and a meeting link (for example a Zoom or Google Meet address) if the organizer adds one. Anyone with the poll’s link can see the meeting link once the time is confirmed, so add only a link you’re happy to share with the group.",
+      "Replies: the name or nickname a participant types, their time zone, and the times they mark as free or “if needed”. Anyone with a poll’s link can see these replies.",
       "Email addresses (optional): a participant can leave an email address so the organizer can contact them. Only the organizer of that poll can read it.",
       "Signing in (optional): you can sign in with Google or, where MeetSpan offers it, with Apple. From Google we receive your name, email address and profile photo. From Apple we receive your name and an email address; if you choose “Hide My Email”, that is a relay address Apple creates for MeetSpan, not your real one. We use them to show who you’re signed in as, to find your polls on your other devices, and (Google accounts only) to send the emails described below.",
       "My schedule (optional): the weekly times you save under Settings → My schedule. They’re stored against your account if you’re signed in with Google, or against an anonymous ID in your browser if you’re not.",
-      "Settings (optional): what you choose on the Settings page, which is the name you want to be called, light or dark appearance, theme color, text size, time format, first day of the week, the timezone for new polls, your usual meeting link, your last few custom hours, and any email templates you write. They’re kept in your browser. If you’re signed in with Google, they’re also saved to your account so they work on your other devices. Only you can read them; your templates are used only to draft emails in your own browser.",
+      "Settings (optional): what you choose on the Settings page, which is the name you want to be called, light or dark appearance, theme color, text size, time format, first day of the week, the time zone for new polls, your usual meeting link, your last few custom hours, and any email templates you write. They’re kept in your browser. If you’re signed in with Google, they’re also saved to your account so they work on your other devices. Only you can read them; your templates are used only to draft emails in your own browser.",
       "Google Calendar (optional): if you choose to import from Google Calendar, MeetSpan asks Google only for free/busy information (the times you’re busy, not event titles or details). It is used in your browser to pre-fill your availability, and the calendar data itself isn’t stored by us. MeetSpan’s use and transfer of information received from Google APIs to any other app will adhere to the Google API Services User Data Policy, including the Limited Use requirements. We don’t use Google user data for advertising, and we don’t sell it or allow people to read it.",
       "Creating the meeting in Google Calendar (optional, organizers): if you choose “Create the event” after confirming a time, MeetSpan asks Google for permission to manage events on calendars you own. It uses that permission for one thing: to add the meeting you just confirmed to your own calendar, with a Google Meet link if you want one, and with the guests who left an email address as invitees, so that Google sends them the invitation. MeetSpan does not read, change or delete your other events. The request goes straight from your browser to Google; the access is kept in memory only and is gone when you close the page. The Meet link is saved on the poll so your guests can see it. The same Google API Services User Data Policy and Limited Use commitments apply.",
       "Your phone’s calendar (the iPhone and iPad app): “Add to Calendar” opens your device’s own new-event screen, filled in with the meeting time. You decide whether to save it. MeetSpan does not read, copy or upload anything from your calendar.",
@@ -72,9 +72,9 @@ const ZH_SECTIONS: Section[] = [
     h: "我们收集什么",
     p: [
       "排期信息：排期名称、日期和时段、组织者的名字和时区，组织者设置的截止日期和预计参与者名单，以及组织者添加的会议链接（比如 Zoom 或腾讯会议的地址）。时间确定后，任何拿到排期链接的人都能看到会议链接，所以请只添加你愿意分享给大家的链接。",
-      "回复：参与者填写的名字或昵称、所在时区，以及标记为有空或“勉强可以”的时间。任何拿到排期链接的人都能看到这些回复。",
+      "回复：参与者填写的名字或昵称、所在时区，以及标记为有空或“备选”的时间。任何拿到排期链接的人都能看到这些回复。",
       "邮箱（可选）：参与者可以留下邮箱，方便组织者联系。只有该排期的组织者能看到。",
-      "登录（可选）：你可以用 Google 登录，在提供的地方也可以用 Apple 登录。从 Google 我们会获得你的姓名、邮箱和头像。从 Apple 我们会获得你的姓名和一个邮箱；如果你选择“隐藏邮件地址”，那是 Apple 为 MeetSpan 生成的转发地址，不是你的真实邮箱。用途是显示你当前登录的账号、让你在其他设备上找回自己的排期，以及（仅限 Google 账号）发送下面说明的邮件。",
+      "登录（可选）：你可以用 Google 登录，在支持 Apple 登录的平台上也可以使用 Apple 账号。从 Google 我们会获得你的姓名、邮箱和头像。从 Apple 我们会获得你的姓名和一个邮箱；如果你选择“隐藏邮件地址”，那是 Apple 为 MeetSpan 生成的转发地址，不是你的真实邮箱。用途是显示你当前登录的账号、让你在其他设备上找回自己的排期，以及（仅限 Google 账号）发送下面说明的邮件。",
       "我的常用时间（可选）：你在“设置 → 我的常用时间”里保存的每周时段。如果你用 Google 登录，它与你的账号关联；如果没有登录，它与你浏览器里的匿名 ID 关联。",
       "设置（可选）：你在“设置”页面里选择的内容，包括你希望的称呼、浅色或深色外观、主题色、字体大小、时间格式、每周从哪天开始、新排期的时区、你常用的会议链接、最近用过的自定义时段，以及你写的邮件模板。它们保存在你的浏览器里；如果你用 Google 登录，也会保存到你的账号，方便在其他设备上使用。只有你自己能读取；邮件模板只用于在你自己的浏览器里起草邮件。",
       "Google 日历（可选）：如果你选择从 Google 日历导入，MeetSpan 只向 Google 请求忙闲信息（你什么时候忙，不包括日程标题和内容）。这些信息只在你的浏览器里用来预填你的空闲时间，我们不会保存日历数据本身。MeetSpan 对从 Google API 获得的信息的使用和转移，将遵守 Google API Services User Data Policy（Google API 服务用户数据政策），包括其中的 Limited Use（有限使用）要求。我们不会把 Google 用户数据用于广告，不会出售，也不允许他人阅读这些数据。",
@@ -87,7 +87,7 @@ const ZH_SECTIONS: Section[] = [
   {
     h: "我们会发送的邮件",
     p: [
-      "我们会在你第一次连接 Google 账号时发送一封欢迎邮件，以及登录 Google 后创建排期时，把你的私密组织者链接发到你自己的 Google 邮箱。我们不发营销邮件。",
+      "我们会在你第一次连接 Google 账号时发送一封欢迎邮件，以及登录 Google 后创建排期时，把你的管理链接发到你自己的 Google 邮箱。我们不发营销邮件。",
       "这些邮件的发件地址是 noreply@meetspan.app。你可以直接回复，回复会到达我们这里。",
     ],
   },

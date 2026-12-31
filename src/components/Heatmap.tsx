@@ -1,4 +1,5 @@
-import { buildGridModel } from "../lib/slots";
+import { useGridModel } from "./useGridModel";
+import { useSlotNavigation } from "./useSlotNavigation";
 import { t } from "../lib/i18n";
 
 export interface SlotStat {
@@ -13,6 +14,7 @@ interface Props {
   tz: string;
   /** Show weekday-only column labels (Mon/Wed) instead of dated ones. */
   weekdayOnly?: boolean;
+  granularityMin?: number;
   total: number;
   statsByMs: Map<number, SlotStat>;
   nameOf: (id: string) => string;
@@ -34,6 +36,7 @@ export default function Heatmap({
   slots,
   tz,
   weekdayOnly,
+  granularityMin = 30,
   total,
   statsByMs,
   nameOf,
@@ -41,12 +44,13 @@ export default function Heatmap({
   focusMs,
   onFocusSlot,
 }: Props) {
-  const model = buildGridModel(slots, tz, { weekdayOnly });
+  const model = useGridModel(slots, tz, weekdayOnly, granularityMin);
+  const nav = useSlotNavigation(model);
   // Slot length, to find where an outlined window starts and ends.
   let step = Infinity;
   for (let i = 1; i < slots.length; i++) step = Math.min(step, slots[i] - slots[i - 1]);
   const gridStyle = {
-    gridTemplateColumns: `70px repeat(${model.columns.length}, minmax(var(--cellw), 1fr))`,
+    gridTemplateColumns: `${model.hasRepeatedTimes ? 126 : 70}px repeat(${model.columns.length}, minmax(var(--cellw), 1fr))`,
   };
 
   function slotFromEvent(e: React.PointerEvent | React.MouseEvent): number | null {
@@ -60,6 +64,9 @@ export default function Heatmap({
     <div className="grid-wrap">
       <div
         className="grid"
+        role="group"
+        aria-label={t("Use arrow keys to see who’s free at each time.")}
+        onKeyDown={nav.onKeyDown}
         style={gridStyle}
         onPointerMove={
           onFocusSlot
@@ -120,14 +127,24 @@ export default function Heatmap({
                     : "") +
                   (focusMs === ms ? " focus" : "") +
                   edge;
+                const details = `${t("{n}/{total} free", { n: stat.count, total })}${names ? ` — ${names}` : ""}${
+                  maybeNames ? ` · ${t("if needed: {names}", { names: maybeNames })}` : ""
+                }`;
                 return (
-                  <div
+                  <button
+                    type="button"
                     key={c.key}
                     data-slot={ms}
+                    data-col={ci}
+                    data-row={i}
+                    tabIndex={nav.tabStop === ms ? 0 : -1}
+                    onFocus={() => {
+                      nav.setCurrent(ms);
+                      onFocusSlot?.(ms);
+                    }}
                     className={cls}
-                    title={`${t("{n}/{total} free", { n: stat.count, total })}${names ? ` — ${names}` : ""}${
-                      maybeNames ? ` · ${t("if needed: {names}", { names: maybeNames })}` : ""
-                    }`}
+                    title={details}
+                    aria-label={`${c.label.replace("\n", " ")} · ${r.label} · ${details}`}
                   />
                 );
               })}

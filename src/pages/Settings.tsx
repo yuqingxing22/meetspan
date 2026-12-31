@@ -24,7 +24,7 @@ import { useToast } from "../lib/useToast";
 import { isFirebaseConfigured, signInWithGoogle } from "../firebase";
 import { t, useLang } from "../lib/i18n";
 import { startTour } from "../components/Tour";
-import { isNative } from "../lib/native";
+import { canSignIn, isNative } from "../lib/native";
 import AccountCard from "../components/AccountCard";
 
 type Tab = "prefs" | "schedule" | "templates" | "polls";
@@ -67,7 +67,7 @@ const shortHour = (h: number) => DateTime.fromObject({ hour: h % 24 }).toFormat(
 
 /** Settings: look and feel, remembered choices, the weekly schedule, and every poll. */
 export default function Settings() {
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
   const tab: Tab = TABS.some((x) => x.id === params.get("tab")) ? (params.get("tab") as Tab) : "prefs";
 
   return (
@@ -75,23 +75,22 @@ export default function Settings() {
       <div className="page-head">
         <h1 className="page-title">{t("Settings")}</h1>
       </div>
-      <div className="settings-tabs" role="tablist" aria-label={t("Settings")}>
+      <nav className="settings-tabs" aria-label={t("Settings")}>
         {TABS.map((x) => (
-          <button
-            type="button"
+          <Link
             key={x.id}
-            role="tab"
-            aria-selected={tab === x.id}
+            to={x.id === "prefs" ? "/settings" : `/settings?tab=${x.id}`}
+            replace
+            aria-current={tab === x.id ? "page" : undefined}
             className={tab === x.id ? "active" : ""}
-            onClick={() => setParams(x.id === "prefs" ? {} : { tab: x.id }, { replace: true })}
           >
             {t(x.label)}
-          </button>
+          </Link>
         ))}
-      </div>
+      </nav>
       {tab === "prefs" && <Preferences />}
       {tab === "schedule" && <MySchedule embedded />}
-      {tab === "templates" && <SettingsTemplates />}
+      <div hidden={tab !== "templates"}><SettingsTemplates /></div>
       {tab === "polls" && <AllPolls />}
     </div>
   );
@@ -145,10 +144,11 @@ function Preferences() {
         <Row
           id="link-label"
           label={t("Your usual meeting link")}
-          note={t("For example your Zoom personal room. New polls start with it; you can change it for any one poll.")}
+          note={t("This link is prefilled in new polls. You can change or remove it for each meeting.")}
         >
           <MeetingLinkField
             id="settings-link"
+            labelledBy="link-label"
             className="setting-link"
             value={prefs.meetingLink}
             onChange={(meetingLink) => meetingLink !== prefs.meetingLink && setPrefs({ meetingLink })}
@@ -159,13 +159,12 @@ function Preferences() {
       <section className="card settings-card">
         <h2>{t("Appearance")}</h2>
         <Row id="theme-label" label={t("Light or dark")} note={t("Automatic follows your device.")}>
-          <div className="seg" role="radiogroup" aria-labelledby="theme-label">
+          <div className="seg" role="group" aria-labelledby="theme-label">
             {THEMES.map((x) => (
               <button
                 type="button"
                 key={x.id}
-                role="radio"
-                aria-checked={prefs.theme === x.id}
+                aria-pressed={prefs.theme === x.id}
                 className={prefs.theme === x.id ? "active" : ""}
                 onClick={() => setPrefs({ theme: x.id })}
               >
@@ -175,13 +174,12 @@ function Preferences() {
           </div>
         </Row>
         <Row id="accent-label" label={t("Theme color")}>
-          <div className="swatches" role="radiogroup" aria-labelledby="accent-label">
+          <div className="swatches" role="group" aria-labelledby="accent-label">
             {ACCENTS.map((a) => (
               <button
                 type="button"
                 key={a}
-                role="radio"
-                aria-checked={prefs.accent === a}
+                aria-pressed={prefs.accent === a}
                 className={`swatch-btn${prefs.accent === a ? " on" : ""}`}
                 data-swatch={a}
                 title={t(ACCENT_LABELS[a])}
@@ -194,13 +192,12 @@ function Preferences() {
           </div>
         </Row>
         <Row id="size-label" label={t("Text size")}>
-          <div className="seg" role="radiogroup" aria-labelledby="size-label">
+          <div className="seg" role="group" aria-labelledby="size-label">
             {TEXT_SIZES.map((s) => (
               <button
                 type="button"
                 key={s}
-                role="radio"
-                aria-checked={prefs.textSize === s}
+                aria-pressed={prefs.textSize === s}
                 className={prefs.textSize === s ? "active" : ""}
                 onClick={() => setPrefs({ textSize: s })}
               >
@@ -214,23 +211,22 @@ function Preferences() {
       <section className="card settings-card">
         <h2>{t("Language and time")}</h2>
         <Row id="lang-label" label={t("Language")}>
-          <div className="seg" role="radiogroup" aria-labelledby="lang-label">
-            <button type="button" role="radio" aria-checked={lang === "en"} className={lang === "en" ? "active" : ""} onClick={() => setLang("en")}>
+          <div className="seg" role="group" aria-labelledby="lang-label">
+            <button type="button" aria-pressed={lang === "en"} className={lang === "en" ? "active" : ""} onClick={() => setLang("en")}>
               English
             </button>
-            <button type="button" role="radio" aria-checked={lang === "zh"} className={lang === "zh" ? "active" : ""} onClick={() => setLang("zh")}>
+            <button type="button" aria-pressed={lang === "zh"} className={lang === "zh" ? "active" : ""} onClick={() => setLang("zh")}>
               中文
             </button>
           </div>
         </Row>
         <Row id="clock-label" label={t("Time format")} note={t("Now: {time}", { time: DateTime.now().toFormat("h:mm a") })}>
-          <div className="seg" role="radiogroup" aria-labelledby="clock-label">
+          <div className="seg" role="group" aria-labelledby="clock-label">
             {CLOCKS.map((c) => (
               <button
                 type="button"
                 key={c.id}
-                role="radio"
-                aria-checked={prefs.clock === c.id}
+                aria-pressed={prefs.clock === c.id}
                 className={prefs.clock === c.id ? "active" : ""}
                 onClick={() => setPrefs({ clock: c.id })}
               >
@@ -240,13 +236,12 @@ function Preferences() {
           </div>
         </Row>
         <Row id="week-label" label={t("Calendars start on")}>
-          <div className="seg" role="radiogroup" aria-labelledby="week-label">
+          <div className="seg" role="group" aria-labelledby="week-label">
             {([0, 1] as const).map((d) => (
               <button
                 type="button"
                 key={d}
-                role="radio"
-                aria-checked={prefs.weekStart === d}
+                aria-pressed={prefs.weekStart === d}
                 className={prefs.weekStart === d ? "active" : ""}
                 onClick={() => setPrefs({ weekStart: d })}
               >
@@ -255,13 +250,14 @@ function Preferences() {
             ))}
           </div>
         </Row>
-        <Row id="tz-label" label={t("Timezone for new polls")} note={t("MeetSpan fills this in with the timezone you picked last.")}>
+        <Row id="tz-label" label={t("Time zone for new polls")} note={t("MeetSpan fills this in with the time zone you picked last.")}>
           <div className="settings-tz">
             <TimezonePicker
               id="settings-tz"
+              labelledBy="tz-label"
               value={prefs.tz}
               onChange={(tz) => setPrefs({ tz })}
-              placeholder={t("Not set: new polls start with this device's timezone")}
+              placeholder={t("Not set: new polls start with this device's time zone")}
             />
             {prefs.tz && (
               <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPrefs({ tz: "" })}>
@@ -319,9 +315,15 @@ function Preferences() {
           <button
             type="button"
             className="btn btn-sm"
-            onClick={() => setPrefs({ ...DEFAULT_PREFS, tz: prefs.tz, customHours: prefs.customHours })}
+            onClick={() => setPrefs({
+              theme: DEFAULT_PREFS.theme,
+              accent: DEFAULT_PREFS.accent,
+              textSize: DEFAULT_PREFS.textSize,
+              clock: DEFAULT_PREFS.clock,
+              weekStart: DEFAULT_PREFS.weekStart,
+            })}
           >
-            {t("Reset look and time settings")}
+            {t("Reset appearance and time")}
           </button>
         </Row>
         {isFirebaseConfigured && (
@@ -330,9 +332,9 @@ function Preferences() {
               <Icon name={signedIn ? "check" : "user"} className="icon-brand" />
               <span>
                 {signedIn ? (
-                  t("These settings are saved to your account and follow you to other devices.")
+                  t("Settings sync across devices when you sign in with the same account.")
                 ) : isNative ? (
-                  t("Saved on this device. Sign in under Account to use them on your other devices.")
+                  canSignIn ? t("Saved on this device. Sign in under Account to use them on your other devices.") : t("Saved on this device.")
                 ) : (
                   <>
                     {t("Saved in this browser.")}{" "}

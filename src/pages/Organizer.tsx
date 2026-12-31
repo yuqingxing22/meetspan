@@ -1,3 +1,7 @@
+import Dialog from "../components/Dialog";
+import ConfirmTime from "../components/ConfirmTime";
+import { sessionInFirstWeek } from "../lib/repeat";
+import ConnectionNotice from "../components/ConnectionNotice";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { DateTime } from "luxon";
@@ -24,7 +28,8 @@ import {
   subscribeEmails,
   subscribeParticipants,
   subscribePoll,
-  upsertParticipant,
+  restoreReply,
+  saveReply, type ReplyDraft,
   verifyAdmin,
 } from "../lib/poll";
 import {
@@ -33,24 +38,24 @@ import {
   loadSeenReplies,
   removeMyPoll,
   saveAdminToken,
-  saveParticipant,
   saveSeenReplies,
 } from "../lib/adminStore";
 import { newParticipantId } from "../lib/ids";
 import { computeSchedule, type Session } from "../lib/overlap";
 import { formatRange, formatSlot, tzInfo } from "../lib/slots";
 import { commonWindows } from "../lib/best";
-import { sessionAt } from "../lib/finalized";
+import { confirmedTiming, finalizedSessions, sameTimes, sessionAt } from "../lib/finalized";
 import { mergeSessions } from "../lib/ranges";
 import { avatarColor, initial } from "../lib/avatar";
-import { isFirebaseConfigured } from "../firebase";
+import { draftKey, queueSave, useFlushOnLeave } from "../lib/autosave";
+import { currentUid, isFirebaseConfigured } from "../firebase";
 import { deletePoll, mailerEnabled } from "../lib/mailer";
 import { useAuthState } from "../lib/useAuthState";
 import { copyText, useToast } from "../lib/useToast";
 import { MEETING_TYPES } from "../lib/types";
 import type { MeetingType, Participant, ParticipantEmail, PollMeta } from "../lib/types";
 import waitArt from "../assets/illustrations/wait-in-line.svg";
-import { joinNames, t } from "../lib/i18n";
+import { getLang, joinNames, t } from "../lib/i18n";
 import { pollDatesLabel } from "../lib/pollLabel";
 import { meetingService } from "../lib/meetingLink";
 import { usePrefs } from "../lib/prefs";
@@ -72,11 +77,8 @@ function SetupRail({ hasMine, onDashboard }: { hasMine: boolean; onDashboard: ()
             <Icon name="check" size={14} strokeWidth={3} />
           </span>
           <span className="step-text">
-            <b>
-              <span className="hide-narrow">{t("Share the invite link")}</span>
-              <span className="only-narrow-inline">{t("Shared")}</span>
-            </b>
-            <span>{t("Done when you created the poll. Copy it again from the top right any time.")}</span>
+            <b>{t("Poll created")}</b>
+            <span>{t("Copy the invite link above and send it to your guests.")}</span>
           </span>
         </li>
         <li className={`current${hasMine ? " done" : ""}`} aria-current="step">
@@ -99,7 +101,7 @@ function SetupRail({ hasMine, onDashboard }: { hasMine: boolean; onDashboard: ()
               <span className="only-narrow-inline">{t("Dashboard")}</span>
               <Icon name="arrowRight" size={14} />
             </button>
-            <span>{t("Best times and everyone's overlap. It fills in as people respond.")}</span>
+            <span>{t("Compare suggested times as replies come in.")}</span>
           </span>
         </li>
       </ol>
@@ -123,7 +125,10 @@ function Organizer() {
 
   const token = params.get("k") ?? loadAdminToken(pollId);
 
+  const [readError, setReadError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [meta, setMeta] = useState<PollMeta | null | undefined>(undefined);
+  const managementToken = meta && meta.organizerUid !== uid ? token ?? undefined : undefined;
   const [participants, setParticipants] = useState<Participant[]>([]);
   const [emails, setEmails] = useState<ParticipantEmail[]>([]);
   const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
@@ -137,13 +142,16 @@ function Organizer() {
   const { templates: allTemplates } = usePrefs();
   const templates = allTemplates.filter((x) => !x.builtin);
 
-  const [chosen, setChosen] = useState<Session[]>([]);
+  const [updatingRequired, setUpdatingRequired] = useState(false);
+  const [review, setReview] = useState<Session[] | null>(null);
+  const seeded = useRef(false);
   const [hoverSessions, setHoverSessions] = useState<Session[] | null>(null);
   const [showEmail, setShowEmail] = useState(false);
   const [copied, setCopied] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [closeOpen, setCloseOpen] = useState(false);
+  const [closeFailed, setCloseFailed] = useState(false);
   const [closing, setClosing] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -153,7 +161,6 @@ function Organizer() {
   const [picks, setPicks] = useState<number[]>([]);
   // Ticked times sent as choices (more than the meetings per week), not locked in.
   const [optionSessions, setOptionSessions] = useState<Session[] | null>(null);
-  const qrRef = useRef<HTMLDivElement>(null);
   // Replies seen on the last visit (-1: first visit), to point out the new ones.
   const seenAtOpen = useRef(loadSeenReplies(pollId));
   const [participantsLoaded, setParticipantsLoaded] = useState(false);
@@ -169,17 +176,18 @@ function Organizer() {
   const [myMaybe, setMyMaybe] = useState<Set<number>>(new Set());
   const [availDirty, setAvailDirty] = useState(false);
   const [savingAvail, setSavingAvail] = useState(false);
+  const [availError, setAvailError] = useState(false);
   const availInited = useRef(false);
 
   useEffect(() => {
     // Wait for anonymous sign-in — Firestore rules require an authed user.
     if (!isFirebaseConfigured || !pollId || !uid) return;
-    if (params.get("k")) saveAdminToken(pollId, params.get("k")!);
-    const unsubA = subscribePoll(pollId, setMeta);
+    const failed = () => setReadError(true);
+    const unsubA = subscribePoll(pollId, setMeta, failed);
     const unsubB = subscribeParticipants(pollId, (list) => {
       setParticipants(list);
       setParticipantsLoaded(true);
-    });
+    }, failed);
     // Only the organizer's uid can read this; others get an empty list.
     const unsubC = subscribeEmails(pollId, setEmails);
     return () => {
@@ -188,7 +196,7 @@ function Organizer() {
       unsubC();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pollId, uid]);
+  }, [pollId, uid, attempt]);
 
   // Verify the admin token against the stored hash whenever meta loads.
   useEffect(() => {
@@ -197,11 +205,28 @@ function Organizer() {
     // The poll's creator (same uid, e.g. signed in with Google on another
     // device) is the organizer even without the secret link.
     verifyAdmin(meta, token).then(
-      (ok) => alive && setIsAdmin(ok || (!!uid && meta.organizerUid === uid))
+      (ok) => {
+        if (!alive) return;
+        if (ok && token && uid && currentUid() === uid) {
+          saveAdminToken(pollId, token);
+          if (params.has("k") && loadAdminToken(pollId) === token) {
+            const next = new URLSearchParams(params);
+            next.delete("k");
+            setParams(next, { replace: true });
+          }
+        }
+        setIsAdmin(ok || (!!uid && meta.organizerUid === uid));
+      }
     );
-    if (meta.title && !meetingName) setMeetingName(meta.title);
-    if (meta.finalized) {
-      setDurationMin((d) => (d === 60 ? meta.finalized!.durationMin : d));
+    if (!seeded.current) {
+      seeded.current = true;
+      setMeetingName(meta.finalized?.meetingName || meta.title);
+      if (meta.finalized) {
+        setDurationMin(meta.finalized.durationMin);
+        setSessionsPerWeek(meta.dateMode === "weekly" ? meta.finalized.sessionsPerWeek : 1);
+        setType(meta.finalized.type);
+        setTemplateId(meta.finalized.templateId ?? null);
+      }
     }
     return () => {
       alive = false;
@@ -209,72 +234,50 @@ function Organizer() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [meta, token, uid]);
 
-  // Seed the organizer's grid from their existing submission, once.
+  const replyKey = draftKey(uid, "reply." + pollId);
+  useFlushOnLeave(replyKey);
   useEffect(() => {
-    if (availInited.current || !myId) return;
-    const mine = participants.find((p) => p.id === myId);
-    if (mine) {
-      setMySelected(new Set(mine.selectedSlots));
-      setMyMaybe(new Set(mine.maybeSlots ?? []));
-      availInited.current = true;
+    if (availInited.current || !participantsLoaded || !uid || !meta || !isAdmin) return;
+    availInited.current = true;
+    const { pending, answer } = restoreReply(participants, uid, myId, replyKey, meta.status === "open");
+    setMyId(answer?.id ?? "");
+    if (!answer) return;
+    setMySelected(new Set(answer.selectedSlots));
+    setMyMaybe(new Set(answer.maybeSlots ?? []));
+    if (pending) {
+      setAvailError(pending.failed);
+      setAvailDirty(!pending.failed);
     }
-  }, [participants, myId]);
+  }, [participants, myId, uid, participantsLoaded, meta, isAdmin, replyKey]);
 
   // Remember how many replies the organizer has now seen (the home page counts from here).
   useEffect(() => {
     if (participantsLoaded && isAdmin) saveSeenReplies(pollId, participants.length);
   }, [participantsLoaded, isAdmin, participants.length, pollId]);
 
-  // Close the QR popover on an outside click.
   useEffect(() => {
-    if (!qrOpen) return;
-    function onDoc(e: MouseEvent) {
-      if (qrRef.current && !qrRef.current.contains(e.target as Node)) setQrOpen(false);
-    }
-    document.addEventListener("mousedown", onDoc);
-    return () => document.removeEventListener("mousedown", onDoc);
-  }, [qrOpen]);
-
-  async function saveMyAvailability() {
-    if (!meta || !uid) return;
+    if (!availDirty || !meta || !uid || !isAdmin || meta.status !== "open") return;
+    const id = myId || newParticipantId();
+    setMyId(id);
     setSavingAvail(true);
     setAvailDirty(false);
-    const id = myId || newParticipantId();
-    const codename = stored?.codename || meta.organizerName || "Organizer";
-    try {
-      saveParticipant(pollId, { id, codename, tz: meta.organizerTz });
-      await upsertParticipant(pollId, {
-        id,
-        codename,
-        tz: meta.organizerTz,
-        ownerUid: uid,
-        selectedSlots: [...mySelected],
-        maybeSlots: [...myMaybe],
-        updatedAt: Date.now(),
-      });
-      setMyId(id);
-      availInited.current = true;
-    } catch (e) {
-      show(t("Save failed: {msg}", { msg: (e as Error).message }));
-    } finally {
+    setAvailError(false);
+    const codename = stored?.codename || meta.organizerName || t("Organizer");
+    queueSave<ReplyDraft>(replyKey, {
+      id, codename, tz: meta.organizerTz, ownerUid: uid,
+      selectedSlots: [...mySelected], maybeSlots: [...myMaybe], updatedAt: Date.now(),
+    }, (draft) => saveReply(pollId, draft), (ok) => {
+      setAvailError(!ok);
       setSavingAvail(false);
-    }
-  }
-
-  // Autosave the organizer's own times shortly after the last edit.
-  useEffect(() => {
-    if (!availDirty) return;
-    const t = window.setTimeout(() => void saveMyAvailability(), 800);
-    return () => window.clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [availDirty, mySelected, myMaybe]);
+    });
+  }, [availDirty, mySelected, myMaybe, myId, uid, isAdmin, meta, stored, replyKey, pollId]);
 
   const nameById = useMemo(() => {
     const m = new Map<string, string>();
     participants.forEach((p) => m.set(p.id, p.codename));
     return m;
   }, [participants]);
-  const nameOf = (id: string) => nameById.get(id) ?? "someone";
+  const nameOf = (id: string) => nameById.get(id) ?? t("Someone");
 
   // Responses from people other than the organizer. The organizer's own
   // times count toward the overlap, but they don't make the poll "answered":
@@ -284,6 +287,7 @@ function Organizer() {
   ).length;
 
   // Best times update live as people respond.
+  const lang = getLang();
   const result = useMemo(() => {
     if (!meta || participants.length === 0) return null;
     return computeSchedule({
@@ -299,7 +303,7 @@ function Organizer() {
       sessionsPerWeek,
       required: meta.requiredIds,
     });
-  }, [meta, participants, durationMin, sessionsPerWeek]);
+  }, [meta, participants, durationMin, sessionsPerWeek, lang]);
 
   // Every window (at this meeting length) where all respondents are free.
   const common = useMemo(() => {
@@ -313,31 +317,27 @@ function Organizer() {
     );
   }, [meta, participants, durationMin]);
 
-  // A new meeting length means different windows: clear the ticks.
+  // Clear suggestions and selections together when their inputs change.
   useEffect(() => {
     setPicks([]);
-  }, [durationMin]);
+    setHoverSessions(null);
+  }, [common, durationMin, sessionsPerWeek]);
 
   if (!isFirebaseConfigured) {
-    return <p className="muted">{t("Firebase isn't configured yet (see README).")}</p>;
+    return <p className="muted">{t("This feature is unavailable until setup is complete.")}</p>;
   }
-  if (auth === "error")
-    return (
-      <div className="card state-card">
-        <h2>{t("Couldn't sign in")}</h2>
-        <p className="hint">
-          {t("Enable Anonymous sign-in in your Firebase console (Authentication → Sign-in method → Anonymous), then reload.")}
-        </p>
-      </div>
-    );
-  if (auth === "loading") return <p className="muted">{t("Signing you in…")}</p>;
-  if (meta === undefined) return <p className="muted">{t("Loading…")}</p>;
+  if (auth === "error") return <ConnectionNotice />;
+  if (auth === "loading") return <p className="muted">{t("Connecting…")}</p>;
+  if (readError && meta !== null) return (
+    <ConnectionNotice onRetry={() => { setReadError(false); setAttempt((n) => n + 1); }} />
+  );
+  if (meta === undefined || (meta && !participantsLoaded)) return <p className="muted">{t("Loading…")}</p>;
   if (deleted)
     return (
       <div className="card state-card">
         <h2>{t("Poll deleted")}</h2>
         <p className="hint">{t("The poll, its replies and any email addresses are gone.")}</p>
-        <Link to="/" className="btn btn-primary">
+        <Link to="/new" className="btn btn-primary">
           {t("Create a new poll")}
         </Link>
       </div>
@@ -347,19 +347,13 @@ function Organizer() {
       <div className="card state-card">
         <h2>{t("Poll not found")}</h2>
         <p className="hint">{t("This link may be wrong or the poll was removed.")}</p>
+        <Link className="btn btn-primary" to="/">{t("Back to home")}</Link>
       </div>
     );
 
-  // The locked-in time: picked in this session, or saved on the poll.
-  const lockedSessions: Session[] =
-    chosen.length > 0
-      ? chosen
-      : meta.finalized
-      ? meta.finalized.chosenSlots.map((ms) =>
-          sessionAt(ms, meta.finalized!.durationMin, meta, participants)
-        )
-      : [];
-  const lockedDuration = chosen.length > 0 ? durationMin : meta.finalized?.durationMin ?? durationMin;
+  const lockedSessions = finalizedSessions(meta, participants);
+  const lockedDuration = meta.finalized?.durationMin ?? durationMin;
+  const displaySessions = lockedSessions.map((s) => sessionInFirstWeek(meta, s));
 
   const pickedSessions = picks
     .filter((ms) => common.some((w) => w.startMs === ms))
@@ -381,28 +375,36 @@ function Organizer() {
     for (let t = s.startMs; t < s.endMs; t += step) highlight.add(t);
   }
 
-  async function onUse(sessions: Session[]) {
-    setChosen(sessions);
-    setShowEmail(true);
+  function onUse(sessions: Session[]) {
+    if (sameTimes(sessions, lockedSessions)) setShowEmail(true);
+    else setReview(sessions);
+  }
+
+  async function confirmTime() {
+    if (!review || !meta || !isAdmin) throw new Error("No time to confirm");
+    const finalized = {
+      meetingName: meetingName.trim() || meta.title || t("Our meeting"),
+      ...confirmedTiming(review),
+      type,
+      ...(templateId ? { templateId } : {}),
+    };
+    await finalizePoll(pollId, finalized, managementToken);
+    setMeta((current) => current && { ...current, finalized });
+    setDurationMin(finalized.durationMin);
+    if (meta.dateMode === "weekly") setSessionsPerWeek(finalized.sessionsPerWeek);
+    setPicks([]);
+    setReview(null);
     setJustLocked(true);
+    setShowEmail(true);
     success();
-    try {
-      await finalizePoll(pollId, {
-        meetingName,
-        durationMin,
-        sessionsPerWeek,
-        type,
-        chosenSlots: sessions.map((s) => s.startMs),
-        ...(templateId ? { templateId } : {}),
-      });
-    } catch {
-      /* non-fatal — email still works locally */
-    }
   }
 
   const invite = inviteLink(pollId);
-  function copyInvite() {
-    copyText(invite);
+  async function copyInvite() {
+    if (!(await copyText(invite))) {
+      show(t("Couldn’t copy the link. Check clipboard permissions and try again."));
+      return;
+    }
     setCopied(true);
     tap();
     window.setTimeout(() => setCopied(false), 1600);
@@ -422,7 +424,9 @@ function Organizer() {
     setParams(next);
     window.scrollTo({ top: 0 });
   }
-  const saveLabel = savingAvail || availDirty ? t("Saving…") : myId && mySelected.size > 0 ? t("Your times are saved") : "";
+  const hasTimes = mySelected.size > 0 || myMaybe.size > 0;
+  const timesSaved = !!myId && hasTimes && !savingAvail && !availDirty && !availError;
+  const saveLabel = savingAvail || availDirty ? t("Saving…") : timesSaved ? t("Your times are saved") : "";
   const zone = tzInfo(meta.organizerTz);
   const win = meta.dailyWindow;
   const hoursLabel = `${DateTime.fromObject({ hour: win.startHour % 24 }).toFormat("h a")} – ${DateTime.fromObject({
@@ -470,17 +474,18 @@ function Organizer() {
       : t("Reminder: please add your times for {title}.", { title: name });
     tap();
     if (canShare && (await shareLink({ title: name, text, url: invite }))) return;
-    await copyText(`${text}\n${invite}`);
-    show(t("Reminder copied. Paste it into your group chat or email."));
+    const ok = await copyText(`${text}\n${invite}`);
+    show(ok ? t("Reminder copied. Paste it into your group chat or email.") : t("Couldn’t copy the reminder. Check clipboard permissions and try again."));
   }
 
   function toggleRequired(id: string) {
     const next = requiredIds.includes(id)
       ? requiredIds.filter((x) => x !== id)
       : [...requiredIds, id];
-    updatePoll(pollId, { requiredIds: next }).catch((e) =>
-      show(t("Couldn't update: {msg}", { msg: (e as Error).message }))
-    );
+    setUpdatingRequired(true);
+    updatePoll(pollId, { requiredIds: next }, managementToken)
+      .catch(() => show(t("Couldn’t update the poll. Check your connection and try again.")))
+      .finally(() => setUpdatingRequired(false));
   }
 
   const peopleCard =
@@ -506,14 +511,19 @@ function Organizer() {
                   {initial(p.codename)}
                 </span>
                 <span className="people-main">
-                  <span className="people-name">{p.codename}</span>
+                  <span className="people-name" title={p.codename}>{p.codename}</span>
                   <span className="people-sub">{tzInfo(p.tz).city}</span>
+                  {!p.selectedSlots.length && !p.maybeSlots?.length && (
+                    <span className="people-sub unavailable">{t("No times work")}</span>
+                  )}
                 </span>
                 {canEdit ? (
                   <button
                     type="button"
                     className={`req-toggle${req ? " on" : ""}`}
                     aria-pressed={req}
+                    aria-label={t("Require {name} to attend", { name: p.codename })}
+                    disabled={updatingRequired}
                     onClick={() => toggleRequired(p.id)}
                   >
                     {req ? t("Must attend") : t("Optional")}
@@ -539,14 +549,14 @@ function Organizer() {
         )}
         {canEdit && (
           <button type="button" className="btn btn-sm remind-btn" onClick={() => void remind()}>
-            <Icon name="bell" /> {t("Send a reminder")}
+            <Icon name="bell" /> {t("Share a reminder")}
           </button>
         )}
       </div>
     ) : null;
 
-  const lockedLabel = lockedSessions
-    .map((s) => formatRange(s.startMs, s.endMs, meta.organizerTz, meta.dateMode === "weekly"))
+  const lockedLabel = displaySessions
+    .map((s) => formatRange(s.startMs, s.endMs, meta.organizerTz))
     .join(" · ");
 
   return (
@@ -563,8 +573,8 @@ function Organizer() {
           <p className="page-sub">
             {datesLabel}
             {datesLabel ? " · " : ""}
-            {hoursLabel} · {t("Your timezone: {zone}", { zone: `${zone.city} (${zone.abbr})` })}
-            {meta.deadline && (
+            {hoursLabel} · {t("Your time zone: {zone}", { zone: `${zone.city} (${zone.abbr})` })}
+            {open && meta.deadline && (
               <>
                 {" · "}
                 <span className={deadlinePassed ? "deadline passed" : "deadline"}>
@@ -579,12 +589,13 @@ function Organizer() {
         <div className="head-actions">
           <button
             type="button"
+            hidden={open && !participants.length && view === "dashboard"}
             className={`btn ${copied ? "btn-success" : ""}`}
             onClick={copyInvite}
             aria-label={t("Copy invite link")}
           >
             <Icon name={copied ? "check" : "copy"} />
-            <span className="hide-narrow">{copied ? t("Copied") : t("Copy invite link")}</span>
+            <span className="copy-invite-label">{copied ? t("Copied") : t("Copy invite link")}</span>
           </button>
           {canShare && (
             <button
@@ -596,7 +607,7 @@ function Organizer() {
                 tap();
                 void shareLink({
                   title: meta.title || t("Meeting poll"),
-                  text: t("Mark when you're free (it shows in your own timezone, no sign-up needed):"),
+                  text: t("Choose the times you’re free in your own time zone. No sign-up needed."),
                   url: invite,
                 });
               }}
@@ -604,24 +615,17 @@ function Organizer() {
               <Icon name="share" size={18} />
             </button>
           )}
-          <div className="menu-root" ref={qrRef}>
+          <div className="menu-root">
             <button
               type="button"
               className="icon-btn icon-btn-lg"
               aria-label={t("Show invite QR code")}
-              aria-expanded={qrOpen}
+              aria-haspopup="dialog"
+              title={t("Show invite QR code")}
               onClick={() => setQrOpen((o) => !o)}
             >
               <Icon name="qr" size={18} />
             </button>
-            {qrOpen && (
-              <div className="menu menu-wide menu-pad">
-                <InviteQR
-                  url={invite}
-                  title={meta.title}
-                />
-              </div>
-            )}
           </div>
           {isAdmin && (
             <button
@@ -643,9 +647,9 @@ function Organizer() {
               onClick={() =>
                 open
                   ? setCloseOpen(true)
-                  : reopenPoll(pollId)
+                  : reopenPoll(pollId, managementToken)
                       .then(() => show(t("Poll reopened")))
-                      .catch((e) => show(t("Couldn't update the poll: {msg}", { msg: (e as Error).message })))
+                      .catch(() => show(t("Couldn’t update the poll. Check your connection and try again.")))
               }
             >
               <Icon name={open ? "lock" : "unlock"} size={18} />
@@ -673,7 +677,7 @@ function Organizer() {
             canEdit && (
               <button type="button" className="btn btn-dark" onClick={() => go("times")}>
                 <Icon name="calendar" />
-                {mySelected.size > 0 ? t("Edit my times") : t("Add my times")}
+                {hasTimes ? t("Edit my times") : t("Add my times")}
               </button>
             )
           )}
@@ -698,9 +702,17 @@ function Organizer() {
         </div>
       )}
 
+      {availError && !availDirty && canEdit && (
+        <div className="notice notice-warn notice-row" role="alert">
+          <span>{t("Couldn’t save your availability. Your changes are still on this page.")}</span>
+          <button type="button" className="btn btn-sm" onClick={() => setAvailDirty(true)}>
+            {t("Try again")}
+          </button>
+        </div>
+      )}
       {view === "times" ? (
         <div className="times-layout">
-          <SetupRail hasMine={mySelected.size > 0} onDashboard={() => go("dashboard")} />
+          <SetupRail hasMine={timesSaved} onDashboard={() => go("dashboard")} />
           <section className="card times-main">
             <div className="results-head">
               <h2>{t("Your availability")}</h2>
@@ -735,6 +747,7 @@ function Organizer() {
             )}
             <AvailabilityBoard
               slots={meta.slots}
+              granularityMin={meta.granularityMin}
               tz={meta.organizerTz}
               weekdayOnly={meta.dateMode === "weekly"}
               selected={mySelected}
@@ -753,7 +766,7 @@ function Organizer() {
             />
             <div className="times-foot">
               <span className="muted small">
-                {t("Your times count toward the overlap, just like everyone else's.")}
+                {t("Your availability is included in the suggested times.")}
               </span>
               <button type="button" className="btn btn-primary btn-lg" onClick={() => go("dashboard")}>
                 {t("Done, see the dashboard")} <Icon name="arrowRight" size={18} />
@@ -763,12 +776,10 @@ function Organizer() {
         </div>
       ) : (
         <>
-          {othersCount === 0 && (
+          {open && othersCount === 0 && participants.length > 0 && !meta.finalized && (
             <div className="notice notice-info">
               <span>
-                {participants.length > 0
-                  ? t("Only your own times so far. The results fill in by themselves as people respond.")
-                  : t("No responses yet. The results fill in by themselves as people respond.")}
+                {t("Only your times are in so far. Suggestions will appear as guests respond.")}
               </span>
               <button type="button" className={`btn btn-sm ${copied ? "btn-success" : "btn-primary"}`} onClick={copyInvite}>
               {copied ? (
@@ -816,7 +827,7 @@ function Organizer() {
               </div>
             </div>
             <div className="stat">
-              <div className="stat-label">{t("Timezones")}</div>
+              <div className="stat-label">{t("Time zones")}</div>
               <div className="stat-value">
                 <CountUp value={zones.length} />
               </div>
@@ -846,7 +857,7 @@ function Organizer() {
               {participants.length > 1 && (
                 <DayBand
                   compact
-                  startMs={lockedSessions[0].startMs}
+                  startMs={displaySessions[0].startMs}
                   people={participants.map((p) => ({
                     id: p.id,
                     name: p.codename,
@@ -902,7 +913,7 @@ function Organizer() {
                     </div>
                   </div>
                   <p className="hint">
-                    {t("Updates live as people respond. Hover a card to see it on the grid.")}
+                    {t("Choose a meeting length to compare times. Suggestions update as people reply.")}
                   </p>
                   <details className="more-settings">
                     <summary>{t("Meeting details")}</summary>
@@ -970,7 +981,7 @@ function Organizer() {
                   nameOf={nameOf}
                   onUse={isAdmin ? onUse : () => show(t("Open your private organizer link to pick a time"))}
                   onHover={setHoverSessions}
-                  chosenStart={lockedSessions[0]?.startMs ?? null}
+                  confirmed={lockedSessions}
                 />
 
                 {(common.length > 0 || result.kind === "ok") && (
@@ -996,8 +1007,7 @@ function Organizer() {
                             return;
                           }
                           if (asOptions) setOptionSessions(pickedSessions);
-                          else void onUse(pickedSessions);
-                          setPicks([]);
+                          else onUse(pickedSessions);
                         }}
                       >
                         {pickedSessions.length === 0
@@ -1006,7 +1016,7 @@ function Organizer() {
                           ? optionCount === 1
                             ? t("Email this time window as an option")
                             : t("Email these {n} times as options", { n: optionCount })
-                          : t(pickedSessions.length === 1 ? "Pick 1 selected time" : "Pick {n} selected times", {
+                          : t(pickedSessions.length === 1 ? "Review this time" : "Review {n} selected times", {
                               n: pickedSessions.length,
                             })}
                       </button>
@@ -1019,25 +1029,28 @@ function Organizer() {
                 {peopleCard}
                 <div className="card empty-mini">
                   <img src={waitArt} alt="" />
-                  <h2>{t("Waiting for responses")}</h2>
+                  <h2>{t(open ? "Waiting for responses" : "This poll closed without any responses.")}</h2>
                   <p>
-                    {t("Send the invite link to your group. The best times show up here as soon as people mark when they're free.")}
+                    {open
+                      ? t("Send the invite link to your group. The best times show up here as soon as people mark when they're free.")
+                      : isAdmin ? t("Reopen the poll to collect responses.") : t("You can still view the proposed dates below.")}
                   </p>
-                  {canEdit && (
-                    <button type="button" className="btn" onClick={() => go("times")}>
-                      <Icon name="calendar" /> {t("Add my own times")}
+                  {open && (
+                    <button type="button" className="btn btn-primary" onClick={copyInvite}>
+                      <Icon name={copied ? "check" : "copy"} /> {t(copied ? "Copied" : "Copy invite link")}
                     </button>
                   )}
                 </div>
               </section>
             )}
 
-            <section className="card org-grid">
+            {(participants.length > 0 || !open) && <section className="card org-grid">
               <div className="results-head">
                 <h2>{t("Everyone's availability")}</h2>
               </div>
               <AvailabilityBoard
                 slots={meta.slots}
+                granularityMin={meta.granularityMin}
                 tz={meta.organizerTz}
                 weekdayOnly={meta.dateMode === "weekly"}
                 selected={mySelected}
@@ -1048,24 +1061,41 @@ function Organizer() {
                 nameOf={nameOf}
                 highlight={highlight}
               />
-            </section>
+            </section>}
           </div>
         </>
       )}
 
+      {qrOpen && (
+        <Dialog title={t("QR code for the invite link")} className="modal-narrow invite-dialog" onClose={() => setQrOpen(false)}>
+          <InviteQR url={invite} title={meta.title} />
+        </Dialog>
+      )}
+      {review && (
+        <ConfirmTime
+          name={meetingName.trim() || meta.title || t("Our meeting")}
+          sessions={review}
+          participants={participants}
+          meta={meta}
+          onClose={() => setReview(null)}
+          onConfirm={confirmTime}
+        />
+      )}
       {closeOpen && (
         <ClosePollModal
           title={meta.title}
           busy={closing}
-          onCancel={() => setCloseOpen(false)}
+          failed={closeFailed}
+          onCancel={() => { setCloseFailed(false); setCloseOpen(false); }}
           onConfirm={async () => {
+            setCloseFailed(false);
             setClosing(true);
             try {
-              await closePoll(pollId);
+              await closePoll(pollId, managementToken);
               setCloseOpen(false);
               show(t("Poll closed. Guests can no longer change their answers."));
-            } catch (e) {
-              show(t("Couldn't update the poll: {msg}", { msg: (e as Error).message }));
+            } catch {
+              setCloseFailed(true);
             } finally {
               setClosing(false);
             }
@@ -1101,6 +1131,7 @@ function Organizer() {
       )}
       {editOpen && (
         <EditPollModal
+          managementToken={managementToken}
           pollId={pollId}
           meta={meta}
           responses={participants.length}
@@ -1111,19 +1142,15 @@ function Organizer() {
       {showEmail && lockedSessions.length > 0 && (
         <EmailModal
           meta={meta}
-          meetingName={meetingName || meta.title || t("Our meeting")}
+          meetingName={meta.finalized?.meetingName || meta.title || t("Our meeting")}
           durationMin={lockedDuration}
-          sessionsPerWeek={chosen.length > 0 ? sessionsPerWeek : meta.finalized?.sessionsPerWeek ?? 1}
-          type={chosen.length > 0 ? type : meta.finalized?.type ?? type}
-          templateId={chosen.length > 0 ? templateId : meta.finalized?.templateId ?? templateId}
+          sessionsPerWeek={meta.finalized?.sessionsPerWeek ?? 1}
+          type={meta.finalized?.type ?? type}
+          templateId={meta.finalized?.templateId ?? null}
           sessions={lockedSessions}
           participants={participants}
           recipientEmails={emails.map((e) => e.email)}
-          onMeetLink={(link) =>
-            void updatePoll(pollId, { meetingLink: link }).catch((e) =>
-              show(t("Couldn't update: {msg}", { msg: (e as Error).message }))
-            )
-          }
+          onMeetLink={(link) => updatePoll(pollId, { meetingLink: link }, managementToken)}
           onClose={() => setShowEmail(false)}
         />
       )}

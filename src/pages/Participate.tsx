@@ -1,3 +1,4 @@
+import ConnectionNotice from "../components/ConnectionNotice";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { DateTime } from "luxon";
@@ -7,30 +8,31 @@ import ScheduleFill from "../components/ScheduleFill";
 import CalendarImport from "../components/CalendarImport";
 import Icon from "../components/Icon";
 import DayBand from "../components/DayBand";
-import Confetti from "../components/Confetti";
 import { canAddToCalendar, success } from "../lib/native";
 import { addSessionsToCalendar } from "../lib/nativeCalendar";
 import { detectTz, formatRange, formatSlot, tzInfo } from "../lib/slots";
 import {
-  setParticipantEmail,
+  type ReplyDraft,
   subscribeParticipants,
   subscribePoll,
-  upsertParticipant,
+  restoreReply,
+  saveReply,
 } from "../lib/poll";
-import { loadAdminToken, loadMyName, loadParticipant, saveMyName, saveParticipant } from "../lib/adminStore";
+import { loadAdminToken, loadMyName, loadParticipant, saveMyName } from "../lib/adminStore";
 import { newParticipantId } from "../lib/ids";
 import { bestWindow } from "../lib/best";
 import { avatarColor, initial } from "../lib/avatar";
 import { comfortLabel, windowComfort } from "../lib/comfort";
 import { finalizedSessions } from "../lib/finalized";
 import { buildICS, downloadICS, googleCalendarLink } from "../lib/ics";
-import { repeatEndLabel, toFirstWeek, weeklyRRule } from "../lib/repeat";
-import { isFirebaseConfigured } from "../firebase";
+import { useToast } from "../lib/useToast";
+import { repeatEndLabel, sessionInFirstWeek, weeklyRRule } from "../lib/repeat";
+import { draftKey, queueSave, useFlushOnLeave } from "../lib/autosave";
+import { currentUid, isFirebaseConfigured } from "../firebase";
 import { useAuthState } from "../lib/useAuthState";
-import { googleFirstName } from "../lib/useUser";
-import { useMySchedule } from "../lib/useMySchedule";
+import { googleFirstName, useUser } from "../lib/useUser";
 import type { Participant, PollMeta } from "../lib/types";
-import { t } from "../lib/i18n";
+import { getLang, t } from "../lib/i18n";
 import { pollDatesLabel } from "../lib/pollLabel";
 import { meetingService } from "../lib/meetingLink";
 import { getPrefs } from "../lib/prefs";
@@ -52,6 +54,8 @@ function Participate() {
   // The organizer previewing their own poll (this browser holds its key).
   const organizerToken = useMemo(() => loadAdminToken(pollId), [pollId]);
 
+  const [readError, setReadError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [meta, setMeta] = useState<PollMeta | null | undefined>(undefined);
   const [participants, setParticipants] = useState<Participant[]>([]);
   const [pid, setPid] = useState<string>(stored?.id ?? "");
@@ -62,111 +66,139 @@ function Participate() {
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [maybe, setMaybe] = useState<Set<number>>(new Set());
   const [dirty, setDirty] = useState(false);
-  const [saveState, setSaveState] = useState<SaveState>(stored ? "saved" : "idle");
+  const [saveState, setSaveState] = useState<SaveState>("idle");
+  const [none, setNone] = useState(false);
+  const [emailTouched, setEmailTouched] = useState(false);
+  const [participantsLoaded, setParticipantsLoaded] = useState(false);
+  const { show, node } = useToast();
+  const hasTimes = selected.size > 0 || maybe.size > 0;
+  const hasAnswer = hasTimes || none;
+  const invalidEmail = !!email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+  const nameRef = useRef<HTMLInputElement>(null);
+  const emailRef = useRef<HTMLInputElement>(null);
+  const emailEdited = useRef(false);
+  useEffect(() => {
+    if (hasTimes) setNone(false);
+  }, [hasTimes]);
   const [focusMs, setFocusMs] = useState<number | null>(null);
   const inited = useRef(false);
   // The first save on this device gets a small "you're in" moment.
-  const everSaved = useRef(!!stored);
-  const [justJoined, setJustJoined] = useState(false);
-  const { user } = useMySchedule();
+  const everSaved = useRef(false);
+  const saveSlot = useRef<HTMLDivElement>(null);
+  const [offscreen, setOffscreen] = useState(false);
+  const [recent, setRecent] = useState(false);
+  const user = useUser();
 
   // Signed in with Google and no name yet: suggest their first name.
   const googleName = googleFirstName(user);
   useEffect(() => {
     if (googleName) setCodename((n) => n || googleName);
   }, [googleName]);
-  // What the private email doc last held, so it's only rewritten on change.
-  const savedEmailKey = useRef(stored ? `${stored.email ?? ""}|${stored.codename}` : "");
+  const key = draftKey(uid, "reply." + pollId);
+  useFlushOnLeave(key);
 
   useEffect(() => {
     // Wait for anonymous sign-in — Firestore rules require an authed user.
     if (!isFirebaseConfigured || !pollId || !uid) return;
-    const unsubA = subscribePoll(pollId, setMeta);
-    const unsubB = subscribeParticipants(pollId, setParticipants);
+    const failed = () => setReadError(true);
+    const unsubA = subscribePoll(pollId, setMeta, failed);
+    const unsubB = subscribeParticipants(pollId, (list) => {
+      setParticipants(list);
+      setParticipantsLoaded(true);
+    }, failed);
     return () => {
       unsubA();
       unsubB();
     };
-  }, [pollId, uid]);
+  }, [pollId, uid, attempt]);
 
-  // Initialize the grid from this participant's existing submission (once).
+  // A stored identity alone is not proof of a successful write.
   useEffect(() => {
-    if (inited.current || !pid) return;
-    const mine = participants.find((p) => p.id === pid);
-    if (mine) {
-      setSelected(new Set(mine.selectedSlots));
-      setMaybe(new Set(mine.maybeSlots ?? []));
-      inited.current = true;
+    if (inited.current || !uid || !participantsLoaded || !meta) return;
+    inited.current = true;
+    const { mine, pending, answer } = restoreReply(participants, uid, pid, key, meta.status === "open");
+    if (!answer) {
+      setPid("");
+      return;
     }
-  }, [participants, pid]);
+    setPid(answer.id);
+    setCodename(answer.codename);
+    setTz(answer.tz);
+    if (pending?.data.email !== undefined) {
+      emailEdited.current = true;
+      setEmail(pending.data.email);
+    }
+    setSelected(new Set(answer.selectedSlots));
+    setMaybe(new Set(answer.maybeSlots ?? []));
+    setNone(!answer.selectedSlots.length && !answer.maybeSlots?.length);
+    everSaved.current = !!mine;
+    if (pending) {
+      setSaveState(pending.failed ? "error" : "idle");
+      setDirty(!pending.failed);
+    } else setSaveState("saved");
+  }, [participants, pid, uid, participantsLoaded, key, meta]);
 
   const closed = meta?.status === "closed";
+  const canRespond = !!meta && !closed && participantsLoaded && !readError && !!uid;
+  useEffect(() => {
+    if (!canRespond || !saveSlot.current || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(([entry]) => setOffscreen(!entry.isIntersecting), {
+      rootMargin: "-60px 0px -85px",
+    });
+    observer.observe(saveSlot.current);
+    return () => observer.disconnect();
+  }, [canRespond]);
+  useEffect(() => {
+    if (saveState !== "saved" || !recent) return;
+    const timer = window.setTimeout(() => setRecent(false), 1800);
+    return () => window.clearTimeout(timer);
+  }, [recent, saveState]);
 
-  async function save() {
+  useEffect(() => {
     const name = codename.trim();
-    if (!uid || !name || !meta) return;
+    if (!dirty || !uid || !canRespond || !hasAnswer || invalidEmail || !name) return;
     const id = pid || newParticipantId();
-    const mail = email.trim();
     setPid(id);
-    inited.current = true;
     setDirty(false);
     setSaveState("saving");
-    saveParticipant(pollId, { id, codename: name, tz, email: mail });
-    saveMyName(name);
-    try {
-      await upsertParticipant(pollId, {
-        id,
-        codename: name,
-        tz,
-        ownerUid: uid,
-        selectedSlots: [...selected],
-        maybeSlots: [...maybe],
-        updatedAt: Date.now(),
-      });
-      const key = `${mail}|${name}`;
-      if (key !== savedEmailKey.current) {
-        await setParticipantEmail(pollId, uid, mail, name);
-        savedEmailKey.current = key;
-      }
-      setSaveState("saved");
+    queueSave<ReplyDraft>(key, {
+      id, codename: name, tz, ownerUid: uid,
+      // On another device the private address is unreadable. An untouched
+      // blank field must leave it alone.
+      email: emailEdited.current || email.trim() ? email.trim() : undefined,
+      selectedSlots: [...selected], maybeSlots: [...maybe], updatedAt: Date.now(),
+    }, (draft) => saveReply(pollId, draft), (ok) => {
+      if (currentUid() !== uid) return;
+      setSaveState(ok ? "saved" : "error");
+      if (!ok) return;
+      saveMyName(name);
+      setRecent(true);
       if (!everSaved.current) {
         everSaved.current = true;
-        setJustJoined(true);
         success();
       }
-    } catch (e) {
-      console.error("Save failed", e);
-      setSaveState("error");
-    }
-  }
+    });
+  }, [dirty, uid, canRespond, hasAnswer, invalidEmail, codename, pid, key, tz, email, selected, maybe, pollId]);
 
-  // Autosave shortly after the last edit, once we know who this is.
-  useEffect(() => {
-    if (!dirty || closed || !uid || !codename.trim()) return;
-    const t = window.setTimeout(() => void save(), 800);
-    return () => window.clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dirty, selected, maybe, codename, tz, email, uid, closed]);
-
-  const nameOf = (id: string) => participants.find((p) => p.id === id)?.codename ?? "someone";
-  const others = participants.filter((p) => p.id !== pid);
-  const meIn = selected.size > 0 || maybe.size > 0 || participants.some((p) => p.id === pid);
+  const nameOf = (id: string) => participants.find((p) => p.id === id)?.codename ?? t("Someone");
+  // A brush stroke only changes this viewer's selection. Reuse everyone
+  // else's slot sets and localized city names until their answers change.
+  const lang = getLang();
+  const others = useMemo(() => participants.filter((p) => p.id !== pid).map((p) => ({
+    id: p.id,
+    name: p.codename,
+    tz: p.tz,
+    city: tzInfo(p.tz).city,
+    slots: new Set(p.selectedSlots),
+    maybe: new Set(p.maybeSlots ?? []),
+    isMe: false,
+  })), [participants, pid, lang]);
+  const meIn = hasTimes || others.length < participants.length;
   const meName = codename.trim() || t("You");
-
-  // Everyone, with the viewer's live selection standing in for their saved copy.
-  const everyone = useMemo(() => {
-    const list = others.map((p) => ({
-      id: p.id,
-      name: p.codename,
-      tz: p.tz,
-      slots: new Set(p.selectedSlots),
-      maybe: new Set(p.maybeSlots ?? []),
-      isMe: false,
-    }));
-    if (meIn)
-      list.push({ id: pid || "me", name: t("{name} (you)", { name: meName }), tz, slots: selected, maybe, isMe: true });
-    return list;
-  }, [others, meIn, pid, meName, tz, selected, maybe]);
+  const myCity = useMemo(() => tzInfo(tz).city, [tz, lang]);
+  const everyone = useMemo(() => meIn ? [...others, {
+    id: pid || "me", name: t("{name} (you)", { name: meName }), tz, city: myCity, slots: selected, maybe, isMe: true,
+  }] : others, [others, meIn, pid, meName, tz, myCity, selected, maybe]);
 
   const best = useMemo(() => {
     if (!meta) return null;
@@ -175,24 +207,20 @@ function Participate() {
   }, [meta, everyone]);
 
   if (!isFirebaseConfigured) {
-    return <p className="muted">{t("Firebase isn't configured yet (see README).")}</p>;
+    return <p className="muted">{t("This feature is unavailable until setup is complete.")}</p>;
   }
-  if (auth === "error")
-    return (
-      <div className="card state-card">
-        <h2>{t("Couldn't sign in")}</h2>
-        <p className="hint">
-          {t("This poll needs Anonymous sign-in, which the site owner hasn't enabled yet. Please try again later.")}
-        </p>
-      </div>
-    );
-  if (auth === "loading") return <p className="muted">{t("Signing you in…")}</p>;
-  if (meta === undefined) return <p className="muted">{t("Loading…")}</p>;
+  if (auth === "error") return <ConnectionNotice guest />;
+  if (auth === "loading") return <p className="muted">{t("Connecting…")}</p>;
+  if (readError && meta !== null) return (
+    <ConnectionNotice guest onRetry={() => { setReadError(false); setAttempt((n) => n + 1); }} />
+  );
+  if (meta === undefined || (meta && !participantsLoaded)) return <p className="muted">{t("Loading…")}</p>;
   if (meta === null)
     return (
       <div className="card state-card">
         <h2>{t("Poll not found")}</h2>
         <p className="hint">{t("This invite link may be wrong or the poll was removed.")}</p>
+        <Link className="btn btn-primary" to="/">{t("Back to home")}</Link>
       </div>
     );
 
@@ -204,20 +232,27 @@ function Participate() {
   }
 
   const datesLabel = pollDatesLabel(meta);
-  const respondedCount = others.length + (meIn ? 1 : 0);
+  const respondedCount = participants.length;
   const finalSessions = finalizedSessions(meta, participants);
+  const displaySessions = finalSessions.map((s) => sessionInFirstWeek(meta, s));
   const deadlinePassed =
     !!meta.deadline && DateTime.now().setZone(tz).toISODate()! > meta.deadline;
   const finalTitle = meta.finalized?.meetingName || meta.title || t("Meeting");
 
   let status: { text: string; tone: string } = { text: t("Mark your free times below"), tone: "idle" };
-  if (saveState === "error") status = { text: t("Couldn't save"), tone: "warn" };
+  if (saveState === "error" && !dirty) status = { text: t("Couldn't save"), tone: "warn" };
+  else if (dirty && !hasAnswer) status = everSaved.current
+    ? { text: t("Previous reply kept. Choose times to update it."), tone: "warn" }
+    : { text: t("Select times or check the box above the grid"), tone: "idle" };
+  else if (dirty && invalidEmail) status = { text: t("Check your email address"), tone: "warn" };
   else if (dirty && !codename.trim()) status = { text: t("Add your name to save"), tone: "warn" };
   else if (saveState === "saving" || dirty) status = { text: t("Saving…"), tone: "busy" };
-  else if (saveState === "saved") status = { text: t("Saved automatically"), tone: "ok" };
+  else if (saveState === "saved") status = { text: t(none ? "Saved · No times work" : "Saved automatically"), tone: "ok" };
 
+  const floating = offscreen && (status.tone === "warn" || status.tone === "busy" || recent);
   return (
     <div>
+      {node}
       {organizerToken && (
         <div className="notice notice-info notice-row">
           <span>{t("This is what your guests see. To add your own times, go back to your organizer page.")}</span>
@@ -238,7 +273,7 @@ function Participate() {
           {datesLabel}
           {datesLabel ? " · " : ""}
           {t(respondedCount === 1 ? "1 person has responded" : "{n} people have responded", { n: respondedCount })}
-          {meta.deadline && (
+          {!closed && meta.deadline && (
             <>
               {" · "}
               <span className={deadlinePassed ? "deadline passed" : "deadline"}>
@@ -258,20 +293,20 @@ function Participate() {
           </span>
           <div className="locked-text">
             <div className="final-eyebrow">{t("The time is set")}</div>
-            {finalSessions.map((s) => (
+            {displaySessions.map((s) => (
               <div key={s.startMs} className="locked-title">
-                {formatRange(s.startMs, s.endMs, tz, meta.dateMode === "weekly")}
+                {formatRange(s.startMs, s.endMs, tz)}
               </div>
             ))}
             {participants.length > 1 && (
               <DayBand
                 compact
-                startMs={finalSessions[0].startMs}
+                startMs={displaySessions[0].startMs}
                 people={participants.map((p) => ({ id: p.id, name: p.codename, tz: p.tz }))}
               />
             )}
             <div className="locked-sub">
-              {finalTitle} · {t("in your timezone")}
+              {finalTitle} · {t("in your time zone")}
               {meta.dateMode === "weekly" ? ` · ${t("repeats every week")}` : ""}
               {meta.dateMode === "weekly" && meta.repeatEnd ? ` · ${repeatEndLabel(meta.repeatEnd)}` : ""}
             </div>
@@ -287,19 +322,20 @@ function Participate() {
             )}
           </div>
           <div className="btn-row final-actions">
-            {finalSessions.map((s, i) => (
+            {displaySessions.map((s, i) => (
               <a
                 key={s.startMs}
                 className="btn btn-on-dark"
                 href={googleCalendarLink(
                   finalTitle,
-                  toFirstWeek(meta, s.startMs),
-                  toFirstWeek(meta, s.endMs),
+                  s.startMs,
+                  s.endMs,
                   meta.organizerName
                     ? t("Scheduled with MeetSpan by {name}.", { name: meta.organizerName })
                     : t("Scheduled with MeetSpan."),
                   meta.dateMode === "weekly" ? weeklyRRule(meta) : undefined,
-                  meta.meetingLink
+                  meta.meetingLink,
+                  meta.organizerTz
                 )}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -312,7 +348,7 @@ function Participate() {
               <button
                 type="button"
                 className="btn btn-on-dark"
-                onClick={() => void addSessionsToCalendar(meta, finalTitle, finalSessions).catch(() => {})}
+                onClick={() => void addSessionsToCalendar(meta, finalTitle, finalSessions).catch(() => show(t("Couldn’t open Calendar. Try again.")))}
               >
                 <Icon name="calendar" /> {t("Add to Calendar")}
               </button>
@@ -337,23 +373,9 @@ function Participate() {
                 )
               }
             >
-              <Icon name="download" /> .ics
+              <Icon name="download" /> {t("Download .ics")}
             </button>
           </div>
-        </div>
-      )}
-
-      {justJoined && !closed && (
-        <div className="notice notice-ok joined-note" role="status">
-          <Confetti count={20} />
-          <Icon name="check" strokeWidth={2.6} />
-          <span>
-            <b>{t("You're in, {name}.", { name: codename.trim() })}</b>{" "}
-            {t("Your times save by themselves. Come back to this link any time to change them.")}
-          </span>
-          <button type="button" className="icon-btn icon-btn-quiet" aria-label={t("Dismiss")} onClick={() => setJustJoined(false)}>
-            <Icon name="x" size={14} />
-          </button>
         </div>
       )}
 
@@ -364,39 +386,58 @@ function Participate() {
       )}
 
       <div className="identity-bar">
-        <label className="inline-field">
-          <span>{t("Responding as")}</span>
-          <input
-            type="text"
-            value={codename}
-            placeholder={t("Your name")}
-            disabled={closed}
-            onChange={(e) => edit(setCodename)(e.target.value)}
-          />
-        </label>
-        <div className="inline-tz">
-          <TimezonePicker value={tz} onChange={edit(setTz)} label={t("Times shown in")} />
-        </div>
-        <label className="inline-field">
-          <span>{t("Email")}</span>
-          <input
-            type="email"
-            value={email}
-            placeholder={t("Optional, for the final time")}
-            disabled={closed}
-            onChange={(e) => edit(setEmail)(e.target.value)}
-          />
-        </label>
         {!closed && (
-          <div className={`save-pill ${status.tone}`} role="status">
-            <span className="dot" />
-            {status.text}
-            {saveState === "error" && (
-              <button type="button" className="link-btn" onClick={() => void save()}>
-                {t("Try again")}
-              </button>
-            )}
-          </div>
+          <label className="inline-field">
+            <span>{t("Name")}</span>
+            <input
+              ref={nameRef}
+              type="text"
+              value={codename}
+              placeholder={t("Name or nickname")}
+              autoComplete="nickname"
+              required
+              onChange={(e) => edit(setCodename)(e.target.value)}
+            />
+          </label>
+        )}
+        <div className="inline-tz">
+          <TimezonePicker value={tz} onChange={closed ? setTz : edit(setTz)} label={t("Times shown in")} />
+        </div>
+        {!closed && (
+          <>
+            <label className="inline-field email-field">
+              <span>{t("Email address")}</span>
+              <input
+                ref={emailRef}
+                type="email"
+                value={email}
+                placeholder={t("Optional")}
+                autoComplete="email"
+                aria-invalid={emailTouched && invalidEmail}
+                aria-describedby="email-help"
+                onBlur={() => setEmailTouched(true)}
+                onChange={(e) => { emailEdited.current = true; edit(setEmail)(e.target.value); }}
+              />
+              <small id="email-help" className={emailTouched && invalidEmail ? "error-text" : "muted"} aria-live="polite">
+                {emailTouched && invalidEmail ? t("Use name@example.com or leave blank.") : t("Only the organizer can see your email.")}
+              </small>
+            </label>
+            <div ref={saveSlot} className="save-slot">
+              <div className={`save-pill ${status.tone}${floating ? " floating" : ""}`} role="status">
+                <span className="dot" />
+                {dirty && hasAnswer && (invalidEmail || !codename.trim()) ? (
+                  <button type="button" className="link-btn" onClick={() => (invalidEmail ? emailRef : nameRef).current?.focus()}>
+                    {status.text}
+                  </button>
+                ) : status.text}
+                {saveState === "error" && !dirty && (
+                  <button type="button" className="link-btn" onClick={() => setDirty(true)}>
+                    {t("Try again")}
+                  </button>
+                )}
+              </div>
+            </div>
+          </>
         )}
       </div>
 
@@ -405,6 +446,7 @@ function Participate() {
           {!closed && (
             <div className="fill-box">
               <ScheduleFill
+                hideSetup
                 slots={meta.slots}
                 selected={selected}
                 maybe={maybe}
@@ -429,8 +471,18 @@ function Participate() {
               />
             </div>
           )}
+          {!closed && !hasTimes && (
+            <label className="no-times">
+              <input type="checkbox" checked={none} onChange={(e) => {
+                edit(setNone)(e.target.checked);
+                if (e.target.checked && !codename.trim()) nameRef.current?.focus();
+              }} />
+              <span>{t("None of these times work for me")}</span>
+            </label>
+          )}
           <AvailabilityBoard
             slots={meta.slots}
+            granularityMin={meta.granularityMin}
             tz={tz}
             weekdayOnly={meta.dateMode === "weekly"}
             selected={selected}
@@ -453,7 +505,7 @@ function Participate() {
         <aside className="poll-side">
           {focusMs !== null && (
             <div className="card side-card">
-              <div className="eyebrow">{t("Who's free")}</div>
+              <div className="eyebrow">{t("Who’s available")}</div>
               <div className="side-title">{formatSlot(focusMs, tz, meta.dateMode === "weekly")}</div>
               <div className="side-sub">
                 {t("{n} of {total} free", { n: everyone.filter((p) => p.slots.has(focusMs)).length, total: everyone.length })}
@@ -474,7 +526,7 @@ function Participate() {
                   const ifNeeded = !free && p.maybe.has(focusMs);
                   const local = DateTime.fromMillis(focusMs, { zone: p.tz });
                   const sameZone = p.tz === tz;
-                  const comfort = windowComfort(focusMs, focusMs + 30 * 60_000, p.tz);
+                  const comfort = windowComfort(focusMs, focusMs + meta.granularityMin * 60_000, p.tz);
                   return (
                     <li key={p.id}>
                       <span className="avatar" style={p.isMe ? { background: "var(--inverse)", color: "var(--on-inverse)" } : { background: avatarColor(p.id) }}>
@@ -484,8 +536,8 @@ function Participate() {
                         <span className="people-name">{p.name}</span>
                         <span className="people-sub">
                           {sameZone
-                            ? t("Same timezone as you")
-                            : t("{time} in {city}", { time: local.toFormat("h:mm a ccc"), city: tzInfo(p.tz).city })}
+                            ? t("Same time zone as you")
+                            : t("{time} in {city}", { time: local.toFormat("h:mm a ccc"), city: p.city })}
                           {comfort !== "day" && (
                             <span className={`comfort comfort-${comfort}`}>
                               {comfort === "night" && <Icon name="moon" size={12} />}
@@ -504,7 +556,7 @@ function Participate() {
             </div>
           )}
 
-          <div className="card side-card">
+          {finalSessions.length === 0 && <div className="card side-card">
             <div className="eyebrow">{t("Best 1-hour slot so far")}</div>
             {best ? (
               <>
@@ -519,7 +571,7 @@ function Participate() {
             ) : (
               <div className="side-sub">{t("No overlap yet. It shows up as people mark their times.")}</div>
             )}
-          </div>
+          </div>}
 
           <div className="card side-card">
             <div className="eyebrow">{t("Responded · {n}", { n: everyone.length })}</div>
@@ -533,7 +585,7 @@ function Participate() {
                       {initial(p.name)}
                     </span>
                     <span className="people-name people-main">{p.name}</span>
-                    <span className="people-sub">{tzInfo(p.tz).city}</span>
+                    <span className="people-sub">{p.city}</span>
                   </li>
                 ))}
               </ul>
