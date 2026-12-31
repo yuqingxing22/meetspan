@@ -1,4 +1,17 @@
+import type { Lang } from "../lib/i18n";
 import { canonicalTz, COMMON_TZS } from "../lib/slots";
+
+/** The offset has already been applied. Format a wall clock without
+ * constructing a date and converting its zone again for each visible row. */
+export function zoneClock(wallMinute: number, lang: Lang, use24h: boolean): string {
+  const minutes = ((wallMinute % 1440) + 1440) % 1440;
+  const hour = Math.floor(minutes / 60);
+  const mm = String(minutes % 60).padStart(2, "0");
+  if (use24h) return hour + ":" + mm;
+  const time = (hour % 12 || 12) + ":" + mm;
+  if (lang === "zh") return (hour < 12 ? "上午" : "下午") + time;
+  return time + (hour < 12 ? " AM" : " PM");
+}
 
 /** A city appears once, even when a device and a recent pick use different aliases. */
 export function zoneShortcuts(device: string, recent: string[]) {
@@ -73,8 +86,12 @@ export function positionZoneMenu(input: HTMLInputElement, list: HTMLUListElement
     reveal = true;
     scroll();
   }
+  // Measure the anchor before laying out any options. The first paint then
+  // uses the final side and max height even when we reveal a scrolled field.
+  list.hidden = true;
   reveal = true;
   place();
+  list.hidden = false;
   window.addEventListener("resize", resize);
   window.addEventListener("scroll", scroll);
   modal?.addEventListener("scroll", scroll);

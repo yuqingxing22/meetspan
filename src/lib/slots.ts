@@ -535,12 +535,14 @@ function matchTerms(info: TzInfo, terms: ReturnType<typeof searchTerms>): number
       score += 2; // still typing an offset: keep everything for now
       continue;
     }
+    // All labels, aliases and abbreviations are in the normalized search text.
+    // Reject misses with one string scan before ranking individual names.
+    if (!info.search.includes(term)) return null;
     if (info.names.includes(term)) continue;
     // "CST" is Mexico City's code too, but people typing it mean Chicago or China.
     if (info.abbrName === term) score += 0.5;
     else if (info.names.some((n) => n.startsWith(term))) score += 1;
-    else if (info.search.includes(term)) score += 2;
-    else return null;
+    else score += 2;
   }
   return score;
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { canonicalTz, earlyCityMatches, tzInfo } from "../lib/slots";
-import { menuPosition, zoneShortcuts } from "./zoneMenu";
+import { menuPosition, zoneClock, zoneShortcuts } from "./zoneMenu";
 
 describe("time zone shortcuts", () => {
   it("finds cities and bilingual aliases before the offset index is ready", () => {
@@ -40,5 +40,21 @@ describe("time zone menu placement", () => {
   });
   it("fits the visible gap between the field and the keyboard after a resize", () => {
     expect(menuPosition({ top: 87, bottom: 133 }, 63, 245)).toEqual({ up: false, height: 106 });
+  });
+});
+
+describe("local clocks in the time zone menu", () => {
+  it("keeps minute precision across midnight and fractional offsets", () => {
+    expect(zoneClock(-15, "zh", true)).toBe("23:45");
+    expect(zoneClock(1440 + 8, "en", true)).toBe("0:08");
+    expect(zoneClock(345, "en", true)).toBe("5:45");
+  });
+
+  it("honors both 12-hour formats at midnight, noon and after noon", () => {
+    expect(zoneClock(0, "en", false)).toBe("12:00 AM");
+    expect(zoneClock(720, "en", false)).toBe("12:00 PM");
+    expect(zoneClock(1441, "zh", false)).toBe("上午12:01");
+    expect(zoneClock(720, "zh", false)).toBe("下午12:00");
+    expect(zoneClock(785, "zh", false)).toBe("下午1:05");
   });
 });

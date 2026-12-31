@@ -1,4 +1,5 @@
-import { useId, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useId, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { DateTime } from "luxon";
 import {
   COMMON_TZS,
@@ -14,10 +15,10 @@ import {
 } from "../lib/slots";
 import { listRecentTzs, rememberTz } from "../lib/recentZones";
 import Icon from "./Icon";
-import { positionZoneMenu, zoneShortcuts } from "./zoneMenu";
+import { positionZoneMenu, zoneClock, zoneShortcuts } from "./zoneMenu";
 import { getLang, t, uses24h } from "../lib/i18n";
 
-const FIRST_PAGE = 12;
+const FIRST_PAGE = 9;
 const BATCH = 40;
 const EMPTY: TzGroup[] = [];
 let lastIndex: { key: string; groups: TzGroup[] } | undefined;
@@ -49,26 +50,40 @@ function useZoneIndex(lang: string, minute: number, open: boolean) {
       return;
     }
     const ref = DateTime.now();
-    const names = allTzNames();
+    // Keep enumeration off the focus event.
+    let names: string[] | undefined;
     const ready = warmShortcuts(key);
     const zones: TzInfo[] = [];
-    let timer: number;
+    // Yield to input and painting between short slices. Chaining timers adds
+    // a minimum delay to every slice, especially on a cold offset search.
+    const channel = new MessageChannel();
+    const close = () => {
+      channel.port1.close();
+      channel.port2.close();
+    };
     function batch() {
-      const end = performance.now() + 3;
+      names ??= allTzNames();
+      const end = performance.now() + 2;
       while (zones.length < names.length && performance.now() < end) {
         const id = names[zones.length];
         // Keep the runtime's spelling so legacy names remain searchable.
         zones.push(ready.get(id) ?? tzInfo(id, ref));
       }
       if (zones.length < names.length) {
-        timer = window.setTimeout(batch, 0);
+        channel.port2.postMessage(null);
       } else {
+        close();
         lastIndex = { key, groups: groupZoneInfo(zones) };
         setIndex(lastIndex);
       }
     }
-    timer = window.setTimeout(batch, 20);
-    return () => window.clearTimeout(timer);
+    channel.port1.onmessage = batch;
+    // Leave the first frames for the menu and the first keystroke.
+    const timer = window.setTimeout(batch, 40);
+    return () => {
+      window.clearTimeout(timer);
+      close();
+    };
   }, [key, open]);
   return open && index?.key === key ? index.groups : EMPTY;
 }
@@ -87,6 +102,39 @@ interface Props {
 type Row =
   | { kind: "header"; key: string; label: string }
   | { kind: "option"; key: string; info: TzInfo };
+
+// Moving the highlight on a long list only changes the previous and next rows.
+const ZoneOption = memo(function ZoneOption({ info, id, index, active, selected, time, onChoose, onHover }: {
+  info: TzInfo;
+  id: string;
+  index: number;
+  active: boolean;
+  selected: boolean;
+  time: string;
+  onChoose: (id: string) => void;
+  onHover: (index: number) => void;
+}) {
+  return (
+    <li
+      id={id}
+      role="option"
+      aria-selected={selected}
+      className={"tz-opt" + (active ? " active" : "") + (selected ? " sel" : "")}
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={() => onChoose(info.tz)}
+      onMouseMove={active ? undefined : () => onHover(index)}
+    >
+      <span className="tz-city">
+        {info.city}{" "}
+        <span className="tz-abbr">({info.abbr})</span>
+      </span>
+      <span className="tz-right">
+        <span className="tz-now">{time}</span>
+        <span className="tz-off">{info.offsetLabel}</span>
+      </span>
+    </li>
+  );
+});
 
 /**
  * Searchable timezone picker. With no query it lists this device's zone, the
@@ -108,6 +156,7 @@ export default function TimezonePicker({ value, onChange, label, placeholder, id
   const listRef = useRef<HTMLUListElement>(null);
 
   const keyboardMove = useRef(false);
+  const scrolled = useRef(false);
   const [limit, setLimit] = useState(FIRST_PAGE);
   const minute = Math.floor(Date.now() / 60000);
   const index = useZoneIndex(lang, minute, open);
@@ -153,7 +202,7 @@ export default function TimezonePicker({ value, onChange, label, placeholder, id
         ? searchTimeZones(zones, query)
         : earlyCityMatches(query, quick);
       for (const info of results)
-        out.push({ kind: "option", key: `hit:${info.key}`, info });
+        out.push({ kind: "option", key: info.key, info });
       return out;
     }
     for (const { label, ids } of sections) {
@@ -194,7 +243,7 @@ export default function TimezonePicker({ value, onChange, label, placeholder, id
       if (label === undefined) {
         const wallMinute = minute + offset;
         const days = Math.floor(wallMinute / 1440) - localDay;
-        const time = DateTime.fromMillis(wallMinute * 60000, { zone: "utc" }).toFormat("h:mm a");
+        const time = zoneClock(wallMinute, lang, clock);
         label = time + (days > 0 ? ` +${days}` : days < 0 ? ` −${-days}` : "");
         labels.set(offset, label);
       }
@@ -204,6 +253,7 @@ export default function TimezonePicker({ value, onChange, label, placeholder, id
   useEffect(() => {
     if (!open) {
       setLimit(FIRST_PAGE);
+      scrolled.current = false;
       setActive(0);
       keyboardMove.current = false;
     }
@@ -245,14 +295,19 @@ export default function TimezonePicker({ value, onChange, label, placeholder, id
     };
   }, [open]);
 
-  function choose(tz: string) {
+  const hover = useCallback((row: number) => {
+    keyboardMove.current = false;
+    setActive(optionIdxs.indexOf(row));
+  }, [optionIdxs]);
+
+  const choose = useCallback((tz: string) => {
     rememberTz(tz);
     onChange(tz);
     setQuery("");
     setActive(0);
     setOpen(false);
     inputRef.current?.blur();
-  }
+  }, [onChange]);
 
   function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
     if (e.nativeEvent.isComposing) return;
@@ -310,15 +365,20 @@ export default function TimezonePicker({ value, onChange, label, placeholder, id
           placeholder={open ? t("City or UTC offset") : shown || placeholder || t("Choose a time zone")}
           onClick={() => setOpen(true)}
           onFocus={() => {
-            setOpen(true);
-            setActive(0);
+            // Commit the input's empty search value, ARIA target and menu
+            // placement before the browser handles typing or a paste.
+            if (!open) flushSync(() => setOpen(true));
           }}
           onChange={(e) => {
             keyboardMove.current = false;
             setQuery(e.target.value);
             // Don't mount hundreds of rows when clearing a deep search.
             setLimit(FIRST_PAGE);
-            if (listRef.current) listRef.current.scrollTop = 0;
+            // Setting scrollTop can force layout even when it's already zero.
+            if (scrolled.current && listRef.current) {
+              listRef.current.scrollTop = 0;
+              scrolled.current = false;
+            }
             setOpen(true);
             setActive(0);
           }}
@@ -333,41 +393,27 @@ export default function TimezonePicker({ value, onChange, label, placeholder, id
             aria-busy={!index.length}
             onScroll={(e) => {
               const el = e.currentTarget;
+              scrolled.current = el.scrollTop !== 0;
               if (el.scrollHeight - el.scrollTop - el.clientHeight < 240 && limit < rows.length)
                 setLimit((n) => n + BATCH);
             }}>
-            {rows.slice(0, Math.max(limit, (optionIdxs[active] ?? 0) + 8)).map((row, i) =>
+            {rows.slice(0, Math.max(limit, (optionIdxs[active] ?? 0) + 5)).map((row, i) =>
               row.kind === "header" ? (
                 <li key={row.key} className="tz-group" role="presentation">
                   {t(row.label)}
                 </li>
               ) : (
-                <li
+                <ZoneOption
                   key={row.key}
-                  role="option"
                   id={`${listId}-${i}`}
-                  aria-selected={row.info.key === selected?.key}
-                  className={
-                    "tz-opt" +
-                    (i === optionIdxs[active] ? " active" : "") +
-                    (row.info.key === selected?.key ? " sel" : "")
-                  }
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => choose(row.info.tz)}
-                  onMouseMove={() => {
-                    keyboardMove.current = false;
-                    if (optionIdxs[active] !== i) setActive(optionIdxs.indexOf(i));
-                  }}
-                >
-                  <span className="tz-city">
-                    {row.info.city}{" "}
-                    <span className="tz-abbr">({row.info.abbr})</span>
-                  </span>
-                  <span className="tz-right">
-                    <span className="tz-now">{timeLabels(row.info.offsetMin)}</span>
-                    <span className="tz-off">{row.info.offsetLabel}</span>
-                  </span>
-                </li>
+                  info={row.info}
+                  index={i}
+                  active={i === optionIdxs[active]}
+                  selected={row.info.key === selected?.key}
+                  time={timeLabels(row.info.offsetMin)}
+                  onChoose={choose}
+                  onHover={hover}
+                />
               )
             )}
             {!index.length && !rows.length && <li className="tz-empty" role="status">{t("Loading…")}</li>}
