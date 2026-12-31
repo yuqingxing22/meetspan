@@ -19,6 +19,7 @@ describe("page render smoke tests", () => {
     (lang, label) => {
       const html = withLang(lang, () => renderToString(<LandingCopy />));
       expect(html).toContain('href="#/new"');
+      expect(html).toContain('href="#/new?tour=1"');
       expect(html).toContain(label);
       expect(html).toContain("<h1");
     }

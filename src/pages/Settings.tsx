@@ -23,7 +23,6 @@ import { googleFirstName, useUser } from "../lib/useUser";
 import { useToast } from "../lib/useToast";
 import { isFirebaseConfigured, signInWithGoogle } from "../firebase";
 import { t, useLang } from "../lib/i18n";
-import { startTour } from "../components/Tour";
 import { canSignIn, isNative } from "../lib/native";
 import AccountCard from "../components/AccountCard";
 
@@ -113,7 +112,6 @@ function Preferences() {
   const prefs = usePrefs();
   const [lang, setLang] = useLang();
   const user = useUser();
-  const nav = useNavigate();
   const signedIn = !!user && !user.isAnonymous;
 
   return (
@@ -300,16 +298,9 @@ function Preferences() {
       <section className="card settings-card">
         <h2>{t("Help and sync")}</h2>
         <Row id="tour-label" label={t("Tutorial")} note={t("A short walk through the create page.")}>
-          <button
-            type="button"
-            className="btn btn-sm"
-            onClick={() => {
-              nav("/new");
-              startTour();
-            }}
-          >
+          <Link className="btn btn-sm" to="/new?tour=1">
             <Icon name="help" /> {t("Show the tutorial")}
-          </button>
+          </Link>
         </Row>
         <Row id="reset-label" label={t("Reset")} note={t("Light or dark, theme color, text size, time format and week start go back to the defaults.")}>
           <button

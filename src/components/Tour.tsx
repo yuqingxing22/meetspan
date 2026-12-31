@@ -1,14 +1,6 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { t } from "../lib/i18n";
-
-/** Fired on window to start the tutorial (the app shell listens, on the create page). */
-export const TOUR_EVENT = "meetspan:tour";
-
-export function startTour(): void {
-  // After navigation, so the create page has rendered its targets.
-  window.setTimeout(() => window.dispatchEvent(new Event(TOUR_EVENT)), 50);
-}
 
 interface Step {
   /** `data-tour` value of the element to point at. Steps whose target isn't on the page are skipped. */
@@ -93,7 +85,12 @@ function padded(el: Element): Rect {
  * from one target to the next with an ease-in-out curve.
  */
 export default function Tour({ onClose }: { onClose: () => void }) {
-  const steps = useMemo(() => STEPS.filter((s) => targetOf(s)), []);
+  const [steps, setSteps] = useState<Step[]>([]);
+  // The form shares our Suspense boundary. Only measure after its DOM is mounted,
+  // even if a slow request delayed the route or the visitor opened a direct link.
+  useLayoutEffect(() => {
+    setSteps(STEPS.filter((s) => targetOf(s)));
+  }, []);
   const [i, setI] = useState(0);
   const step = steps[i];
   const spotRef = useRef<HTMLDivElement>(null);
@@ -117,7 +114,7 @@ export default function Tour({ onClose }: { onClose: () => void }) {
 
     if (el.closest(".topbar, .tabbar")) {
       // The top bar and tab bar never scroll away.
-      placement.current = "below";
+      placement.current = el.closest(".tabbar") ? "above" : "below";
       glide(padded(el), window.scrollY);
       return;
     }
@@ -144,10 +141,15 @@ export default function Tour({ onClose }: { onClose: () => void }) {
     else placement.current = finalTop + landed.height + GAP + popH <= vh - EDGE ? "below" : "above";
   }, [step]);
 
-  // Follow the target every frame.
-  useEffect(() => {
+  // Follow a moving target, but leave the frame loop idle while people read.
+  useLayoutEffect(() => {
+    if (!step) return;
     let raf = 0;
+    const schedule = () => {
+      if (!raf) raf = requestAnimationFrame(frame);
+    };
     const frame = (now: number) => {
+      raf = 0;
       const el = targetOf(step);
       const spot = spotRef.current;
       const pop = popRef.current;
@@ -186,11 +188,24 @@ export default function Tour({ onClose }: { onClose: () => void }) {
         top = Math.max(EDGE, Math.min(top, vh - h - EDGE));
         pop.style.width = `${w}px`;
         pop.style.transform = `translate(${left}px, ${top}px)`;
+        if (move.current) schedule();
       }
-      raf = requestAnimationFrame(frame);
     };
-    raf = requestAnimationFrame(frame);
-    return () => cancelAnimationFrame(raf);
+    const observer = new ResizeObserver(schedule);
+    const target = targetOf(step);
+    if (target) observer.observe(target);
+    if (popRef.current) observer.observe(popRef.current);
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    document.addEventListener("animationend", schedule);
+    schedule();
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+      document.removeEventListener("animationend", schedule);
+      cancelAnimationFrame(raf);
+    };
   }, [step]);
 
   useEffect(() => {

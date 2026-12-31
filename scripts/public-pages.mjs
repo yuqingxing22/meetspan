@@ -36,8 +36,10 @@ const vite = await createServer({configFile:false, appType:"custom", esbuild:{js
   server:{middlewareMode:true, hmr:false, ws:false, watch:null}, optimizeDeps:{noDiscovery:true}});
 try {
   const { withLang } = await vite.ssrLoadModule("/src/lib/i18n.ts");
-  const { default: LandingCopy } = await vite.ssrLoadModule("/src/components/LandingCopy.tsx");
-  const intro = (locale) => withLang(locale, () => renderToStaticMarkup(createElement(LandingCopy)));
+  const { default: LandingCopy, LandingPreview } = await vite.ssrLoadModule("/src/components/LandingCopy.tsx");
+  const intro = (locale) => withLang(locale, () =>
+    renderToStaticMarkup(createElement(LandingCopy)) + renderToStaticMarkup(createElement(LandingPreview))
+  );
   for (const [name, enTitle, zhTitle, enDesc, zhDesc] of pages) {
     const component = name && (await vite.ssrLoadModule("/src/pages/"+name+".tsx")).default;
     for (const zh of [false,true]) {
@@ -73,7 +75,7 @@ try {
         const noScript = zh ? "请启用 JavaScript 以创建排期或回复邀请。" :
           "Enable JavaScript to create a poll or respond to an invitation.";
         content = '<div class="landing"><section class="landing-hero">'+intro(zh ? "zh" : "en")+'</section></div>'+
-          '<noscript><style>.landing-cta{display:none}</style><p>'+noScript+'</p></noscript>';
+          '<noscript><style>.landing-cta,.hero-pending{display:none}</style><p>'+noScript+'</p></noscript>';
       }
       let body = '<div class="app">'+head+'<main class="content">'+content+footer+'</main></div>';
       if (!name) {
@@ -101,7 +103,7 @@ try {
             // The interactive footer appears below the time preview and steps.
             main.querySelector('.landing').style.minHeight = '90vh';
             const alternate = document.getElementById('intro-zh');
-            if (zh && alternate) main.querySelector('.landing-copy').replaceWith(alternate.content);
+            if (zh && alternate) main.querySelector('.landing-hero').replaceChildren(alternate.content);
           }
         })();</script>`;
       }

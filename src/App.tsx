@@ -1,10 +1,10 @@
 import { useAccountKey } from "./lib/accountStorage";
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { isFirebaseConfigured } from "./firebase";
 import AccountMenu from "./components/AccountMenu";
 import Icon from "./components/Icon";
-import Tour, { TOUR_EVENT, startTour } from "./components/Tour";
+import Tour from "./components/Tour";
 import { resolvedTheme, setPrefs, usePrefs } from "./lib/prefs";
 import { startPrefsSync } from "./lib/prefsSync";
 import { startNative } from "./lib/nativeInit";
@@ -16,12 +16,12 @@ import markUrl from "./assets/meetspan-mark.svg";
 const CREATE_PATH = "/new";
 
 export default function App() {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const nav = useNavigate();
   const account = useAccountKey(pathname === CREATE_PATH);
   const [lang, setLang] = useLang();
   const { theme } = usePrefs();
-  const [touring, setTouring] = useState(false);
+  const touring = pathname === CREATE_PATH && new URLSearchParams(search).get("tour") === "1";
   const dark = resolvedTheme() === "dark";
 
   useEffect(() => startPrefsSync(), []);
@@ -50,23 +50,18 @@ export default function App() {
     };
   }, [pathname]);
 
-  useEffect(() => {
-    const onTour = () => setTouring(true);
-    window.addEventListener(TOUR_EVENT, onTour);
-    return () => window.removeEventListener(TOUR_EVENT, onTour);
-  }, []);
-  useEffect(() => {
-    if (pathname !== CREATE_PATH) setTouring(false);
-  }, [pathname]);
-
   // A new page starts at the top (the router keeps the old scroll position).
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [pathname]);
 
-  function tutorial() {
-    if (pathname !== CREATE_PATH) nav(CREATE_PATH);
-    startTour();
+  function toggleTutorial(open: boolean) {
+    // Preserve the current form (including a copied poll) when toggling help.
+    const onCreate = pathname === CREATE_PATH;
+    const params = new URLSearchParams(onCreate ? search : "");
+    if (open) params.set("tour", "1");
+    else params.delete("tour");
+    nav({ pathname: CREATE_PATH, search: params.toString() }, { replace: onCreate });
   }
 
   useEffect(() => {
@@ -153,7 +148,7 @@ export default function App() {
             className="btn btn-sm icon-only desktop-only"
             aria-label={t("Tutorial")}
             title={t("Tutorial")}
-            onClick={tutorial}
+            onClick={() => toggleTutorial(true)}
           >
             <Icon name="help" />
           </button>
@@ -180,7 +175,7 @@ export default function App() {
         <div className={pathname === "/" ? "page-home" : "page-enter"} key={account + ":" + pathname}>
           <Suspense fallback={<p className="muted" role="status">{t("Loading…")}</p>}>
             <Outlet />
-            {touring && pathname === CREATE_PATH && <Tour onClose={() => setTouring(false)} />}
+            {touring && <Tour onClose={() => toggleTutorial(false)} />}
           </Suspense>
         </div>
       </main>

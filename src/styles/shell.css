@@ -708,6 +708,22 @@ textarea {
   .heroband-head { flex-wrap: wrap; }
 }
 
+/* Before the local clock is ready, reserve the same rows as the live preview. */
+.hero-pending .heroband-time { height: 44px; }
+.hero-pending .heroband-axis { height: 64px; opacity: 0.55; }
+.hero-pending span {
+  display: block;
+  background: var(--surface-3);
+  border-radius: 8px;
+}
+.hero-pending .heroband-time span { width: 30%; height: 28px; }
+.hero-pending li span:first-child { width: 24px; height: 24px; border-radius: 50%; }
+.hero-pending li span:nth-child(2) { width: 34%; height: 12px; }
+.hero-pending li span:last-child { width: 16%; height: 12px; margin-left: auto; }
+@container (max-width: 365px) {
+  .hero-pending .heroband-people li { min-height: 51px; }
+}
+
 /* How it works */
 .steps {
   display: grid;

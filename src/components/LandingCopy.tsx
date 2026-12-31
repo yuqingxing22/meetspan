@@ -22,10 +22,34 @@ export default function LandingCopy({ children }: { children?: ReactNode }) {
       </p>
       <div className="landing-cta">
         {children ?? (
-          <a href="#/new" className="btn btn-primary btn-xl">
-            {t("Create a poll")} <Icon name="arrowRight" size={18} />
-          </a>
+          <>
+            <a href="#/new" className="btn btn-primary btn-xl">
+              {t("Create a poll")} <Icon name="arrowRight" size={18} />
+            </a>
+            <a href="#/new?tour=1" className="btn btn-ghost btn-xl">
+              <Icon name="help" size={18} /> {t("Take a tour")}
+            </a>
+          </>
         )}
+      </div>
+    </div>
+  );
+}
+
+/** Static home page only. Reserve the preview's space without guessing a visitor's clock. */
+export function LandingPreview() {
+  return (
+    <div className="landing-demo" aria-hidden="true">
+      <div className="card heroband hero-pending">
+        <div className="heroband-head">
+          <h2><Icon name="globe" size={17} />{t("Time zone preview")}</h2>
+        </div>
+        <div className="heroband-time"><span /></div>
+        <div className="heroband-axis"><div className="dayband"><div className="dayband-track" /></div></div>
+        <p className="heroband-guide">{t("Loading…")}</p>
+        <ul className="heroband-people">
+          {[0, 1, 2].map((n) => <li key={n}><span /><span /><span /></li>)}
+        </ul>
       </div>
     </div>
   );

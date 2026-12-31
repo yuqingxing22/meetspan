@@ -3944,7 +3944,7 @@ html[data-textsize="xl"] .app {
     opacity: 0;
   }
 }
-/* Placed with transform every frame by Tour.tsx; starts off-screen until measured. */
+/* The tour positions its overlay once the target is measured. */
 .tour-spot {
   position: fixed;
   top: 0;
@@ -3963,6 +3963,10 @@ html[data-textsize="xl"] .app {
   top: 0;
   left: 0;
   width: 320px;
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   transform: translate(-9999px, 0);
   will-change: transform;
   padding: 16px 18px 14px;

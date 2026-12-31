@@ -4,7 +4,6 @@ import { DateTime } from "luxon";
 import DayBand from "../components/DayBand";
 import HeroBand from "../components/HeroBand";
 import Icon from "../components/Icon";
-import { startTour } from "../components/Tour";
 import { avatarColor, initial } from "../lib/avatar";
 import { sessionInFirstWeek } from "../lib/repeat";
 import { finalizedSessions } from "../lib/finalized";
@@ -29,7 +28,6 @@ export default function Home() {
 }
 
 function Landing() {
-  const nav = useNavigate();
   return (
     <div className="landing">
       <section className="landing-hero">
@@ -37,16 +35,9 @@ function Landing() {
           <Link to="/new" className="btn btn-primary btn-xl" onClick={tap}>
             {t("Create a poll")} <Icon name="arrowRight" size={18} />
           </Link>
-          <button
-            type="button"
-            className="btn btn-ghost btn-xl"
-            onClick={() => {
-              nav("/new");
-              startTour();
-            }}
-          >
+          <Link to="/new?tour=1" className="btn btn-ghost btn-xl">
             <Icon name="help" size={18} /> {t("Take a tour")}
-          </button>
+          </Link>
         </LandingCopy>
         <div className="landing-demo">
           <HeroBand />
