@@ -248,17 +248,17 @@ function Preferences() {
             ))}
           </div>
         </Row>
-        <Row id="tz-label" label={t("Time zone for new polls")} note={t("MeetSpan fills this in with the time zone you picked last.")}>
+        <Row id="tz-label" label={t("Default time zone")} note={t("New polls use the time zone you last selected.")}>
           <div className="settings-tz">
             <TimezonePicker
               id="settings-tz"
               labelledBy="tz-label"
               value={prefs.tz}
               onChange={(tz) => setPrefs({ tz })}
-              placeholder={t("Not set: new polls start with this device's time zone")}
+              placeholder={t("Device time zone")}
             />
             {prefs.tz && (
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPrefs({ tz: "" })}>
+              <button type="button" className="btn btn-ghost btn-sm" aria-label={t("Clear selection and use the device time zone")} onClick={() => setPrefs({ tz: "" })}>
                 {t("Clear")}
               </button>
             )}
