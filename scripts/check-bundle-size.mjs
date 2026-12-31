@@ -10,7 +10,9 @@ const initial = new Set();
 for (const [tag] of html.matchAll(/<(?:script|link)\b[^>]*>/gi)) {
   if (!/\b(?:type="module"|rel="modulepreload")/.test(tag)) continue;
   const src = tag.match(/\b(?:src|href)="([^"]+\.js)"/)?.[1];
-  if (src) initial.add(new URL(src, dist).href);
+  // The public-page generator rewrites Vite's ./assets/... to /assets/...
+  // for nested language routes. Both refer to files under dist.
+  if (src) initial.add(new URL(src.replace(/^\/assets\//, "assets/"), dist).href);
 }
 if (!initial.size) throw new Error("No module scripts found in dist/index.html");
 
