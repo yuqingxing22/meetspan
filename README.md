@@ -152,3 +152,7 @@ src/
   pages/                 Home (your polls / landing), Create, Participate, Organizer, Settings
   components/            AvailabilityGrid, AvailabilityBoard, Heatmap, TimezonePicker, ResultPanel, EmailModal
 ```
+
+### Public search pages
+
+The production web build renders two home pages and both language versions of FAQ, About, Support, Privacy and Terms. Edit the existing React pages to change their body copy and edit the bilingual titles and summaries in scripts/public-pages.mjs. The sitemap uses that fixed list. Never add invitation or organizer URLs, private settings, tokens or poll data. Existing hash links still open the app. The native build skips the static document generator.
