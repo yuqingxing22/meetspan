@@ -263,6 +263,7 @@ export const ZH: Record<string, string> = {
   "Undo": "撤销",
   "Replaces what's marked here with your usual times.": "会用你的常用时间替换这里已标记的内容。",
   "Edit schedule": "编辑常用时间",
+  "City or UTC offset": "搜索城市或 UTC 时差",
   "No matching time zone": "没有匹配的时区",
   "Your polls": "我的排期",
   "Untitled poll": "未命名排期",

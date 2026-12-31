@@ -7,7 +7,7 @@
 // The icon is the white mark on the brand indigo, with a faint dawn glow in
 // one corner (the app's "daylight" look). The App Store wants a square PNG
 // with no transparency and no rounded corners; iOS rounds them itself.
-import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { copyFileSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import sharp from "sharp";
 
 const mark = readFileSync(new URL("../src/assets/meetspan-mark.svg", import.meta.url), "utf8");
@@ -55,6 +55,22 @@ const svg = (size, body) =>
 
 mkdirSync(new URL("../resources/", import.meta.url), { recursive: true });
 const out = (name) => new URL(`../resources/${name}`, import.meta.url);
+
+// The launch mark needs sharp edges. The gradient behind it only needs a
+// small texture regardless of screen scale. Keep the original artwork in
+// resources/ for other targets, outside the compiled iOS asset catalog.
+if (process.argv.includes("--ios")) {
+  const catalog = (name) => new URL(`../ios/App/App/Assets.xcassets/${name}`, import.meta.url);
+  copyFileSync(out("icon-only.png"), catalog("AppIcon.appiconset/AppIcon-512@2x.png"));
+  copyFileSync(out("icon-foreground.png"), catalog("LaunchMark.imageset/mark.png"));
+  for (const mode of ["light", "dark"]) {
+    const size = 256;
+    const source = svg(size, background(size, { dark: mode === "dark" }));
+    const png = await sharp(Buffer.from(source)).removeAlpha().png().toBuffer();
+    writeFileSync(catalog(`Splash.imageset/${mode}.png`), png);
+  }
+  process.exit(0);
+}
 
 const jobs = [
   ["icon-only.png", svg(1024, background(1024) + markLayer(1024, 0.62))],

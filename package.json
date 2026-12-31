@@ -11,7 +11,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "ios:assets": "capacitor-assets generate --ios --assetPath resources",
+    "ios:assets": "node scripts/generate-app-icon.mjs --ios",
     "ios:sync": "tsc -b && vite build --mode ios && cap sync ios",
     "ios:open": "cap open ios",
     "ios:dev": "CAP_DEV_URL=http://localhost:5173 cap sync ios"

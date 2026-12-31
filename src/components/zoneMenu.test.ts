@@ -1,0 +1,44 @@
+import { describe, expect, it } from "vitest";
+import { canonicalTz, earlyCityMatches, tzInfo } from "../lib/slots";
+import { menuPosition, zoneShortcuts } from "./zoneMenu";
+
+describe("time zone shortcuts", () => {
+  it("finds cities and bilingual aliases before the offset index is ready", () => {
+    const ready = new Map([["Europe/London", tzInfo("Europe/London")]]);
+    expect(earlyCityMatches("Auck", ready)[0].key).toBe("Pacific/Auckland");
+    expect(earlyCityMatches("tok", ready)[0].key).toBe("Asia/Tokyo");
+    expect(earlyCityMatches("北京", ready)[0].key).toBe("Asia/Shanghai");
+    expect(earlyCityMatches("sao paulo", ready)[0].key).toBe("America/Sao_Paulo");
+    expect(earlyCityMatches("London", ready)).toEqual([...ready.values()]);
+    expect(earlyCityMatches("UTC+05:45", ready)).toEqual([]);
+    expect(ready.size).toBe(1);
+  });
+  it("keeps the device first and preserves recent order without repeating common cities", () => {
+    const { sections, seen } = zoneShortcuts("America/Los_Angeles", [
+      "Europe/London", "America/Los_Angeles", "Pacific/Auckland", "Europe/London",
+    ]);
+    expect(sections[0].ids).toEqual(["America/Los_Angeles"]);
+    expect(sections[1].ids).toEqual(["Europe/London", "Pacific/Auckland"]);
+    expect(sections[2].ids).toContain("Asia/Tokyo");
+    expect(sections.flatMap((s) => s.ids)).toHaveLength(seen.size);
+  });
+
+  it("counts legacy spellings as the same city, keeping the device's ID", () => {
+    const { sections, seen } = zoneShortcuts("Asia/Calcutta", ["Asia/Kolkata", "Etc/UTC"]);
+    expect(sections[0].ids).toEqual(["Asia/Calcutta"]);
+    expect(sections[1].ids).toEqual(["Etc/UTC"]);
+    expect(sections.flatMap((s) => s.ids.map(canonicalTz))).toEqual([...seen]);
+  });
+});
+
+describe("time zone menu placement", () => {
+  it("prefers the bottom if the entire menu fits", () => {
+    expect(menuPosition({ top: 505, bottom: 550 }, 60, 900)).toEqual({ up: false, height: 300 });
+  });
+  it("opens above a field close to the bottom tabs", () => {
+    expect(menuPosition({ top: 259, bottom: 305 }, 63, 498)).toEqual({ up: true, height: 190 });
+  });
+  it("fits the visible gap between the field and the keyboard after a resize", () => {
+    expect(menuPosition({ top: 87, bottom: 133 }, 63, 245)).toEqual({ up: false, height: 106 });
+  });
+});

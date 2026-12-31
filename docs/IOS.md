@@ -34,10 +34,11 @@ App Review requires Sign in with Apple wherever Google sign-in is offered, and i
 npm run ios:sync    # build the web app with .env.ios and copy it into the Xcode project
 npm run ios:open    # open the project in Xcode
 npm run ios:dev     # point the simulator at the local dev server (run `npm run dev` too); undo with ios:sync
-npm run ios:assets  # regenerate icon and splash sizes from resources/
+npm run ios:assets  # sync the icon, launch mark and light/dark gradients into Xcode
 ```
 
 `node scripts/generate-app-icon.mjs` rebuilds `resources/` from the logo. Run it only when the logo changes.
+The iOS launch storyboard centers the transparent foreground over a small, stretchable gradient. Keep the full-size splash sources in `resources/` only.
 
 After any change to the web code, run `npm run ios:sync` before archiving, or the app ships the old pages.
 

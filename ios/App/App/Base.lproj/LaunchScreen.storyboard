@@ -12,11 +12,28 @@
         <scene sceneID="EHf-IW-A2E">
             <objects>
                 <viewController id="01J-lp-oVM" sceneMemberID="viewController">
-                    <imageView key="view" userInteractionEnabled="NO" contentMode="scaleAspectFill" horizontalHuggingPriority="251" verticalHuggingPriority="251" image="Splash" id="snD-IY-ifK">
+                    <view key="view" userInteractionEnabled="NO" contentMode="scaleToFill" id="snD-IY-ifK">
                         <rect key="frame" x="0.0" y="0.0" width="375" height="667"/>
-                        <autoresizingMask key="autoresizingMask"/>
+                        <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+                        <subviews>
+                            <imageView userInteractionEnabled="NO" clipsSubviews="YES" contentMode="scaleAspectFill" image="Splash" id="lGB-2a-kr9">
+                                <rect key="frame" x="0.0" y="0.0" width="375" height="667"/>
+                                <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+                            </imageView>
+                            <imageView userInteractionEnabled="NO" contentMode="scaleAspectFit" image="LaunchMark" translatesAutoresizingMaskIntoConstraints="NO" id="XWt-mf-UW8">
+                                <rect key="frame" x="80.75" y="226.75" width="213.5" height="213.5"/>
+                            </imageView>
+                        </subviews>
                         <color key="backgroundColor" systemColor="systemBackgroundColor"/>
-                    </imageView>
+                        <constraints>
+                            <constraint firstItem="XWt-mf-UW8" firstAttribute="centerX" secondItem="snD-IY-ifK" secondAttribute="centerX" id="buJ-j5-cg0"/>
+                            <constraint firstItem="XWt-mf-UW8" firstAttribute="centerY" secondItem="snD-IY-ifK" secondAttribute="centerY" id="q36-3T-rZ0"/>
+                            <constraint firstItem="XWt-mf-UW8" firstAttribute="height" secondItem="XWt-mf-UW8" secondAttribute="width" id="F6p-6p-Zsa"/>
+                            <constraint firstItem="XWt-mf-UW8" firstAttribute="width" relation="lessThanOrEqual" constant="300" id="pGR-LK-JfS"/>
+                            <constraint firstItem="XWt-mf-UW8" firstAttribute="width" relation="greaterThanOrEqual" secondItem="snD-IY-ifK" secondAttribute="width" multiplier="0.32" priority="999" id="Nyg-7Y-WGz"/>
+                            <constraint firstItem="XWt-mf-UW8" firstAttribute="width" secondItem="snD-IY-ifK" secondAttribute="height" multiplier="0.32" priority="998" id="is1-vw-eGk"/>
+                        </constraints>
+                    </view>
                 </viewController>
                 <placeholder placeholderIdentifier="IBFirstResponder" id="iYj-Kq-Ea1" userLabel="First Responder" sceneMemberID="firstResponder"/>
             </objects>
@@ -24,7 +41,8 @@
         </scene>
     </scenes>
     <resources>
-        <image name="Splash" width="1366" height="1366"/>
+        <image name="Splash" width="256" height="256"/>
+        <image name="LaunchMark" width="1024" height="1024"/>
         <systemColor name="systemBackgroundColor">
             <color white="1" alpha="1" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace"/>
         </systemColor>

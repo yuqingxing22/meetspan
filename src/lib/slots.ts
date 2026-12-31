@@ -424,14 +424,10 @@ function norm(s: string): string {
     .replace(/−/g, "-");
 }
 
-/** Build display + search metadata for one IANA zone (offset as of `ref`). */
-export function tzInfo(tz: string, ref?: DateTime): TzInfo {
+/** Return city labels and aliases without asking Intl for the current offset. */
+function zoneLabels(tz: string) {
   const key = canonicalTz(tz);
-  const dt = (ref ?? DateTime.now()).setZone(tz);
-  const offsetMin = dt.isValid ? dt.offset : 0;
-  const abbr = dt.isValid ? dt.toFormat("ZZZZ") : "";
   const slash = key.indexOf("/");
-  const region = regionOf(key);
   const derivedCity = (slash === -1 ? key : key.slice(slash + 1))
     .replace(/_/g, " ")
     .replace(/\//g, " · ");
@@ -439,7 +435,6 @@ export function tzInfo(tz: string, ref?: DateTime): TzInfo {
   const zhCity = zhCityOf(tz, key);
   const city =
     getLang() === "zh" ? extra?.zh ?? zhCity ?? derivedCity : extra?.label ?? derivedCity;
-  const offsetLabel = formatOffset(offsetMin);
   const labels = [
     derivedCity,
     ...(zhCity ? [zhCity] : []),
@@ -447,10 +442,49 @@ export function tzInfo(tz: string, ref?: DateTime): TzInfo {
   ].map(norm);
   const words = labels.flatMap((l) => l.split(/[\s·,、()（）]+/)).filter(Boolean);
   const names = Array.from(new Set([...labels, ...words]));
+  return { key, city, names, labels, popular: !!extra };
+}
+
+/** Build display + search metadata for one IANA zone (offset as of `ref`). */
+export function tzInfo(tz: string, ref?: DateTime): TzInfo {
+  const { key, city, names, labels, popular } = zoneLabels(tz);
+  const region = regionOf(key);
+  const dt = (ref ?? DateTime.now()).setZone(tz);
+  const offsetMin = dt.isValid ? dt.offset : 0;
+  const abbr = dt.isValid ? dt.toFormat("ZZZZ") : "";
+  const offsetLabel = formatOffset(offsetMin);
   // Keep the raw ids too (old and new), so "calcutta" or "kolkata" both match.
   const abbrName = norm(abbr);
   const search = norm(`${tz} ${key} ${region} ${abbr} ${labels.join(" ")}`);
-  return { tz, key, region, city, abbr, offsetMin, offsetLabel, popular: !!extra, names, abbrName, search };
+  return { tz, key, region, city, abbr, offsetMin, offsetLabel, popular, names, abbrName, search };
+}
+
+// Names in both languages are static. Only build this small index if someone
+// types before the offset-sorted list is ready, then reuse it across pickers.
+let cityNames: { tz: string; names: string[] }[] | undefined;
+export function earlyCityMatches(query: string, ready: ReadonlyMap<string, TzInfo>) {
+  const text = norm(query.trim());
+  if (!text || /^(utc|gmt)?[+-]/.test(text)) return [];
+  // A city the device already knows can be shown without scanning the world.
+  // Short abbreviations such as CST can refer to several different cities.
+  const known = [...ready.values()];
+  if ((text.length > 3 || /[\u3400-\u9fff]/.test(text)) && known.some((z) => z.names.includes(text))) {
+    return searchTimeZones(known, query);
+  }
+  cityNames ??= allTzNames().map((tz) => ({ tz, names: zoneLabels(tz).names }));
+  const hits: string[] = [];
+  for (const { tz, names } of cityNames) {
+    if (names.some((name) => name.startsWith(text))) hits.push(tz);
+    // Avoid constructing dozens of Intl formatters for a broad prefix.
+    if (hits.length > 8) return searchTimeZones(known, query);
+  }
+  const ref = DateTime.now();
+  const candidates = new Map(ready);
+  for (const tz of hits) {
+    const key = canonicalTz(tz);
+    if (!candidates.has(key)) candidates.set(key, tzInfo(tz, ref));
+  }
+  return searchTimeZones([...candidates.values()], query);
 }
 
 /**
