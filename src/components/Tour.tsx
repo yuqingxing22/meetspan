@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { t } from "../lib/i18n";
+import Instruction from "./Instruction";
 
 interface Step {
   /** `data-tour` value of the element to point at. Steps whose target isn't on the page are skipped. */
@@ -272,7 +273,7 @@ export default function Tour({ onClose }: { onClose: () => void }) {
             {t("Step {n} of {total}", { n: i + 1, total: steps.length })}
           </div>
           <h2 className="tour-title" aria-live="polite">{t(step.title)}</h2>
-          <p className="tour-body">{t(step.body)}</p>
+          <p className="tour-body"><Instruction>{t(step.body)}</Instruction></p>
           <div className="tour-dots" aria-hidden="true">
             {steps.map((s, k) => (
               <span key={s.target} className={k === i ? "on" : ""} />

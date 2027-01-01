@@ -3436,6 +3436,7 @@ html:has(dialog[open]) {
   margin: 10px 0 0;
 }
 .support-rows {
+  container-type: inline-size;
   margin: 20px 0;
   border: 1px solid var(--border);
   border-radius: 12px;
@@ -3453,6 +3454,14 @@ html:has(dialog[open]) {
 .support-row a {
   color: var(--brand);
   font-weight: 600;
+  overflow-wrap: anywhere;
+}
+/* Keep all addresses in the same column when the longest label needs a row. */
+@container (max-width: 34em) {
+  .support-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
 }
 .prose .page-title {
   margin-bottom: 16px;
@@ -4116,6 +4125,13 @@ html[data-textsize="xl"] {
 }
 .tour-actions .btn-row {
   margin: 0 0 0 auto;
+}
+/* On short screens keep the step count and give the highlighted control more room. */
+@media (max-height: 700px) {
+  .tour-pop { padding: 12px 16px; }
+  .tour-body .instruction-clause { display: contents; }
+  .tour-dots { display: none; }
+  .tour-actions { margin-top: 8px; }
 }
 
 /* ---------- Settings: name and email templates ---------- */

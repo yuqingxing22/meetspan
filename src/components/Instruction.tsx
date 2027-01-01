@@ -1,11 +1,12 @@
-/** WebKit's keep-all treats both sides of a Chinese comma as one word. */
+/** Let WebKit wrap short Chinese instructions at clause and sentence boundaries. */
 export default function Instruction({ children }: { children: string }) {
-  const comma = children.indexOf("，");
-  if (comma < 0) return <>{children}</>;
+  const clauses = children.match(/[^，。？]+[，。？]?|[，。？]/g);
+  if (!clauses || clauses.length < 2) return <>{children}</>;
   return (
     <>
-      <span className="instruction-clause">{children.slice(0, comma + 1)}</span>
-      <span className="instruction-clause">{children.slice(comma + 1)}</span>
+      {clauses.map((clause, i) => (
+        <span className="instruction-clause" key={i}>{clause}</span>
+      ))}
     </>
   );
 }

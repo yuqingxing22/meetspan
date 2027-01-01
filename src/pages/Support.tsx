@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import Instruction from "../components/Instruction";
 import { getLang, t } from "../lib/i18n";
 
 const EN = {
@@ -37,7 +38,7 @@ export default function Support() {
   return (
     <div className="narrow prose">
       <h1 className="page-title">{t("Support")}</h1>
-      <p>{c.intro}</p>
+      <p><Instruction>{c.intro}</Instruction></p>
       <div className="support-rows">
         {c.rows.map(([label, mail]) => (
           <div key={mail} className="support-row">
