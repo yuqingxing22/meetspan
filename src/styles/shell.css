@@ -287,6 +287,13 @@ html[data-theme="dark"] body {
   line-height: 1.6;
   text-wrap: balance;
 }
+/* These short instructions have two clauses. Prefer the comma to a
+   mid-word break, but let either clause wrap on very narrow screens. */
+.create-head .page-sub:lang(zh),
+.step-card p:lang(zh) {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
 .display em {
   font-style: normal;
   color: var(--brand);
@@ -1298,10 +1305,16 @@ textarea {
     padding: 12px;
   }
 }
-@container (max-width: 285px) {
-  .landing-cta .btn { flex: 1 0 100%; }
+@container (max-width: 335px) {
+  .step-card { grid-template-columns: 76px minmax(0, 1fr); padding: 12px; column-gap: 10px; }
+  .step-art { height: 76px; }
+}
+@container (max-width: 310px) {
   .step-card { display: block; }
   .step-art { display: none; }
+}
+@container (max-width: 285px) {
+  .landing-cta .btn { flex: 1 0 100%; }
   .perks { grid-template-columns: 1fr; }
 }
 
@@ -1867,8 +1880,6 @@ html {
   .brand-mark { width: 26px; height: 26px; }
   .create-main > .card, .preview-card { padding: 14px; }
   .landing-cta .btn { font-size: 14px; padding: 0 10px; gap: 5px; }
-  .step-card { grid-template-columns: 76px minmax(0,1fr); padding: 12px; column-gap: 10px; }
-  .step-art { height: 76px; }
   .preset { padding: 10px 8px; }
 }
 .connection-notice {
