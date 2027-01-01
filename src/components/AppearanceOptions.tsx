@@ -1,6 +1,7 @@
 import { usePrefs, setPrefs } from "../lib/prefs";
 import { say } from "../lib/social";
 import Icon from "./Icon";
+import Toggle from "./Toggle";
 export default function AppearanceOptions() {
   const prefs = usePrefs();
   return (
@@ -22,22 +23,18 @@ export default function AppearanceOptions() {
           ))}
         </div>
       </div>
-      <label className="ms-check">
-        <input
-          type="checkbox"
+      <div className="ms-toggles">
+        <Toggle
+          label={say("减少动态效果", "Reduce motion")}
           checked={prefs.reduceMotion}
-          onChange={(e) => setPrefs({ reduceMotion: e.target.checked })}
+          onChange={(reduceMotion) => setPrefs({ reduceMotion })}
         />
-        {say("减少动态效果", "Reduce motion")}
-      </label>
-      <label className="ms-check">
-        <input
-          type="checkbox"
+        <Toggle
+          label={say("减少透明效果", "Reduce transparency")}
           checked={prefs.reduceTransparency}
-          onChange={(e) => setPrefs({ reduceTransparency: e.target.checked })}
+          onChange={(reduceTransparency) => setPrefs({ reduceTransparency })}
         />
-        {say("减少透明效果", "Reduce transparency")}
-      </label>
+      </div>
       <div className="appearance-preview">
         <small>{say("预览", "Preview")}</small>
         <div className="ms-row ms-between">

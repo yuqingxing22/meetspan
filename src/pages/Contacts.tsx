@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import GroupSpace from "../components/GroupSpace";
+import GroupSpace, { GroupRoom } from "../components/GroupSpace";
 import Dialog from "../components/Dialog";
 import Icon from "../components/Icon";
+import Toggle from "../components/Toggle";
 import { QRCodeSVG } from "qrcode.react";
 import { Gate, Identity } from "../components/PersonalSettings";
 import { useSocial, say, reason } from "../lib/social";
@@ -15,31 +16,58 @@ export default function Contacts() {
   const [params] = useSearchParams();
   const { data, uid } = useSocial();
   const friends = params.get("tab") === "friends" || params.has("code") || params.has("requests");
-  const count = data?.requests.filter(r => r.incoming).length || 0;
-  return <Gate title={say("一起", "Together")}>
-    <nav className="ms-between together-nav" aria-label={say("一起", "Together")}>
-      <div className="ms-switch"><Link aria-current={!friends ? "page" : undefined} to="/contacts">{say("小组", "Groups")}</Link><Link aria-current={friends ? "page" : undefined} to="/contacts?tab=friends">{say("好友", "Friends")}</Link></div>
-      <Link className="btn request-icon" to="/contacts?tab=friends&requests=1" aria-label={say("好友申请", "Friend requests") + (count ? " · " + count : "")}><Icon name="users" /><Icon name="plus" size={13} />{count > 0 && <b className="group-count">{count}</b>}</Link>
-    </nav>
-    {friends ? <Directory key={uid} /> : <GroupSpace key={uid} />}
-  </Gate>;
+  const count = data?.requests.filter((r) => r.incoming).length || 0;
+  const room = friends ? undefined : data?.groups?.find((g) => g.id === params.get("group") && g.status === "active");
+  if (room)
+    return (
+      <Gate
+        title={room.name}
+        back={
+          <Link className="ms-back" to="/contacts">
+            <Icon name="chevronLeft" />
+            {say("小组", "Groups")}
+          </Link>
+        }
+      >
+        <GroupRoom key={uid + room.id} id={room.id} />
+      </Gate>
+    );
+  return (
+    <Gate title={say("一起", "Together")}>
+      <nav className="ms-between together-nav" aria-label={say("一起", "Together")}>
+        <div className="ms-switch">
+          <Link aria-current={!friends ? "page" : undefined} to="/contacts">
+            {say("小组", "Groups")}
+          </Link>
+          <Link aria-current={friends ? "page" : undefined} to="/contacts?tab=friends">
+            {say("好友", "Friends")}
+          </Link>
+        </div>
+        <Link
+          className="btn request-icon"
+          to="/contacts?tab=friends&requests=1"
+          title={say("好友申请", "Friend requests")}
+          aria-label={say("好友申请", "Friend requests") + (count ? " · " + count : "")}
+        >
+          <Icon name="userCheck" size={20} />
+          {count > 0 && <b className="group-count">{count}</b>}
+        </Link>
+      </nav>
+      {friends ? <Directory key={uid} /> : <GroupSpace key={uid} />}
+    </Gate>
+  );
 }
 function Directory() {
   const { run, data, refresh } = useSocial(),
     { node, show } = useToast();
   const [params, setParams] = useSearchParams();
-  const [code, setCode] = useState(params.get("code") || "");
   const incomingCode = params.get("code") || "";
-  const [inviteOpen, setInviteOpen] = useState(!!incomingCode);
-  const inviteForm = useRef<HTMLDetailsElement>(null);
-  useEffect(() => {
-    if (incomingCode) {
-      setCode(incomingCode);
-      setPeer(undefined);
-      setInviteOpen(true);
-      inviteForm.current?.scrollIntoView({ block: "start" });
-    }
-  }, [incomingCode]);
+  const [code, setCode] = useState(incomingCode);
+  const [sheet, setSheet] = useState<"add" | { friend: string } | { request: string } | undefined>(
+    incomingCode ? "add" : undefined,
+  );
+  // Toasts sit under an open sheet, so messages for it appear inside it.
+  const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false),
     [peer, setPeer] = useState<Person>();
   const [group, setGroup] = useState("");
@@ -47,44 +75,75 @@ function Directory() {
     contacts = data!.contacts;
   const url = SITE_URL + "#/contacts?code=" + own?.code;
   const groups = Array.from(new Set(contacts.map((c) => c.groupName).filter(Boolean)));
+  const friend = typeof sheet === "object" && "friend" in sheet ? contacts.find((c) => c.id === sheet.friend) : undefined;
+  const applicant =
+    typeof sheet === "object" && "request" in sheet ? data!.requests.find((p) => p.id === sheet.request) : undefined;
   useEffect(() => {
     if (!own) return;
     const timer = setTimeout(() => void refresh(), Math.max(0, own.expires - Date.now() + 100));
     return () => clearTimeout(timer);
   }, [own, refresh]);
-  async function act(c: Command, message = "") {
-    if (busy) return;
+  async function act(c: Command) {
+    if (busy) return false;
     setBusy(true);
+    setNote("");
     try {
       const r = await run(c);
       if (c.op === "lookup") setPeer(r.peer);
-      if (c.op === "request") {
-        setPeer(undefined);
-        setCode("");
-        setParams({ tab: "friends" }, { replace: true });
-        setInviteOpen(false);
-      }
-      if (message) show(message);
+      return true;
     } catch (e) {
-      show(reason(e));
+      if (sheet || params.has("requests") || c.op === "lookup") setNote(reason(e));
+      else show(reason(e));
+      return false;
     } finally {
       setBusy(false);
     }
+  }
+  const looked = useRef("");
+  useEffect(() => {
+    if (!incomingCode) return;
+    setCode(incomingCode);
+    setPeer(undefined);
+    setSheet("add");
+    // Opening an invitation link already says whose code to look up.
+    if (/^[A-Z2-9]{10}$/.test(incomingCode) && looked.current !== incomingCode) {
+      looked.current = incomingCode;
+      void act({ op: "lookup", code: incomingCode });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [incomingCode]);
+  function close() {
+    setSheet(undefined);
+    setNote("");
+    setPeer(undefined);
+    setCode("");
+    if (incomingCode) setParams({ tab: "friends" }, { replace: true });
+  }
+  async function finish(c: Command, message: string) {
+    if (!(await act(c))) return;
+    close();
+    if (params.has("requests")) setNote(message);
+    else show(message);
   }
   function safety(p: Person) {
     return (
       <>
         <button
-          className="btn btn-sm"
-          onClick={() => {
-            if (window.confirm(say("将此账号提交人工审核？", "Report this account for review?")))
-              void act({ op: "report", peer: p.id }, say("举报已提交", "Report submitted"));
+          type="button"
+          onClick={async () => {
+            if (
+              window.confirm(say("将此账号提交人工审核？", "Report this account for review?")) &&
+              (await act({ op: "report", peer: p.id }))
+            )
+              setNote(say("举报已提交", "Report submitted"));
           }}
         >
+          <Icon name="flag" size={19} />
           {say("举报", "Report")}
         </button>
         <button
-          className="btn btn-sm btn-danger-ghost"
+          type="button"
+          data-danger
           onClick={() => {
             if (
               window.confirm(
@@ -94,89 +153,262 @@ function Directory() {
                 ),
               )
             )
-              void act({ op: "block", peer: p.id });
+              void finish({ op: "block", peer: p.id }, say("已屏蔽", "Blocked"));
           }}
         >
+          <Icon name="ban" size={19} />
           {say("屏蔽", "Block")}
         </button>
       </>
     );
   }
+  const message = note && (
+    <p className="notice" role="status">
+      {note}
+    </p>
+  );
   return (
     <fieldset className="ms-stack ms-body" disabled={busy}>
-      {params.has("requests") && (
-        <Dialog title={say("好友申请", "Friend requests")} busy={busy} onClose={() => setParams({ tab: "friends" })}>
-          {!data!.requests.length && <p>{say("暂无新申请", "No requests yet")}</p>}
-          {data!.requests.map((p) => (
-            <div key={p.id} className="ms-row ms-stack">
-              <Identity
-                person={p}
-                sub={
-                  p.incoming ? say("申请添加你", "Wants to connect") : say("等待对方确认", "Waiting for approval")
-                }
-              />
-              <div className="ms-actions">
+      {params.has("requests") && !applicant && (
+        <Dialog
+          title={say("好友申请", "Friend requests")}
+          busy={busy}
+          onClose={() => {
+            setNote("");
+            setParams({ tab: "friends" });
+          }}
+        >
+          <div className="ms-stack">
+            {message}
+            {!data!.requests.length && (
+              <div className="ms-quiet">
+                <span className="ms-symbol"><Icon name="userCheck" size={26} /></span>
+                <p>{say("暂无新申请", "No requests yet")}</p>
+                <small>
+                  {say("对方用你的邀请码申请后，会出现在这里。", "Requests made with your code appear here.")}
+                </small>
+              </div>
+            )}
+            {data!.requests.map((p) => (
+              <div key={p.id} className="ms-person">
+                <Identity
+                  person={p}
+                  sub={p.incoming ? say("申请添加你", "Wants to connect") : say("等待对方确认", "Waiting for approval")}
+                />
+                <span className="ms-trailing">
                 {!!p.incoming && (
                   <button
-                    aria-label={say("接受申请", "Accept request")} title={say("接受申请", "Accept request")} className="btn btn-sm btn-primary"
+                    aria-label={say("接受申请：", "Accept request: ") + p.name}
+                    title={say("接受申请", "Accept request")}
+                    className="btn btn-primary icon-only"
                     onClick={() => void act({ op: "accept", peer: p.id })}
                   >
-                    <Icon name="check" />
+                    <Icon name="check" size={18} />
                   </button>
                 )}
-                <button aria-label={p.incoming ? say("忽略申请", "Decline request") : say("撤回申请", "Withdraw request")} className="btn btn-sm" onClick={() => void act({ op: "reject", peer: p.id })}>
-                  <Icon name="x" />
+                <button
+                  aria-label={
+                    (p.incoming ? say("忽略申请：", "Decline request: ") : say("撤回申请：", "Withdraw request: ")) + p.name
+                  }
+                  title={p.incoming ? say("忽略申请", "Decline request") : say("撤回申请", "Withdraw request")}
+                  className="btn icon-only"
+                  onClick={() => void act({ op: "reject", peer: p.id })}
+                >
+                  <Icon name="x" size={18} />
                 </button>
-                <details className="ms-safety">
-                  <summary>{say("更多操作", "More options")}</summary>
-                  <div className="ms-actions">{safety(p)}</div>
-                </details>
+                <button
+                  aria-label={say("更多操作：", "More options: ") + p.name}
+                  className="btn btn-ghost icon-only"
+                  onClick={() => setSheet({ request: p.id })}
+                >
+                  <Icon name="more" size={20} />
+                </button>
+                </span>
               </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </Dialog>
       )}
-      <section className="card ms-stack">
-        <div className="ms-between">
-          <h2>
-            {say("我的好友", "My friends")} · {contacts.length}
-          </h2>
-          <button className="btn btn-sm" onClick={() => {
-            setInviteOpen(true);
-            requestAnimationFrame(() => {
-              inviteForm.current?.querySelector("summary")?.focus({ preventScroll: true });
-              inviteForm.current?.scrollIntoView({ block: "start" });
-            });
-          }}>{say("添加好友", "Add friend")}</button>
-        </div>
-        {groups.length > 0 && (
-            <select aria-label={say("分组", "Group")} value={group} onChange={(e) => setGroup(e.target.value)}>
-              <option value="">{say("所有分组", "All groups")}</option>
-              {groups.map((g) => (
-                <option key={g}>{g}</option>
-              ))}
-            </select>
-        )}
-        {!contacts.length && (
-          <p className="ms-hint">
+      {applicant && (
+        <Dialog title={applicant.name} busy={busy} onClose={close}>
+          <div className="ms-stack">
+            {message}
+            <div className="ms-menu">{safety(applicant)}</div>
+          </div>
+        </Dialog>
+      )}
+      {friend && (
+        <Dialog title={friend.alias || friend.name} busy={busy} onClose={close}>
+          <div className="ms-stack">
+            {message}
+            <Labels
+              key={JSON.stringify(friend)}
+              person={friend}
+              save={(c) => void finish(c, say("已保存", "Saved"))}
+            />
+            <div className="ms-menu">
+              <button
+                type="button"
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      say("移除好友？已有的排期邀请仍然有效。", "Remove friend? Existing invitations stay valid."),
+                    )
+                  )
+                    void finish({ op: "remove", peer: friend.id }, say("已移除好友", "Friend removed"));
+                }}
+              >
+                <Icon name="userMinus" size={19} />
+                {say("移除好友", "Remove friend")}
+              </button>
+              {safety(friend)}
+            </div>
+          </div>
+        </Dialog>
+      )}
+      {sheet === "add" && !params.has("requests") && (
+        <Dialog title={say("添加好友", "Add friend")} busy={busy} onClose={close}>
+          <div className="ms-stack">
+            <section className="ms-section">
+              <h3>{say("输入对方的邀请码", "Enter their code")}</h3>
+              <div className="ms-code">
+                <input
+                  type="text"
+                  value={code}
+                  aria-label={say("对方的邀请码", "Their invitation code")}
+                  maxLength={14}
+                  placeholder={say("10 位邀请码", "10-character code")}
+                  autoCorrect="off"
+                  autoCapitalize="characters"
+                  onChange={(e) => {
+                    setCode(e.target.value.toUpperCase().replace(/[\s-]/g, ""));
+                    setPeer(undefined);
+                    setNote("");
+                  }}
+                />
+                <button
+                  className={peer ? "btn" : "btn btn-primary"}
+                  disabled={code.length !== 10}
+                  onClick={() => void act({ op: "lookup", code })}
+                >
+                  {say("查看", "Look up")}
+                </button>
+              </div>
+              {message}
+              {peer && (
+                <div className="ms-person">
+                  <Identity person={peer} />
+                  <button
+                    className="btn btn-primary"
+                    onClick={() =>
+                      void finish({ op: "request", code }, say("已发送申请，等待对方确认", "Request sent"))
+                    }
+                  >
+                    {say("发送申请", "Send request")}
+                  </button>
+                </div>
+              )}
+            </section>
+            <section className="ms-section">
+              <h3>{say("我的邀请码", "My code")}</h3>
+              {!own ? (
+                <button className="btn" onClick={() => void act({ op: "issue" })}>
+                  <Icon name="qr" size={18} />
+                  {say("生成我的邀请码", "Create my code")}
+                </button>
+              ) : (
+                <div className="ms-stack ms-qr">
+                  <QRCodeSVG size={148} value={url} marginSize={3} title={say("扫描邀请码", "Scan invitation")} />
+                  <strong>{own.code.slice(0, 5) + " " + own.code.slice(5)}</strong>
+                  <small>
+                    {say("有效至 ", "Expires ")}
+                    {new Date(own.expires).toLocaleString(getLang() === "zh" ? "zh-CN" : "en", {
+                      dateStyle: "medium",
+                      timeStyle: "short",
+                      hour12: !uses24h(),
+                    })}
+                  </small>
+                  <div className="ms-actions">
+                    {canShare && (
+                      <button
+                        className="btn btn-sm btn-primary"
+                        onClick={() => void shareLink({ title: "MeetSpan", text: own.code, url })}
+                      >
+                        <Icon name="share" />
+                        {say("分享", "Share")}
+                      </button>
+                    )}
+                    <button
+                      className="btn btn-sm"
+                      onClick={async () =>
+                        setNote(
+                          (await copyText(own.code))
+                            ? say("邀请码已复制", "Code copied")
+                            : say("请长按邀请码复制", "Touch and hold the code to copy"),
+                        )
+                      }
+                    >
+                      <Icon name="copy" />
+                      {say("复制", "Copy")}
+                    </button>
+                    <button className="btn btn-sm" onClick={() => void act({ op: "expire" })}>
+                      {say("撤销", "Revoke")}
+                    </button>
+                  </div>
+                </div>
+              )}
+              <p className="ms-hint">
+                {say(
+                  "邀请码 24 小时内有效，限用一次。双方确认后才能互发排期。",
+                  "Codes expire in 24 hours and work once. Both people must agree before sharing polls.",
+                )}
+              </p>
+            </section>
+          </div>
+        </Dialog>
+      )}
+      <div className="ms-between">
+        <h2>
+          {say("我的好友", "My friends")}
+          {contacts.length > 0 && " · " + contacts.length}
+        </h2>
+        <button className="btn btn-primary" onClick={() => setSheet("add")}>
+          <Icon name="userPlus" size={18} />
+          {say("添加好友", "Add friend")}
+        </button>
+      </div>
+      {groups.length > 0 && (
+        <select aria-label={say("分组", "Label")} value={group} onChange={(e) => setGroup(e.target.value)}>
+          <option value="">{say("所有分组", "All labels")}</option>
+          {groups.map((g) => (
+            <option key={g}>{g}</option>
+          ))}
+        </select>
+      )}
+      {!contacts.length ? (
+        <section className="card ms-empty">
+          <span className="ms-symbol"><Icon name="userPlus" size={28} /></span>
+          <h2>{say("先添加一位好友", "Add your first friend")}</h2>
+          <p>
             {say(
-              "把邀请码发给认识的人。收到申请后，在这里确认。",
-              "Share a code with someone you know. Approve their request here.",
+              "把邀请码发给认识的人。收到申请后，点右上角的图标确认。",
+              "Share a code with someone you know, then approve their request from the icon above.",
             )}
           </p>
-        )}
-        {contacts
-          .filter((c) => !groups.includes(group) || c.groupName === group)
-          .map((c) => (
-            <div key={c.id} className="ms-row ms-stack">
-              <div className="ms-between">
+        </section>
+      ) : (
+        <div className="card ms-list">
+          {contacts
+            .filter((c) => !groups.includes(group) || c.groupName === group)
+            .map((c) => (
+              <div key={c.id} className="ms-item ms-person">
                 <Identity
                   person={{ ...c, name: (c.favorite ? "★ " : "") + (c.alias || c.name) }}
                   sub={[
                     c.alias ? c.name : "",
                     c.groupName,
                     c.zone &&
-                      new Date().toLocaleTimeString(getLang()==="zh"?"zh-CN":"en", {
+                      new Date().toLocaleTimeString(getLang() === "zh" ? "zh-CN" : "en", {
                         hour12: !uses24h(),
                         timeZone: c.zone,
                         hour: "2-digit",
@@ -186,159 +418,77 @@ function Directory() {
                     .filter(Boolean)
                     .join(" · ")}
                 />
-                <Link className="btn btn-sm btn-primary" to={"/new?to=" + encodeURIComponent(c.id)}>
+                <span className="ms-trailing">
+                <Link className="btn btn-sm" to={"/new?to=" + encodeURIComponent(c.id)}>
                   {say("约时间", "Invite")}
                 </Link>
-              </div>
-              <details>
-                <summary>{say("管理好友", "Manage friend")}</summary>
-                <Labels key={JSON.stringify(c)} person={c} act={act} />
-                <div className="ms-actions">
-                  <button
-                    className="btn btn-sm"
-                    onClick={() => {
-                      if (
-                        window.confirm(
-                          say(
-                            "移除好友？已有的排期邀请仍然有效。",
-                            "Remove friend? Existing invitations stay valid.",
-                          ),
-                        )
-                      )
-                        void act({ op: "remove", peer: c.id });
-                    }}
-                  >
-                    {say("移除", "Remove")}
-                  </button>
-                  {safety(c)}
-                </div>
-              </details>
-            </div>
-          ))}
-      </section>
-      <details ref={inviteForm} className="card ms-invite" open={inviteOpen} onToggle={e => setInviteOpen(e.currentTarget.open)}>
-        <summary>{say("通过邀请码添加好友", "Add a friend by code")}</summary>
-        <div className="ms-stack">
-          <div className="ms-code">
-            <input
-              value={code}
-              aria-label={say("邀请码", "Invitation code")}
-              maxLength={14}
-              placeholder={say("输入 10 位邀请码", "10-character code")}
-              autoCorrect="off"
-              autoCapitalize="characters"
-              onChange={(e) => {
-                setCode(e.target.value.toUpperCase().replace(/[\s-]/g, ""));
-                setPeer(undefined);
-              }}
-            />
-            <button
-              className="btn btn-primary"
-              disabled={code.length !== 10}
-              onClick={() => void act({ op: "lookup", code })}
-            >
-              {say("查看", "Look up")}
-            </button>
-          </div>
-          {peer && (
-            <div className="ms-between">
-              <Identity person={peer} />
-              <button
-                className="btn"
-                onClick={() => void act({ op: "request", code }, say("已发送申请，等待对方确认", "Request sent"))}
-              >
-                {say("发送申请", "Send request")}
-              </button>
-            </div>
-          )}
-          <p className="ms-hint">
-            {say(
-              "邀请码 24 小时内有效，限用一次。双方确认后才能互发排期。",
-              "Codes expire in 24 hours and work once. Both people must agree before sharing polls.",
-            )}
-          </p>
-          {!own ? (
-            <button className="btn" onClick={() => void act({ op: "issue" })}>
-              {say("生成我的邀请码", "Create my code")}
-            </button>
-          ) : (
-            <div className="ms-stack ms-qr">
-              <QRCodeSVG size={148} value={url} marginSize={3} title={say("扫描邀请码", "Scan invitation")} />
-              <strong>{own.code.slice(0, 5) + " " + own.code.slice(5)}</strong>
-              <small>
-                {say("有效至 ", "Expires ")}
-                {new Date(own.expires).toLocaleString(getLang()==="zh"?"zh-CN":"en", {hour12:!uses24h()})}
-              </small>
-              <div className="ms-actions">
                 <button
-                  className="btn btn-sm"
-                  onClick={async () =>
-                    show(
-                      (await copyText(own.code))
-                        ? say("已复制", "Copied")
-                        : say("请长按复制", "Touch and hold to copy"),
-                    )
-                  }
+                  className="btn btn-ghost icon-only"
+                  aria-label={say("管理好友：", "Manage friend: ") + (c.alias || c.name)}
+                  onClick={() => setSheet({ friend: c.id })}
                 >
-                  {say("复制", "Copy")}
+                  <Icon name="more" size={20} />
                 </button>
-                {canShare && (
-                  <button
-                    className="btn btn-sm"
-                    onClick={() => void shareLink({ title: "MeetSpan", text: own.code, url })}
-                  >
-                    {say("分享", "Share")}
-                  </button>
-                )}
-                <button className="btn btn-sm" onClick={() => void act({ op: "expire" })}>
-                  {say("撤销", "Revoke")}
+                </span>
+              </div>
+            ))}
+        </div>
+      )}
+      {data!.blocked.length > 0 && (
+        <section className="ms-section">
+          <h3>{say("已屏蔽", "Blocked")}</h3>
+          <div className="card ms-list">
+            {data!.blocked.map((p) => (
+              <div key={p.id} className="ms-item ms-person">
+                <Identity person={p} />
+                <button className="btn btn-sm" onClick={() => void act({ op: "unblock", peer: p.id })}>
+                  {say("解除屏蔽", "Unblock")}
                 </button>
               </div>
-            </div>
-          )}
-        </div>
-      </details>
-      {data!.blocked.length > 0 && (
-        <section className="card ms-stack">
-          <h2>{say("已屏蔽", "Blocked")}</h2>
-          {data!.blocked.map((p) => (
-            <div key={p.id} className="ms-between">
-              <Identity person={p} />
-              <button className="btn btn-sm" onClick={() => void act({ op: "unblock", peer: p.id })}>
-                {say("解除屏蔽", "Unblock")}
-              </button>
-            </div>
-          ))}
+            ))}
+          </div>
         </section>
       )}
-      <Link to="/support">{say("联系支持团队", "Contact support")}</Link>
+      <div className="card ms-list">
+        <Link className="ms-item" to="/support">
+          <span className="ms-glyph"><Icon name="help" size={20} /></span>
+          <span className="ms-item-text">{say("联系支持团队", "Contact support")}</span>
+          <Icon name="chevronRight" />
+        </Link>
+      </div>
       {node}
     </fieldset>
   );
 }
-function Labels({ person, act }: { person: Contact; act: (c: Command, msg: string) => Promise<void> }) {
+function Labels({ person, save }: { person: Contact; save: (c: Command) => void }) {
   const [alias, setAlias] = useState(person.alias),
     [groupName, setGroup] = useState(person.groupName),
     [favorite, setFavorite] = useState(!!person.favorite);
   return (
-    <div className="ms-stack ms-labels">
+    <div className="ms-stack">
       <label className="ms-field">
-        {say("备注名 · 仅自己可见", "Private nickname")}
-        <input maxLength={32} value={alias} onChange={(e) => setAlias(e.target.value)} />
+        {say("备注名（仅自己可见）", "Nickname (only you see it)")}
+        <input type="text" maxLength={32} value={alias} placeholder={person.name} onChange={(e) => setAlias(e.target.value)} />
       </label>
       <label className="ms-field">
-        {say("分组", "Group")}
-        <input maxLength={24} value={groupName} onChange={(e) => setGroup(e.target.value)} />
+        {say("分组（仅自己可见）", "Label (only you see it)")}
+        <input
+          type="text"
+          maxLength={24}
+          value={groupName}
+          placeholder={say("例如：同学", "e.g. Classmates")}
+          onChange={(e) => setGroup(e.target.value)}
+        />
       </label>
-      <label className="ms-check">
-        <input type="checkbox" checked={favorite} onChange={(e) => setFavorite(e.target.checked)} />
-        {say("常约好友", "Favorite")}
-      </label>
+      <Toggle
+        label={say("常约好友", "Favorite")}
+        hint={say("排在好友列表前面", "Listed first")}
+        checked={favorite}
+        onChange={setFavorite}
+      />
       <button
-        className="btn"
-        onClick={() =>
-          void act({ op: "label", peer: person.id, alias, groupName, favorite }, say("已保存", "Saved"))
-        }
+        className="btn btn-primary"
+        onClick={() => save({ op: "label", peer: person.id, alias, groupName, favorite })}
       >
         {say("保存", "Save")}
       </button>

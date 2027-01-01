@@ -61,6 +61,7 @@ const EN: Item[] = [
     q: "Who can see my reply?",
     a: [
       "Anyone with the invite link can see participants’ names and availability. If you leave an email address, only the organizer can see it. For details, see the privacy policy.",
+      "Polls set to “Invite only” work differently. The organizer sees each person’s reply, while invitees see only their own and the number of people available.",
     ],
   },
   {
@@ -77,10 +78,26 @@ const EN: Item[] = [
     ],
   },
   {
+    q: "How do friends and groups work?",
+    a: [
+      "Sign in and open “Together”. Under Friends, choose “Add friend” to enter someone’s invitation code or share your own. A code works once and expires after 24 hours. You’re connected only after the request is accepted.",
+      "Create a group for people you meet with often, up to 20 members. Each person chooses whether to join. In a group you can start a poll, send a preset reply such as “That time works” and share a meeting link. There’s no free-form chat.",
+      "To set a private nickname, remove, report or block someone, use the ••• button next to their name.",
+    ],
+  },
+  {
+    q: "Can MeetSpan fill in a poll from a message or photo?",
+    a: [
+      "On the new poll page, choose “Fill from text” and paste an invitation or chat message. MeetSpan looks for the title, dates, times, time zone and meeting link, in English or Chinese. Check what it found, then apply it to your draft. Nothing is sent until you create the poll.",
+      "In the iPhone and iPad app, you can also scan a document or choose a photo. Text and photos are read on your device and aren’t uploaded.",
+    ],
+  },
+  {
     q: "Can I use MeetSpan on my iPhone or iPad?",
     a: [
       "Guests can open invite links in a browser without installing anything. The iPhone and iPad app is being prepared for the App Store and isn’t available to download yet.",
       "In the app, you can use the share sheet and open a new event with “Add to Calendar”. MeetSpan doesn’t read your device’s calendar. Google Calendar import is available on the website. If a web poll doesn’t appear in the app, open its organizer link on that device.",
+      "To get alerts for invitations, changes and group replies, sign in to the app and go to Me → Notifications. You can turn each type on or off and set quiet hours.",
     ],
   },
   {
@@ -186,6 +203,7 @@ const ZH: Item[] = [
     q: "谁能看到我的回复？",
     a: [
       "持有邀请链接的人都能查看参与者的姓名和空闲时段。如果你填写了邮箱，只有组织者能看到。详情请参阅隐私政策。",
+      "“仅受邀账号”的排期有所不同：发起人能看到每个人的回复，受邀人只能看到自己的选择和有空的人数。",
     ],
   },
   {
@@ -202,10 +220,26 @@ const ZH: Item[] = [
     ],
   },
   {
+    q: "好友和小组怎么用？",
+    a: [
+      "登录后打开“一起”。在“好友”中选择“添加好友”，输入对方的邀请码，或分享你自己的邀请码。邀请码 24 小时内有效，限用一次。对方接受申请后，你们才会成为好友。",
+      "经常一起开会的人可以建一个小组，最多 20 人，每个人自己决定是否加入。在小组里可以发起排期，发送“时间合适”等固定回复，也可以分享会议链接。小组不提供自由聊天。",
+      "想设置备注名，或移除、举报、屏蔽某个人，请点对方名字旁边的“•••”按钮。",
+    ],
+  },
+  {
+    q: "可以从聊天文字或照片自动填写排期吗？",
+    a: [
+      "可以。在新建排期页面选择“识别填写”，粘贴会议通知或聊天文字。几时见会找出会议名、日期、时间、时区和会议链接，中英文都支持。核对后再填入草稿，创建排期之前不会发出任何邀请。",
+      "在 iPhone 和 iPad 版中，还可以拍照或选择图片。文字和照片都在你的设备上识别，不会上传。",
+    ],
+  },
+  {
     q: "在 iPhone 或 iPad 上怎么使用？",
     a: [
       "参与者可以直接用浏览器打开邀请链接，无需安装应用。iPhone 和 iPad 版正在准备上架 App Store，暂时还不能下载。",
       "在 App 中可以使用系统分享面板，点“添加到日历”即可打开新建日程页面。几时见不会读取设备日历。从 Google 日历导入忙闲时段请使用网页版。如果 App 里没有显示你在网页上创建的排期，可以在这台设备上打开管理链接。",
+      "想收到邀请、改期和小组回复的提醒，请在 App 中登录，前往“我的 → 通知”开启。每类提醒都可以单独开关，也可以设置免打扰时段。",
     ],
   },
   {

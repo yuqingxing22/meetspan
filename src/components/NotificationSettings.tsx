@@ -3,6 +3,8 @@ import { Link } from "react-router-dom";
 import { device } from "../lib/release";
 import { isNative } from "../lib/native";
 import { say, useSocial, reason } from "../lib/social";
+import Icon from "./Icon";
+import Toggle from "./Toggle";
 import { changePush, subscription } from "../lib/coordinationApi";
 export default function NotificationSettings() {
   const { uid, data, run } = useSocial();
@@ -80,7 +82,7 @@ export default function NotificationSettings() {
         <>
           {isNative ? (
             <>
-              <p role="status">
+              <p className="ms-hint" role="status">
                 {
                   {
                     loading: say("正在检查系统权限…", "Checking permission…"),
@@ -100,32 +102,25 @@ export default function NotificationSettings() {
                   }[status]
                 }
               </p>
-              <label className="ms-check">
-                <input
-                  type="checkbox"
-                  disabled={busy}
-                  checked={enabled && status === "allowed"}
-                  onChange={(e) => void change(e.target.checked)}
-                />
-                {say("在这台设备接收通知", "Notifications on this device")}
-              </label>
-              <button
-                className="btn"
-                onClick={() =>
-                  void device
-                    .openSettings()
-                    .catch(() =>
-                      setError(
-                        say(
-                          "请在 iPhone 设置中打开几时见的通知。",
-                          "Open MeetSpan notifications in iPhone Settings.",
+              {status === "denied" && (
+                <button
+                  className="btn btn-primary"
+                  onClick={() =>
+                    void device
+                      .openSettings()
+                      .catch(() =>
+                        setError(
+                          say(
+                            "请在系统设置中打开几时见的通知。",
+                            "Open MeetSpan notifications in Settings.",
+                          ),
                         ),
-                      ),
-                    )
-                }
-              >
-                {say("打开系统设置", "Open system settings")}
-              </button>
+                      )
+                  }
+                >
+                  {say("打开系统设置", "Open system settings")}
+                </button>
+              )}
             </>
           ) : (
             <p className="ms-hint">
@@ -135,27 +130,37 @@ export default function NotificationSettings() {
               )}
             </p>
           )}
-          <label className="ms-check">
-            <input
-              type="checkbox"
+          <div className="ms-toggles">
+            {isNative && (
+              <Toggle
+                label={say("在这台设备接收通知", "Notifications on this device")}
+                disabled={busy || status === "denied"}
+                checked={enabled && status === "allowed"}
+                onChange={change}
+              />
+            )}
+            <Toggle
+              label={say("好友邀请与排期变化", "Friend invitations and poll updates")}
               disabled={busy}
               checked={data.notificationSettings?.meetings !== false}
-              onChange={(e) => void preference("meetings", e.target.checked)}
+              onChange={(on) => preference("meetings", on)}
             />
-            {say("好友邀请与排期变化", "Friend invitations and poll updates")}
-          </label>
-          <label className="ms-check">
-            <input
-              type="checkbox"
+            <Toggle
+              label={say("小组邀请与回复", "Group invitations and replies")}
               disabled={busy}
               checked={data.notificationSettings?.groups !== false}
-              onChange={(e) => void preference("groups", e.target.checked)}
+              onChange={(on) => preference("groups", on)}
             />
-            {say("小组邀请与回复", "Group invitations and replies")}
-          </label>
-          <Link to="/settings?tab=account">
-            {say("设置免打扰时段", "Set quiet hours")}
-          </Link>
+            <Link className="ms-item" to="/settings?tab=account">
+              <span className="ms-item-text">{say("免打扰时段", "Quiet hours")}</span>
+              <small>
+                {data.me.quietStart === data.me.quietEnd
+                  ? say("关闭", "Off")
+                  : data.me.quietStart + ":00 – " + data.me.quietEnd + ":00"}
+              </small>
+              <Icon name="chevronRight" />
+            </Link>
+          </div>
         </>
       )}
       {error && <p role="alert">{error}</p>}

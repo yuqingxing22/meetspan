@@ -109,7 +109,7 @@ export default function GoogleMeetBox({ meta, meetingName, sessions, emails, onM
           {ownLink && (
             <span className="muted small">
               {" "}
-              {t(withMeet ? "(replaces your {service} link)" : "(keeps your {service} link)", { service: meetingService(ownLink) })}
+              {t(withMeet ? "(replaces your {service} link)" : "(keeps your {service} link)", { service: t(meetingService(ownLink)) })}
             </span>
           )}
         </span>

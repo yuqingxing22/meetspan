@@ -15,9 +15,13 @@ interface Props {
 // One scroll area lets the heading and actions stay reachable on short screens.
 export default function Dialog({ title, onClose, busy, alert, className = "", children }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
+  const sheet = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const dialog = ref.current!;
     dialog.showModal();
+    // The browser focuses the close button, which draws a ring around it.
+    // Start on the sheet itself; the first Tab still reaches that button.
+    if (document.activeElement?.closest(".modal-head")) sheet.current?.focus({ preventScroll: true });
     return () => dialog.close();
   }, []);
 
@@ -37,7 +41,7 @@ export default function Dialog({ title, onClose, busy, alert, className = "", ch
         if (!busy && e.target === e.currentTarget) onClose();
       }}
     >
-      <div className={`modal ${className}`}>
+      <div ref={sheet} tabIndex={-1} className={`modal ${className}`}>
         <div className="modal-head">
           <h2>{title}</h2>
           <button type="button" className="btn btn-ghost btn-sm icon-only" aria-label={t("Close")} disabled={busy} onClick={onClose}>

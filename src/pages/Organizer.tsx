@@ -877,7 +877,7 @@ function Organizer() {
                 <div className="locked-link">
                   <Icon name="video" size={15} />
                   <a href={meta.meetingLink} target="_blank" rel="noopener noreferrer">
-                    {meetingService(meta.meetingLink)}
+                    {t(meetingService(meta.meetingLink))}
                   </a>
                   <span>{t("is in the email, the invite and on your guests' page.")}</span>
                 </div>

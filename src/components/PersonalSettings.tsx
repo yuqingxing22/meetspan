@@ -9,6 +9,7 @@ import { subscription } from "../lib/coordinationApi";
 import TimezonePicker from "./TimezonePicker";
 import SignInButtons from "./SignInButtons";
 import Icon from "./Icon";
+import Toggle from "./Toggle";
 
 import { avatarColor, initial } from "../lib/avatar";
 export function Identity({ person, sub }: { person: Person; sub?: string }) {
@@ -26,10 +27,12 @@ export function Gate({
   children,
   title,
   icon = "users",
+  back,
 }: {
   children: ReactNode;
   title: string;
   icon?: "users" | "bell";
+  back?: ReactNode;
 }) {
   const { uid, data, failed, refresh, restricted } = useSocial();
   const { pathname, search } = useLocation();
@@ -46,6 +49,7 @@ export function Gate({
         : "";
   return (
     <div className="ms-page ms-stack">
+      {back}
       <h1 className="page-title">{title}</h1>
       {mobileWeb && deepLink && (
         <a className="btn" href={deepLink}>
@@ -131,7 +135,13 @@ export function PersonalSettings() {
     <section className="card settings-card ms-stack">
       <h2>{say("好友资料", "Profile")}</h2>
       <Editor key={JSON.stringify(data.me)} />
-      {data.me && isNative && (push || subscription(uid)) && <Link to="/settings?tab=notifications">{say("通知设置", "Notification settings")}</Link>}
+      {data.me && isNative && (push || subscription(uid)) && (
+        <Link className="ms-item" to="/settings?tab=notifications">
+          <span className="ms-glyph"><Icon name="bell" size={20} /></span>
+          <span className="ms-item-text">{say("通知设置", "Notification settings")}</span>
+          <Icon name="chevronRight" />
+        </Link>
+      )}
     </section>
   );
 }
@@ -213,13 +223,10 @@ function Editor() {
       </p>
       <label className="ms-field">
         {say("显示名称", "Display name")}
-        <input maxLength={32} value={name} onChange={(e) => setName(e.target.value)} />
+        <input type="text" maxLength={32} value={name} onChange={(e) => setName(e.target.value)} />
       </label>
       <TimezonePicker value={zone} onChange={setZone} label={say("免打扰时区", "Quiet hours time zone")} />
-      <label className="ms-check">
-        <input type="checkbox" checked={share} onChange={(e) => setShare(e.target.checked)} />
-        {say("向好友显示这个时区", "Share this time zone with friends")}
-      </label>
+      <Toggle label={say("向好友显示这个时区", "Share this time zone with friends")} checked={share} onChange={setShare} />
       <div className="ms-field">
         {say("常用会议时长", "Default meeting length")}
         <Duration minutes={duration} set={setDuration} />

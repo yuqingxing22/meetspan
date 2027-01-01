@@ -5,6 +5,7 @@ import { getLang, uses24h } from "../lib/i18n";
 import { getPrefs } from "../lib/prefs";
 import { accountKey } from "../lib/accountStorage";
 import type { Card } from "../lib/socialTypes";
+import Icon from "./Icon";
 
 export function localTime(t: number, zone = getPrefs().tz || undefined) {
   return new Intl.DateTimeFormat(getLang() === "zh" ? "zh-CN" : "en", {
@@ -17,6 +18,10 @@ export function localTime(t: number, zone = getPrefs().tz || undefined) {
     timeZone: zone,
   }).format(t);
 }
+const part = (t: number, options: Intl.DateTimeFormatOptions) =>
+  new Intl.DateTimeFormat(getLang() === "zh" ? "zh-CN" : "en", { ...options, timeZone: getPrefs().tz || undefined }).format(t);
+export const localDay = (t: number) => part(t, { month: "short", day: "numeric", weekday: "short" });
+export const localClock = (t: number) => part(t, { hour: "numeric", minute: "2-digit", hour12: !uses24h() });
 export function replyLabel(status: Card["status"]) {
   return {
     waiting: say("待回复", "Awaiting reply"),
@@ -75,8 +80,11 @@ export function Inbox({ compact = false }: { compact?: boolean }) {
         {compact && <Link to="/notifications?filter=all">{say("查看全部", "View all")}</Link>}
       </div>
       {!!incoming && (
-        <Link to="/contacts?tab=friends&requests=1" className="ms-hint">
-          {say("待确认的好友申请", "Friend requests")} · {incoming} ›
+        <Link to="/contacts?tab=friends&requests=1" className="ms-item">
+          <span className="ms-glyph"><Icon name="userCheck" size={20} /></span>
+          <span className="ms-item-text">{say("待确认的好友申请", "Friend requests")}</span>
+          <b className="group-count">{incoming}</b>
+          <Icon name="chevronRight" />
         </Link>
       )}
       {!compact && <div className="ms-switch">
@@ -87,11 +95,15 @@ export function Inbox({ compact = false }: { compact?: boolean }) {
         ))}
       </div>}
       {!compact && !selected.length && (
-        <p className="ms-hint">
-          {filter === 0
-            ? say("暂时没有待处理的邀请", "You’re all caught up.")
-            : say("这里还没有排期", "No polls here yet.")}
-        </p>
+        <div className="ms-quiet">
+          <span className="ms-symbol"><Icon name={filter === 0 ? "check" : "calendar"} size={26} /></span>
+          <p>
+            {filter === 0
+              ? say("暂时没有待处理的邀请", "You’re all caught up")
+              : say("这里还没有排期", "No polls here yet")}
+          </p>
+          {filter === 0 && <small>{say("新邀请、改期和确认结果会出现在这里。", "New invitations, changes and confirmed times appear here.")}</small>}
+        </div>
       )}
       {selected.slice(0, compact ? 3 : undefined).map((c) => (
         <Link key={c.id} className="ms-cardlink" to={"/private/" + c.id}>

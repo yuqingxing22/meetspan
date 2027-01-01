@@ -319,7 +319,7 @@ function Participate() {
               <a className="join-link" href={meta.meetingLink} target="_blank" rel="noopener noreferrer">
                 <Icon name="video" size={18} />
                 <span className="join-text">
-                  <b>{t("Join on {service}", { service: meetingService(meta.meetingLink) })}</b>
+                  <b>{t("Join on {service}", { service: t(meetingService(meta.meetingLink)) })}</b>
                   <span>{meta.meetingLink.replace(/^https?:\/\//, "")}</span>
                 </span>
                 <Icon name="arrowRight" size={16} />

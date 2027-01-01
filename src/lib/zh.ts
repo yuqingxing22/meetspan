@@ -888,4 +888,7 @@ export const ZH: Record<string, string> = {
   "Add the confirmed time to your calendar or share a calendar file.": "添加到日历，或分享日历文件。",
   "Your polls live on the home page, with replies and the final time at a glance. To close or delete several at once, go to Settings → Your polls.": "首页显示回复人数和最终时间。要批量关闭或删除排期，请前往“设置 → 我的排期”。",
   "Switch between light and dark, change the theme color, text size and clock, set your usual weekly times, and manage all your polls.": "切换浅色或深色，更改主题色、文字大小和时间格式，设置每周常用时间，并管理所有排期。",
+  "Tencent Meeting": "腾讯会议",
+  Feishu: "飞书",
+  DingTalk: "钉钉",
 };

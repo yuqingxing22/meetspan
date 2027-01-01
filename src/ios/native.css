@@ -39,6 +39,7 @@ html.native body { background: var(--bg); }
   border-color: var(--border-card);
 }
 .ios-app .ios-page .card .card { border-radius: 15px; }
+.ios-app .ios-page .ms-list.card { padding: 0; }
 .ios-app .ios-page .page-head { margin-bottom: 22px; }
 .ios-app .ios-page .page-sub { line-height: 1.52; margin-top: 9px; color: var(--text-dim); }
 .ios-app .btn { min-height: 44px; }
@@ -230,7 +231,8 @@ html.native body { background: var(--bg); }
 .ios-detail .settings-card > .setting-row:last-child { padding-bottom: 0; }
 .ios-detail .settings-card > h2:first-child { padding-top: 0; }
 .ios-detail .setting-control .seg { display: flex; width: 100%; }
-.ios-detail .setting-control .seg button { flex: 1; min-height: 38px; }
+.ios-detail .setting-control .seg button { flex: 1; min-height: 44px; }
+.ios-detail .setting-control .swatches button { min-height: 44px; }
 .ios-detail .setting-control .swatches { gap: 9px; }
 .ios-detail .setting-name { font-size: 1rem; }
 .ios-detail .setting-note { font-size: .875rem; }
@@ -323,5 +325,5 @@ html.native body { background: var(--bg); }
 .ios-app .ms-empty p { text-wrap: pretty; }
 .ios-app .ms-empty .signin-buttons { margin-inline: 0; }
 .ios-app .ms-empty > a.btn { padding-inline: 0; }
-.ios-app .ms-inbox .ms-switch button { min-height: 44px; }
+.ios-app .ms-switch button { min-height: 44px; }
 .ios-app .ios-identity { background: var(--brand-soft); border-color: transparent; }

@@ -26,7 +26,7 @@ export default function MeetingLinkField({ id, labelledBy, value, onChange, onVa
   const text = draft?.link === value ? draft.text : value;
   const cleaned = cleanMeetingLink(text);
   const bad = cleaned === null;
-  const service = cleaned ? meetingService(cleaned) : "";
+  const service = cleaned ? t(meetingService(cleaned)) : "";
 
   function update(next: string) {
     const c = cleanMeetingLink(next);
