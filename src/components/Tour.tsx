@@ -53,8 +53,7 @@ type Placement = "below" | "above" | "pinned";
 
 const PAD = 8;
 const GAP = 12;
-const EDGE = 16;
-const POP_W = 320;
+const HEADER_GAP = 16;
 const MOVE_MS = 450;
 
 const ease = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
@@ -94,6 +93,7 @@ export default function Tour({ onClose }: { onClose: () => void }) {
   const [i, setI] = useState(0);
   const step = steps[i];
   const spotRef = useRef<HTMLDivElement>(null);
+  const frameRef = useRef<HTMLDivElement>(null);
   const popRef = useRef<HTMLDivElement>(null);
   const shown = useRef<Rect | null>(null);
   /** A glide in progress: to where the target will be once the page has scrolled to `scrollTop`. */
@@ -103,9 +103,9 @@ export default function Tour({ onClose }: { onClose: () => void }) {
   // New step: plan the scroll so the target and the card both fit, then glide there.
   useLayoutEffect(() => {
     const el = targetOf(step);
-    if (!el) return;
-    const vh = window.innerHeight;
-    const popH = popRef.current?.offsetHeight ?? 210;
+    const bounds = frameRef.current?.getBoundingClientRect();
+    if (!el || !bounds || !popRef.current) return;
+    const popH = popRef.current.offsetHeight;
     const r = el.getBoundingClientRect();
     const glide = (to: Rect, scrollTop: number) => {
       if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -119,12 +119,13 @@ export default function Tour({ onClose }: { onClose: () => void }) {
       return;
     }
     const header = document.querySelector(".topbar")?.getBoundingClientRect().bottom ?? 0;
-    const room = vh - header - EDGE * 2;
+    const start = Math.max(bounds.top, header + HEADER_GAP);
+    const room = bounds.bottom - start;
     const need = r.height + PAD * 2 + GAP + popH;
     const fits = need <= room;
     const docTop = r.top + window.scrollY - PAD;
-    const maxScroll = document.documentElement.scrollHeight - vh;
-    const wanted = docTop - header - EDGE - (fits ? (room - need) / 2 : 0);
+    const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+    const wanted = docTop - start - (fits ? (room - need) / 2 : 0);
     const top = Math.round(Math.max(0, Math.min(wanted, maxScroll)));
 
     // Measure where the target lands at that scroll position (sticky columns
@@ -136,9 +137,13 @@ export default function Tour({ onClose }: { onClose: () => void }) {
     window.scrollTo({ top: startTop, behavior: "instant" });
     window.scrollTo({ top, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
     glide(landed, top);
-    const finalTop = landed.top;
-    if (!fits) placement.current = "pinned";
-    else placement.current = finalTop + landed.height + GAP + popH <= vh - EDGE ? "below" : "above";
+    // At the end of the form the page may run out of scroll. Prefer the
+    // room above the preview to covering its create button with the card.
+    const above = landed.top - bounds.top;
+    const below = bounds.bottom - landed.top - landed.height;
+    if (below >= GAP + popH) placement.current = "below";
+    else if (above >= GAP + popH || (below >= 0 && above > below)) placement.current = "above";
+    else placement.current = "pinned";
   }, [step]);
 
   // Follow a moving target, but leave the frame loop idle while people read.
@@ -153,8 +158,10 @@ export default function Tour({ onClose }: { onClose: () => void }) {
       const el = targetOf(step);
       const spot = spotRef.current;
       const pop = popRef.current;
-      if (el && spot && pop) {
+      const bounds = frameRef.current?.getBoundingClientRect();
+      if (el && spot && pop && bounds) {
         const target = padded(el);
+        const { width, height } = pop.getBoundingClientRect();
         let r = target;
         const m = move.current;
         if (m) {
@@ -174,26 +181,23 @@ export default function Tour({ onClose }: { onClose: () => void }) {
         spot.style.width = `${r.width}px`;
         spot.style.height = `${r.height}px`;
 
-        const vw = window.innerWidth;
-        const vh = window.innerHeight;
-        const w = Math.min(POP_W, vw - EDGE * 2);
-        const h = pop.offsetHeight;
-        const left = Math.min(Math.max(EDGE, r.left), vw - w - EDGE);
-        let top =
+        // The spotlight tracks viewport coordinates. The card stays in the safe frame.
+        const left = Math.max(bounds.left, Math.min(r.left, bounds.right - width));
+        const wanted =
           placement.current === "below"
             ? r.top + r.height + GAP
             : placement.current === "above"
-            ? r.top - GAP - h
-            : vh - h - EDGE;
-        top = Math.max(EDGE, Math.min(top, vh - h - EDGE));
-        pop.style.width = `${w}px`;
-        pop.style.transform = `translate(${left}px, ${top}px)`;
+            ? r.top - GAP - height
+            : bounds.bottom - height;
+        const top = Math.max(bounds.top, Math.min(wanted, bounds.bottom - height));
+        pop.style.transform = `translate(${left - bounds.left}px, ${top - bounds.top}px)`;
         if (move.current) schedule();
       }
     };
     const observer = new ResizeObserver(schedule);
     const target = targetOf(step);
     if (target) observer.observe(target);
+    if (frameRef.current) observer.observe(frameRef.current);
     if (popRef.current) observer.observe(popRef.current);
     window.addEventListener("scroll", schedule, { passive: true });
     window.addEventListener("resize", schedule);
@@ -233,35 +237,37 @@ export default function Tour({ onClose }: { onClose: () => void }) {
   return createPortal(
     <div className="tour" role="dialog" aria-modal="true" aria-label={t("Tutorial")}>
       <div className="tour-spot" ref={spotRef} />
-      <div className="tour-pop" ref={popRef}>
-        <div className="tour-count">
-          {t("Step {n} of {total}", { n: i + 1, total: steps.length })}
-        </div>
-        <h2 className="tour-title" aria-live="polite">{t(step.title)}</h2>
-        <p className="tour-body">{t(step.body)}</p>
-        <div className="tour-dots" aria-hidden="true">
-          {steps.map((s, k) => (
-            <span key={s.target} className={k === i ? "on" : ""} />
-          ))}
-        </div>
-        <div className="tour-actions">
-          <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>
-            {t("Skip")}
-          </button>
-          <div className="btn-row">
-            {i > 0 && (
-              <button type="button" className="btn btn-sm" onClick={() => setI(i - 1)}>
-                {t("Back")}
-              </button>
-            )}
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              autoFocus
-              onClick={() => (last ? onClose() : setI(i + 1))}
-            >
-              {last ? t("Done") : t("Next")}
+      <div className="tour-frame" ref={frameRef}>
+        <div className="tour-pop" ref={popRef}>
+          <div className="tour-count">
+            {t("Step {n} of {total}", { n: i + 1, total: steps.length })}
+          </div>
+          <h2 className="tour-title" aria-live="polite">{t(step.title)}</h2>
+          <p className="tour-body">{t(step.body)}</p>
+          <div className="tour-dots" aria-hidden="true">
+            {steps.map((s, k) => (
+              <span key={s.target} className={k === i ? "on" : ""} />
+            ))}
+          </div>
+          <div className="tour-actions">
+            <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>
+              {t("Skip")}
             </button>
+            <div className="btn-row">
+              {i > 0 && (
+                <button type="button" className="btn btn-sm" onClick={() => setI(i - 1)}>
+                  {t("Back")}
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                autoFocus
+                onClick={() => (last ? onClose() : setI(i + 1))}
+              >
+                {last ? t("Done") : t("Next")}
+              </button>
+            </div>
           </div>
         </div>
       </div>

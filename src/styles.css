@@ -3556,15 +3556,18 @@ html[data-accent="rose"] {
   --h4: #ec5c7c;
   --h5: #d22f55;
 }
-/* Every size in this stylesheet is in px, so text size scales the whole app. */
-html[data-textsize="sm"] .app {
-  zoom: 0.92;
+/* Portals outside .app can use the same scale without zooming the viewport. */
+html[data-textsize="sm"] {
+  --text-scale: 0.92;
 }
-html[data-textsize="lg"] .app {
-  zoom: 1.1;
+html[data-textsize="lg"] {
+  --text-scale: 1.1;
 }
-html[data-textsize="xl"] .app {
-  zoom: 1.2;
+html[data-textsize="xl"] {
+  --text-scale: 1.2;
+}
+.app {
+  zoom: var(--text-scale, 1);
 }
 
 .btn.icon-only {
@@ -4037,13 +4040,18 @@ html[data-textsize="xl"] .app {
   outline: 2px solid var(--brand);
   will-change: transform, width, height;
 }
+/* Keep the backdrop full-screen while the card clears the notch and home indicator. */
+.tour-frame {
+  position: absolute;
+  inset: calc(16px + var(--safe-top)) calc(16px + var(--safe-right))
+    calc(16px + var(--safe-bottom)) calc(16px + var(--safe-left));
+}
 .tour-pop {
-  position: fixed;
+  position: absolute;
   top: 0;
   left: 0;
-  width: 320px;
-  max-height: calc(100vh - 32px);
-  max-height: calc(100dvh - 32px);
+  width: min(320px, 100%);
+  max-height: 100%;
   overflow-y: auto;
   overscroll-behavior: contain;
   transform: translate(-9999px, 0);
@@ -4053,23 +4061,27 @@ html[data-textsize="xl"] .app {
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-lg);
   font-family: var(--font-sans);
+  font-size: calc(14px * var(--text-scale, 1));
   color: var(--text-body);
 }
+@media (max-width: 480px) {
+  .tour-pop { width: 100%; }
+}
 .tour-count {
-  font-size: 12px;
+  font-size: 0.93em;
   font-weight: 600;
-  letter-spacing: 0.04em;
   color: var(--brand);
 }
 .tour-title {
   margin: 4px 0 6px;
-  font-size: 17px;
+  font-size: 1.21em;
   color: var(--ink);
 }
 .tour-body {
   margin: 0;
-  font-size: 14px;
+  font-size: inherit;
   line-height: 1.55;
+  text-wrap: pretty;
 }
 .tour-dots {
   display: flex;
@@ -4091,9 +4103,15 @@ html[data-textsize="xl"] .app {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.tour-actions .btn {
+  font-size: inherit;
+  min-height: 44px;
 }
 .tour-actions .btn-row {
-  margin-top: 0;
+  margin: 0 0 0 auto;
 }
 
 /* ---------- Settings: name and email templates ---------- */
