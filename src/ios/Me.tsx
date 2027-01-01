@@ -32,9 +32,10 @@ export default function Me() {
   const name = data?.me?.name || user?.displayName || user?.email || t("Signed in");
   const signedIn = !!user && !user.isAnonymous;
   const title = say("我的", "Me");
-  const profile = say("账号与通知", "Account & notifications");
+  const profile = say("账号与资料", "Account & profile");
   const groups: Row[][] = [
     [
+      { id: "notifications", label: say("通知", "Notifications"), icon: "bell", color: "#be631c" },
       { id: "appearance", label: t("Appearance"), icon: "sun", color: "#6852cf", value: t(({ auto: "Automatic", light: "Light", dark: "Dark" })[prefs.theme]) },
       { id: "language", label: t("Language and time"), icon: "globe", color: "#2473cb", value: lang === "zh" ? "中文" : "English" },
     ],
@@ -85,7 +86,7 @@ export default function Me() {
         <span className="ios-portrait" aria-hidden="true" style={signedIn ? { backgroundColor: avatarColor(data?.me?.id || user.uid), color: "white" } : undefined}>{signedIn ? initial(name) : <Icon name="user" size={29} />}</span>
         <span>
           <strong>{signedIn ? name : say("登录几时见", "Sign in to MeetSpan")}</strong>
-          <small>{signedIn ? say("账号、联系人资料与通知", "Account, profile & alerts") :
+          <small>{signedIn ? say("账号、好友资料与通知", "Account, profile & alerts") :
             say("同步排期，接收邀请", "Sync polls and receive invitations")}</small>
         </span>
         <Icon name="chevronRight" size={19} />

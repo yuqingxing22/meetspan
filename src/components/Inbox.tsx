@@ -76,7 +76,7 @@ export function Inbox({ compact = false }: { compact?: boolean }) {
       </div>
       {!!incoming && (
         <Link to="/contacts" className="ms-hint">
-          {say("待确认的联系人申请", "Contact requests")} · {incoming} ›
+          {say("待确认的好友申请", "Contact requests")} · {incoming} ›
         </Link>
       )}
       {!compact && <div className="ms-switch">

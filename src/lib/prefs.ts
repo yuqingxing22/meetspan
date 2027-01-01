@@ -51,6 +51,9 @@ export interface Prefs {
   /** What to call the user: the default organizer name and answer name. */
   name: string;
   accent: Accent;
+  spacing: "comfortable" | "compact";
+  reduceMotion: boolean;
+  reduceTransparency: boolean;
   theme: Theme;
   textSize: TextSize;
   clock: Clock;
@@ -78,6 +81,9 @@ export const MAX_TEMPLATE_TEXT = 2500;
 export const DEFAULT_PREFS: Prefs = {
   name: "",
   accent: "indigo",
+  spacing: "comfortable",
+  reduceMotion: false,
+  reduceTransparency: false,
   theme: "auto",
   textSize: "md",
   clock: "auto",
@@ -103,6 +109,9 @@ export function cleanPrefs(raw: unknown): Prefs {
   const str = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
   return {
     name: str(r.name, 80),
+    spacing: r.spacing === "compact" ? "compact" : "comfortable",
+    reduceMotion: r.reduceMotion === true,
+    reduceTransparency: r.reduceTransparency === true,
     accent: ACCENTS.includes(r.accent as Accent) ? (r.accent as Accent) : DEFAULT_PREFS.accent,
     theme: r.theme === "light" || r.theme === "dark" ? r.theme : "auto",
     textSize: TEXT_SIZES.includes(r.textSize as TextSize) ? (r.textSize as TextSize) : DEFAULT_PREFS.textSize,
@@ -113,8 +122,8 @@ export function cleanPrefs(raw: unknown): Prefs {
       .filter(
         (h): h is CustomHours =>
           !!h &&
-          Number.isInteger((h as CustomHours).start) &&
-          Number.isInteger((h as CustomHours).end) &&
+          Number.isInteger((h as CustomHours).start * 2) &&
+          Number.isInteger((h as CustomHours).end * 2) &&
           (h as CustomHours).start >= 0 &&
           (h as CustomHours).end <= 24 &&
           (h as CustomHours).start < (h as CustomHours).end
@@ -242,6 +251,9 @@ export function applyPrefs(p: Prefs): void {
   if (typeof document === "undefined") return;
   const el = document.documentElement;
   el.dataset.accent = p.accent;
+  el.dataset.spacing = p.spacing;
+  el.dataset.motion = p.reduceMotion ? "reduced" : "system";
+  el.dataset.transparency = p.reduceTransparency ? "reduced" : "system";
   el.dataset.textsize = p.textSize;
   const dark = p.theme === "dark" || (p.theme === "auto" && systemDark());
   el.dataset.theme = dark ? "dark" : "light";

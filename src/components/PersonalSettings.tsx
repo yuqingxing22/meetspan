@@ -5,7 +5,7 @@ import { useSocial, say, reason } from "../lib/social";
 import { durations, type Person } from "../lib/socialTypes";
 import { detectTz } from "../lib/slots";
 import { isNative, canSignIn } from "../lib/native";
-import { changePush, subscription } from "../lib/coordinationApi";
+import { subscription } from "../lib/coordinationApi";
 import TimezonePicker from "./TimezonePicker";
 import SignInButtons from "./SignInButtons";
 import Icon from "./Icon";
@@ -129,41 +129,10 @@ export function PersonalSettings() {
   if (!data) return null;
   return (
     <section className="card settings-card ms-stack">
-      <h2>{say("联系人资料", "Contact profile")}</h2>
+      <h2>{say("好友资料", "Profile")}</h2>
       <Editor key={JSON.stringify(data.me)} />
-      {data.me && isNative && (push || subscription(uid)) && <PushSetting key={uid} />}
+      {data.me && isNative && (push || subscription(uid)) && <Link to="/settings?tab=notifications">{say("通知设置", "Notification settings")}</Link>}
     </section>
-  );
-}
-function PushSetting() {
-  const { uid } = useSocial();
-  const [on, setOn] = useState(() => !!subscription(uid)),
-    [error, setError] = useState(false),
-    [busy, setBusy] = useState(false);
-  async function change() {
-    setBusy(true);
-    setError(false);
-    try {
-      await changePush(uid, !on);
-      setOn(!on);
-    } catch {
-      setError(true);
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <div className="ms-stack">
-      <label className="ms-check">
-        <input type="checkbox" checked={on} disabled={busy} onChange={() => void change()} />
-        {say("在这台设备接收系统通知", "Push notifications on this device")}
-      </label>
-      {error && (
-        <p role="alert">
-          {say("请检查网络和系统通知权限，再重试。", "Check connectivity and notification permissions and retry.")}
-        </p>
-      )}
-    </div>
   );
 }
 export function Duration({ minutes, set }: { minutes: number; set: (value: number) => void }) {
@@ -249,7 +218,7 @@ function Editor() {
       <TimezonePicker value={zone} onChange={setZone} label={say("免打扰时区", "Quiet hours time zone")} />
       <label className="ms-check">
         <input type="checkbox" checked={share} onChange={(e) => setShare(e.target.checked)} />
-        {say("向联系人显示这个时区", "Share this time zone with contacts")}
+        {say("向好友显示这个时区", "Share this time zone with contacts")}
       </label>
       <div className="ms-field">
         {say("常用会议时长", "Default meeting length")}

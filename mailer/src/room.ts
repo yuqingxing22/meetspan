@@ -53,12 +53,14 @@ async function bearer(env: PushSettings, sandbox: boolean) {
   return value;
 }
 const messages = {
+  groupInvite: ["收到小组邀请", "New group invitation"],
+  groupMessage: ["小组排期有新回复", "New group scheduling reply"],
   invite: ["收到新的排期邀请", "New scheduling invitation"],
   confirmed: ["排期时间已确认", "Meeting time confirmed"],
   cancelled: ["一场排期已取消", "Meeting cancelled"],
   reopen: ["一场排期正在重新征集时间", "New time options available"],
   remind: ["有一场排期等你选择时间", "A meeting needs your reply"],
-  request: ["收到联系人申请", "New contact request"],
+  request: ["收到好友申请", "New friend request"],
 };
 
 // Only the worker binding can call this object. A single SQL transaction
@@ -77,7 +79,11 @@ export class CoordinationRoom {
     this.service = new Coordination(db);
   }
   private async notify(deliveries: Delivery[]) {
-    for (const { recipient, kind } of deliveries) {
+    for (const { recipient, kind, group, route } of deliveries) {
+      const preferences = this.service.groups.notifications(recipient);
+      if (kind.startsWith("group") ? !preferences.groups : !preferences.meetings) continue;
+      if (group && kind === "groupMessage" && !this.service.query("SELECT 1 FROM circle_members WHERE circle=? AND person=? AND status='active' AND muted=0", group, recipient).length) continue;
+      if (group && kind === "groupInvite" && !this.service.query("SELECT 1 FROM circle_members WHERE circle=? AND person=?", group, recipient).length) continue;
       for (const d of this.service.devices(recipient)) {
         if (quiet(d, Date.now())) continue;
         const origin = d.sandbox ? "https://api.sandbox.push.apple.com" : "https://api.push.apple.com";
@@ -93,7 +99,7 @@ export class CoordinationRoom {
               "apns-expiration": "0",
               "content-type": "application/json",
             },
-            body: JSON.stringify({ aps: { alert: messages[kind][d.lang === "zh" ? 0 : 1], sound: "default" } }),
+            body: JSON.stringify({ aps: { alert: messages[kind][d.lang === "zh" ? 0 : 1], sound: "default" }, route: route || "/contacts?tab=friends&requests=1" }),
           });
           if (response.status === 410)
             this.service.query("DELETE FROM devices WHERE token=? AND owner=?", d.token, recipient);

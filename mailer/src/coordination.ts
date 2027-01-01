@@ -12,6 +12,8 @@ import {
   type Device,
 } from "../../src/lib/socialTypes";
 
+import { Groups, initializeGroups } from "./groups";
+
 type Value = string | number;
 export interface Database {
   exec(sql: string, ...params: Value[]): Iterable<Record<string, unknown>>;
@@ -20,10 +22,10 @@ export interface Database {
 const HOUR = 3_600_000,
   DAY = 24 * HOUR;
 export class Rule extends Error {}
-function check(allowed: unknown, code = "invalid"): asserts allowed {
+export function check(allowed: unknown, code = "invalid"): asserts allowed {
   if (!allowed) throw new Rule(code);
 }
-function text(value: unknown, max: number) {
+export function text(value: unknown, max: number) {
   check(typeof value === "string" && value.length <= max);
   const clean = value.normalize("NFKC").trim();
   check(
@@ -34,7 +36,7 @@ function text(value: unknown, max: number) {
   );
   return clean;
 }
-function validLink(link: string) {
+export function validLink(link: string) {
   if (link === "") return "";
   check(typeof link === "string" && link.length <= 512, "link");
   let url: URL;
@@ -76,6 +78,7 @@ function freshCode() {
   return Array.from(crypto.getRandomValues(new Uint8Array(10)), (x) => alphabet[x % 32]).join("");
 }
 export function initialize(db: Database) {
+  initializeGroups(db);
   db.exec(`CREATE TABLE IF NOT EXISTS people(id TEXT PRIMARY KEY,name TEXT,avatar INT,zone TEXT,shareZone INT,duration INT,quietStart INT,quietEnd INT);
     CREATE TABLE IF NOT EXISTS codes(code TEXT PRIMARY KEY,owner TEXT UNIQUE,expires INT);
     CREATE TABLE IF NOT EXISTS requests(sender TEXT,recipient TEXT,expires INT,PRIMARY KEY(sender,recipient));
@@ -100,7 +103,8 @@ const cards = `SELECT m.id,m.owner,m.title,m.start,m.minutes,m.first,m.state,m.d
   FROM meetings m JOIN people p ON p.id=m.owner JOIN members v ON v.meeting=m.id WHERE v.person=?`;
 
 export class Coordination {
-  constructor(private db: Database) {}
+  readonly groups: Groups;
+  constructor(private db: Database) { this.groups = new Groups(this.query.bind(this)); }
   query<T = Record<string, unknown>>(sql: string, ...args: Value[]) {
     return Array.from(this.db.exec(sql, ...args)) as T[];
   }
@@ -112,6 +116,7 @@ export class Coordination {
   }
   cleanup(now: number) {
     this.db.transactionSync(() => {
+      this.groups.cleanup(now);
       this.query("DELETE FROM codes WHERE expires<=?", now);
       this.query("DELETE FROM requests WHERE expires<=?", now);
       this.query("DELETE FROM limits WHERE bucket<?", Math.floor(now / HOUR) - 48);
@@ -126,6 +131,7 @@ export class Coordination {
   }
   purge(uid: string, now: number) {
     this.db.transactionSync(() => {
+      this.groups.purge(uid);
       this.query(
         "DELETE FROM members WHERE person=? OR meeting IN (SELECT id FROM meetings WHERE owner=?)",
         uid,
@@ -162,7 +168,7 @@ export class Coordination {
     };
     // Count failed guesses too. User input cannot select an arbitrary quota bucket.
     if (cmd.op === "lookup" || cmd.op === "request") rate("redeem", 20);
-    else if (cmd.op !== "overview" && cmd.op !== "detail") rate("writes", 150);
+    else if (!["overview", "detail", "groupDetail", "groupSeen"].includes(cmd.op)) rate("writes", 150);
     const result = this.db.transactionSync((): Result => {
       const ok = { ok: true } as const;
       const [me] = q<Profile>("SELECT * FROM people WHERE id=?", uid);
@@ -185,6 +191,8 @@ export class Coordination {
         return {
           ...ok,
           overview: {
+            groups: this.groups.list(uid),
+            notificationSettings: this.groups.notifications(uid),
             me: me ?? null,
             contacts,
             requests,
@@ -239,6 +247,12 @@ export class Coordination {
         q("SELECT 1 FROM blocks WHERE (owner=? AND peer=?) OR (owner=? AND peer=?)", uid, id, id, uid).length > 0;
       const connected = (id: string) =>
         q("SELECT 1 FROM contacts WHERE owner=? AND peer=?", uid, id).length > 0 && !blocked(id);
+      if (cmd.op.startsWith("group")) return this.groups.run(uid, cmd as import("../../src/lib/socialTypes").GroupCommand, now, deliveries);
+      if (cmd.op === "notificationSettings") {
+        check(typeof cmd.meetings === "boolean" && typeof cmd.groups === "boolean");
+        q("INSERT OR REPLACE INTO notification_settings VALUES(?,?,?)", uid, +cmd.meetings, +cmd.groups);
+        return ok;
+      }
       if (cmd.op === "issue" || cmd.op === "expire") {
         q("DELETE FROM codes WHERE owner=?", uid);
         if (cmd.op === "issue") {
@@ -299,7 +313,7 @@ export class Coordination {
             id,
             uid,
           ).length > 0;
-        check((pending || sent || connected(id) || shared) && !blocked(id), "denied");
+        check((pending || sent || connected(id) || shared || this.groups.shared(uid, id)) && !blocked(id), "denied");
         if (cmd.op === "label") {
           check(connected(id) && typeof cmd.favorite === "boolean", "denied");
           q(
@@ -321,6 +335,7 @@ export class Coordination {
           q("INSERT INTO contacts(owner,peer) VALUES(?,?),(?,?)", uid, id, id, uid);
         } else if (cmd.op === "remove" || cmd.op === "block") {
           if (cmd.op === "block") {
+            this.groups.block(uid, id);
             q("INSERT OR IGNORE INTO blocks VALUES(?,?)", uid, id);
             q(
               `DELETE FROM members WHERE (person=? AND meeting IN (SELECT id FROM meetings WHERE owner=?))
@@ -341,7 +356,7 @@ export class Coordination {
         const prior = q<{ id: string }>("SELECT id FROM meetings WHERE owner=? AND nonce=?", uid, cmd.key)[0];
         if (prior) return { ...ok, id: prior.id };
         const people = unique(cmd.recipients, 20);
-        check(people.length && people.every((id) => typeof id === "string" && connected(id)), "contact");
+        check(people.length && people.every((id) => typeof id === "string" && id !== uid && !blocked(id) && (cmd.group ? this.groups.active(cmd.group, uid) && this.groups.active(cmd.group, id) : connected(id))), "contact");
         const title = text(cmd.title, 60),
           options = optionsFor(cmd.options, now);
         check(title && durations.some((n) => n === cmd.minutes));
@@ -368,8 +383,9 @@ export class Coordination {
         q("INSERT INTO members(meeting,person,status,changed,seen) VALUES(?,?,'host',?,?)", id, uid, now, now);
         for (const person of people) {
           q("INSERT INTO members(meeting,person,status,changed) VALUES(?,?,'waiting',?)", id, person, now);
-          deliveries.push({ recipient: person, kind: "invite" });
+          deliveries.push({ recipient: person, kind: "invite", route: "/private/" + id });
         }
+        if (cmd.group) this.groups.addPoll(cmd.group, uid, id, now);
         return { ...ok, id };
       }
       check("id" in cmd && typeof cmd.id === "string", "invalid");
@@ -467,10 +483,10 @@ export class Coordination {
           q("DELETE FROM members WHERE person=? AND meeting=?", peer, id);
           q("UPDATE meetings SET revision=revision+1,updated=? WHERE id=?", now, id);
         } else {
-          check(open && member.status === "waiting" && connected(peer), "closed");
+          check(open && member.status === "waiting" && (connected(peer) || this.groups.shared(uid, peer)) && !blocked(peer), "closed");
           check(member.reminded <= now - DAY, "reminded");
           q("UPDATE members SET reminded=?,changed=? WHERE person=? AND meeting=?", now, now, peer, id);
-          deliveries.push({ recipient: peer, kind: "remind" });
+          deliveries.push({ recipient: peer, kind: "remind", route: "/private/" + id });
         }
         return ok;
       }
@@ -505,7 +521,7 @@ export class Coordination {
         "SELECT person FROM members WHERE meeting=? AND status NOT IN ('host','declined')",
         id,
       )) {
-        if (connected(row.person)) deliveries.push({ recipient: row.person, kind });
+        if (!blocked(row.person) && (connected(row.person) || this.groups.shared(uid, row.person))) deliveries.push({ recipient: row.person, kind, route: "/private/" + id });
       }
       return ok;
     });

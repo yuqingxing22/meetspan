@@ -5,6 +5,7 @@ import { Duration } from "./PersonalSettings";
 
 export interface Draft {
   key: string;
+  group?: string;
   title: string;
   dates: string[];
   tz: string;
@@ -35,6 +36,8 @@ export function saveDraft(uid: string, d?: Draft) {
 
 export function Recipients({
   privatePoll,
+  groupId,
+  onGroupChange,
   change,
   ids,
   setIds,
@@ -42,6 +45,8 @@ export function Recipients({
   setMinutes,
 }: {
   privatePoll: boolean;
+  groupId?: string;
+  onGroupChange?: (id: string) => void;
   change: (p: boolean) => void;
   ids: string[];
   setIds: (ids: string[]) => void;
@@ -50,7 +55,8 @@ export function Recipients({
 }) {
   const { data, uid, failed } = useSocial();
   if (!privatePoll && !data?.me) return null;
-  const contacts = data?.contacts ?? [];
+  const group = data?.groups?.find(g => g.id === groupId && g.status === "active");
+  const contacts = group ? group.members.filter(p => p.id !== uid).map(p => ({ ...p, favorite: 0, alias: "", groupName: "" })) : data?.contacts ?? [];
   return (
     <div className="ms-stack ms-scope" data-private-poll={privatePoll ? "yes" : "no"}>
       <div className="ms-switch">
@@ -65,6 +71,7 @@ export function Recipients({
         <p className="ms-hint">{say("收到链接的人可转发给其他人。", "Anyone can forward this link.")}</p>
       ) : (
         <>
+          {!!data?.groups?.some(g => g.status === "active") && onGroupChange && <label className="ms-field">{say("一起邀请", "Invite a group")}<select value={groupId || ""} onChange={e => onGroupChange(e.target.value)}><option value="">{say("选择好友", "Choose friends")}</option>{data.groups.filter(g => g.status === "active").map(g => <option key={g.id} value={g.id}>{g.name}</option>)}</select></label>}
           <p className="ms-hint">
             {say(
               "仅限下方选中的账号。转发链接无法授权。",
@@ -76,11 +83,11 @@ export function Recipients({
               {!uid
                 ? say("请登录后再邀请", "Sign in to invite")
                 : failed
-                  ? say("同步失败，前往联系人重试", "Sync failed. Retry in Contacts")
-                  : say("查看联系人资料", "Check your profile")}
+                  ? say("同步失败，前往好友重试", "Sync failed. Retry in Friends")
+                  : say("查看好友资料", "Check your profile")}
             </Link>
           ) : !contacts.length ? (
-            <Link to="/contacts">{say("先添加一位联系人", "Add a contact first")}</Link>
+            <Link to={group ? "/contacts?group=" + group.id : "/contacts?tab=friends"}>{group ? say("先邀请好友加入小组", "Invite friends to the group first") : say("先添加一位好友", "Add a friend first")}</Link>
           ) : (
             <div className="ms-choices">
               {contacts.map((c) => (
@@ -102,7 +109,7 @@ export function Recipients({
           )}
           {data && ids.some((id) => !contacts.some((c) => c.id === id)) && (
             <button className="btn" onClick={() => setIds(ids.filter((id) => contacts.some((c) => c.id === id)))}>
-              {say("移除已失效的联系人", "Remove unavailable contacts")}
+              {say("移除已失效的邀请对象", "Remove unavailable people")}
             </button>
           )}
           <div className="ms-field">

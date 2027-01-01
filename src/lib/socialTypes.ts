@@ -43,7 +43,31 @@ export interface PrivateMeeting extends Card {
   selection: number[];
   members: (Person & { status: Card["status"]; selection: number[] })[];
 }
+export const groupReplies = ["ack", "works", "reschedule", "more", "link"] as const;
+export type GroupReply = typeof groupReplies[number];
+export interface GroupSummary {
+  id: string; name: string; owner: string; status: "active" | "invited";
+  muted: number; unread: number; members: Person[];
+}
+export interface GroupMessage {
+  id: number; sender: string; name: string; meeting: string; title: string;
+  reply: GroupReply | "poll"; link: string; created: number;
+}
+export interface GroupDetail extends GroupSummary {
+  invitations: Person[];
+  messages: GroupMessage[];
+}
+export type GroupCommand =
+  | { op: "groupCreate"; name: string; key: string; recipients: string[] }
+  | { op: "groupDetail"; id: string; before?: number }
+  | { op: "groupAccept" | "groupLeave" | "groupDelete"; id: string }
+  | { op: "groupInvite" | "groupRemove"; id: string; person: string }
+  | { op: "groupSeen"; id: string; message: number }
+  | { op: "groupMute"; id: string; muted: boolean }
+  | { op: "groupSend"; id: string; key: string; meeting: string; reply: GroupReply; link: string };
 export interface Overview {
+  groups?: GroupSummary[];
+  notificationSettings?: { meetings: boolean; groups: boolean };
   me: Profile | null;
   contacts: Contact[];
   blocked: Person[];
@@ -52,6 +76,8 @@ export interface Overview {
   code: { code: string; expires: number } | null;
 }
 export type Command =
+  | GroupCommand
+  | { op: "notificationSettings"; meetings: boolean; groups: boolean }
   | { op: "overview" | "issue" | "expire" }
   | {
       op: "profile";
@@ -68,6 +94,7 @@ export type Command =
   | { op: "label"; peer: string; favorite: boolean; alias: string; groupName: string }
   | {
       op: "create";
+      group?: string;
       key: string;
       recipients: string[];
       title: string;
@@ -86,7 +113,9 @@ export type Command =
 
 export type Delivery = {
   recipient: string;
-  kind: "invite" | "confirmed" | "reopen" | "cancelled" | "remind" | "request";
+  group?: string;
+  route?: string;
+  kind: "groupInvite" | "groupMessage" | "invite" | "confirmed" | "reopen" | "cancelled" | "remind" | "request";
 };
 export type Device = {
   token: string;
@@ -96,4 +125,4 @@ export type Device = {
   quietStart: number;
   quietEnd: number;
 };
-export type Result = { ok: true; peer?: Person; id?: string; meeting?: PrivateMeeting; overview?: Overview };
+export type Result = { ok: true; peer?: Person; id?: string; meeting?: PrivateMeeting; overview?: Overview; group?: GroupDetail };

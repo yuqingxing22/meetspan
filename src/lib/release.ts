@@ -13,9 +13,11 @@ export interface PushToken {
 export const device = registerPlugin<{
   releaseInfo(): Promise<DeviceInfo>;
   pushEnvironment(): Promise<{ sandbox: boolean }>;
+  notificationStatus(): Promise<{ status: "ask" | "denied" | "allowed" }>;
+  openSettings(): Promise<void>;
   enablePush(): Promise<PushToken>;
   disablePush(): Promise<void>;
-  addListener(event: "inbox", handler: () => void): Promise<PluginListenerHandle>;
+  addListener(event: "inbox" | "inboxUpdated", handler: (event: { route?: string }) => void): Promise<PluginListenerHandle>;
 }>("MeetSpanDevice");
 export interface Policy {
   published: boolean;

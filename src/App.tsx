@@ -30,7 +30,7 @@ export default function App() {
   const { visible, data }=useSocial();
   const unread=(data?.cards.filter(c=>c.changed>c.seen).length||0)+(data?.requests.filter(r=>r.incoming).length||0);
   const alerts=say("通知","Alerts");
-  const contacts=say("联系人","Contacts");
+  const contacts=say("一起","Together");
 
   useEffect(() => startPrefsSync(), []);
   // Inside the iPhone / iPad app: status bar, keyboard, and links opened from outside.

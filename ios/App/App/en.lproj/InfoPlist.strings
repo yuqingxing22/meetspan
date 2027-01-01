@@ -1,2 +1,4 @@
 "CFBundleDisplayName" = "MeetSpan";
 "CFBundleName" = "MeetSpan";
+
+"NSCameraUsageDescription" = "Scan meeting details to fill your scheduling draft.";

@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { DateTime } from "luxon";
+import NotificationSettings from "../components/NotificationSettings";
+import AppearanceOptions from "../components/AppearanceOptions";
 import Icon from "../components/Icon";
 import PollList from "../components/PollList";
 import TimezonePicker from "../components/TimezonePicker";
@@ -110,7 +112,7 @@ function Row({ id, label, note, children }: { id: string; label: string; note?: 
   );
 }
 
-export type PreferencePanel = "account" | "meetings" | "appearance" | "language" | "about";
+export type PreferencePanel = "account" | "meetings" | "appearance" | "language" | "about" | "notifications";
 
 function PreferenceSection({ visible, children }: { visible: boolean; children: ReactNode }) {
   return visible ? <section className="card settings-card">{children}</section> : null;
@@ -129,6 +131,8 @@ function Preferences({ panel }: { panel?: PreferencePanel }) {
         <AccountCard />
         <PersonalSettings />
       </>}
+      {show("notifications") && <NotificationSettings />}
+      {show("appearance") && <AppearanceOptions />}
       <PreferenceSection visible={show("meetings")}>
         <h2>{t("About you")}</h2>
         <Row

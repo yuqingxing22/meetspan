@@ -86,9 +86,11 @@ function Today() {
 }
 
 function TabBar({ unread }: { unread: number }) {
+  const { data } = useSocial();
+  const togetherUnread = (data?.groups || []).reduce((n, g) => n + (g.status === "invited" ? 1 : g.unread), 0) + (data?.requests.filter(r => r.incoming).length || 0);
   const tabs = [
     ["/", "calendar", say("排期", "Polls"), "polls"],
-    ["/contacts", "users", say("联系人", "Contacts"), "contacts"],
+    ["/contacts", "users", say("一起", "Together"), "contacts"],
     ["/notifications", "bell", say("通知", "Alerts"), "alerts"],
     ["/settings", "user", say("我的", "Me"), "settings"],
   ] as const;
@@ -98,6 +100,7 @@ function TabBar({ unread }: { unread: number }) {
         <NavLink key={to} to={to} end data-tour={target} data-action={icon} onClick={tick}>
           <span><Icon name={icon} size={23} strokeWidth={1.85} /></span>
           {label}
+          {icon === "users" && togetherUnread > 0 && <b className="ms-dot">{togetherUnread > 99 ? "99+" : togetherUnread}</b>}
           {icon === "bell" && unread > 0 && <b className="ms-dot">{unread > 99 ? "99+" : unread}</b>}
         </NavLink>
       ))}

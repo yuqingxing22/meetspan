@@ -267,7 +267,7 @@ describe("private invitation HTTP service", () => {
       const headers = new Headers(request?.headers);
       const header = headers.get("authorization")!.split(" ")[1].split(".")[0];
       expect(headers.get("apns-topic")).toBe("app.meetspan.ios");
-      expect(JSON.parse(String(request?.body))).toEqual({ aps: { alert: "收到联系人申请", sound: "default" } });
+      expect(JSON.parse(String(request?.body))).toEqual({ aps: { alert: "收到好友申请", sound: "default" }, route: "/contacts?tab=friends&requests=1" });
       return [new URL(String(url)).host, JSON.parse(atob(header)).kid];
     });
     expect(sent).toContainEqual(["api.push.apple.com", "prod"]);
@@ -318,5 +318,68 @@ describe("private invitation HTTP service", () => {
     verify.mockResolvedValue({ sub: "b", firebase: { sign_in_provider: "apple.com" } });
     const other = await post("coordination", { op: "overview", uid: "a" });
     expect(await other.json()).toMatchObject({ overview: { me: null } });
+  });
+});
+
+describe("shared groups", () => {
+  function setup() {
+    const f = fixture(); f.connect();
+    const id = f.run("a", { op: "groupCreate", key: "group-create-001", name: "Reading group", recipients: ["b"] }).id!;
+    return { ...f, id };
+  }
+  it("requires consent, rejects outsiders and prevents duplicate group creation", () => {
+    const { run, get, id } = setup();
+    expect(get("b").groups?.[0]).toMatchObject({ id, status: "invited", members: [] });
+    expect(() => run("b", { op: "groupDetail", id })).toThrow("denied");
+    expect(() => run("c", { op: "groupAccept", id })).toThrow("denied");
+    expect(run("a", { op: "groupCreate", key: "group-create-001", name: "Changed", recipients: [] }).id).toBe(id);
+    run("b", { op: "groupAccept", id });
+    expect(run("b", { op: "groupDetail", id }).group?.members).toHaveLength(2);
+    expect(() => run("b", { op: "groupDelete", id })).toThrow("denied");
+    expect(() => run("a", { op: "groupLeave", id })).toThrow("groupOwner");
+  });
+  it("invites group members together, restricts replies and deduplicates retry", () => {
+    const { run, get, s, id } = setup();
+    run("b", { op: "groupAccept", id });
+    run("a", { op: "remove", peer: "b" });
+    const meeting = run("a", { ...create, key: "group-poll-0001", group: id }).id!;
+    const command = { op: "groupSend", id, meeting, key: "group-message-1", reply: "ack", link: "" } as const;
+    expect(() => run("c", command)).toThrow("denied");
+    expect(() => run("b", { ...command, text: "arbitrary message" } as Command)).toThrow("invalid");
+    run("b", command); run("b", command);
+    expect(run("a", { op: "groupDetail", id }).group?.messages).toHaveLength(2);
+    expect(get("a").groups?.[0].unread).toBe(1);
+    run("a", { op: "groupSeen", id, message: 2 });
+    expect(get("a").groups?.[0].unread).toBe(0);
+    run("b", { op: "groupMute", id, muted: true });
+    expect(get("b").groups?.[0].muted).toBe(1);
+    expect(s.groups.notifications("b")).toEqual({ meetings: true, groups: true });
+    run("b", { op: "notificationSettings", meetings: true, groups: false });
+    expect(s.groups.notifications("b").groups).toBe(false);
+    run("b", { op: "groupLeave", id });
+    expect(() => run("b", command)).toThrow("denied");
+    expect(run("b", { op: "detail", id: meeting }).meeting?.id).toBe(meeting);
+    expect(() => run("a", { ...create, key: "group-poll-0002", group: id })).toThrow("contact");
+  });
+  it("hides past and uninvited poll discussions and cleans deletion", () => {
+    const { run, get, s, id, issue } = setup();
+    run("b", { op: "groupAccept", id });
+    run("a", { ...create, key: "group-poll-0001", group: id });
+    run("c", { op: "request", code: issue() }); run("a", { op: "accept", peer: "c" });
+    run("a", { op: "groupInvite", id, person: "c" }); run("c", { op: "groupAccept", id }, now + 1);
+    expect(run("c", { op: "groupDetail", id }).group?.messages).toHaveLength(0);
+    run("b", { op: "block", peer: "a" });
+    expect(get("b").groups).toHaveLength(0);
+    s.purge("a", now);
+    expect(get("c").groups).toHaveLength(0);
+    expect(s.query("SELECT * FROM circle_messages")).toHaveLength(0);
+  });
+  it("expires invitations and rolls back an invalid batch", () => {
+    const { run, get, s, id } = setup();
+    expect(() => run("a", { op: "groupCreate", name: "Broken", key: "bad-group-00001", recipients: ["b", "c"] })).toThrow("contact");
+    expect(get("a").groups).toHaveLength(1);
+    expect(() => run("b", { op: "groupAccept", id }, now + 8 * day)).toThrow("denied");
+    s.cleanup(now + 8 * day);
+    expect(get("b").groups).toHaveLength(0);
   });
 });

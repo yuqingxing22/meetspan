@@ -48,6 +48,8 @@
 	<false/>
 	<key>NSCalendarsWriteOnlyAccessUsageDescription</key>
 	<string>MeetSpan adds the meeting time you confirm to your calendar.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Scan meeting details to fill your scheduling draft.</string>
 	<key>NSCalendarsUsageDescription</key>
 	<string>MeetSpan adds the meeting time you confirm to your calendar.</string>
 	<key>LSRequiresIPhoneOS</key>

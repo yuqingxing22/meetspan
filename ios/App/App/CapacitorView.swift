@@ -1,5 +1,8 @@
 import SwiftUI
 import Capacitor
+import Vision
+import VisionKit
+import PhotosUI
 import WebKit
 import EventKit
 import EventKitUI
@@ -21,6 +24,7 @@ class MeetSpanViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(MeetSpanCalendarPlugin())
         bridge?.registerPluginInstance(MeetSpanAuthPlugin())
         bridge?.registerPluginInstance(MeetSpanDevicePlugin())
+        bridge?.registerPluginInstance(MeetSpanTextPlugin())
     }
 }
 
@@ -307,3 +311,89 @@ public class MeetSpanAuthPlugin: CAPPlugin, CAPBridgedPlugin, ASAuthorizationCon
     }
 }
 
+
+@objc(MeetSpanTextPlugin)
+public class MeetSpanTextPlugin: CAPPlugin, CAPBridgedPlugin, VNDocumentCameraViewControllerDelegate, PHPickerViewControllerDelegate {
+    public let identifier = "MeetSpanTextPlugin"
+    public let jsName = "MeetSpanText"
+    public let pluginMethods: [CAPPluginMethod] = [CAPPluginMethod(name: "scan", returnType: CAPPluginReturnPromise)]
+    private var pending: CAPPluginCall?
+
+    @objc func scan(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            guard self.pending == nil, let host = self.bridge?.viewController else { call.reject("busy"); return }
+            self.pending = call
+            if call.getString("source") == "photos" {
+                var configuration = PHPickerConfiguration()
+                configuration.filter = .images
+                configuration.selectionLimit = 1
+                let picker = PHPickerViewController(configuration: configuration)
+                picker.delegate = self
+                host.present(picker, animated: true)
+            } else if VNDocumentCameraViewController.isSupported {
+                let scanner = VNDocumentCameraViewController()
+                scanner.delegate = self
+                host.present(scanner, animated: true)
+            } else {
+                self.pending = nil
+                call.reject("unavailable")
+            }
+        }
+    }
+    public func documentCameraViewControllerDidCancel(_ controller: VNDocumentCameraViewController) {
+        controller.dismiss(animated: true)
+        finish(error: "cancelled")
+    }
+    public func documentCameraViewController(_ controller: VNDocumentCameraViewController, didFailWithError error: Error) {
+        controller.dismiss(animated: true)
+        finish(error: "unavailable")
+    }
+    public func documentCameraViewController(_ controller: VNDocumentCameraViewController, didFinishWith scan: VNDocumentCameraScan) {
+        controller.dismiss(animated: true)
+        guard scan.pageCount > 0 else { finish(error: "cancelled"); return }
+        // Bound the amount of image data held during recognition.
+        guard scan.pageCount <= 5 else { finish(error: "tooManyPages"); return }
+        recognize((0..<scan.pageCount).map { scan.imageOfPage(at: $0) })
+    }
+    public func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
+        picker.dismiss(animated: true)
+        guard let result = results.first else { finish(error: "cancelled"); return }
+        result.itemProvider.loadObject(ofClass: UIImage.self) { object, _ in
+            guard let image = object as? UIImage else { self.finish(error: "unavailable"); return }
+            self.recognize([image])
+        }
+    }
+    private func recognize(_ images: [UIImage]) {
+        DispatchQueue.global(qos: .userInitiated).async {
+            do {
+                var pages: [String] = []
+                for image in images {
+                    let scale = min(1, 2600 / max(image.size.width, image.size.height))
+                    let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+                    let format = UIGraphicsImageRendererFormat()
+                    format.scale = 1
+                    let normalized = UIGraphicsImageRenderer(size: size, format: format).image { _ in
+                        image.draw(in: CGRect(origin: .zero, size: size))
+                    }
+                    guard let cgImage = normalized.cgImage else { continue }
+                    let request = VNRecognizeTextRequest()
+                    request.recognitionLevel = .accurate
+                    request.usesLanguageCorrection = true
+                    request.automaticallyDetectsLanguage = true
+                    request.recognitionLanguages = ["zh-Hans", "en-US"]
+                    try VNImageRequestHandler(cgImage: cgImage).perform([request])
+                    pages.append((request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n"))
+                }
+                self.finish(text: String(pages.joined(separator: "\n").prefix(16000)))
+            } catch { self.finish(error: "unavailable") }
+        }
+    }
+    private func finish(text: String = "", error: String? = nil) {
+        DispatchQueue.main.async {
+            guard let call = self.pending else { return }
+            self.pending = nil
+            if let error = error { call.reject(error) }
+            else { call.resolve(["text": text]) }
+        }
+    }
+}

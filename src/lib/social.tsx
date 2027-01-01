@@ -9,11 +9,13 @@ import type { Update } from "./release";
 export const say = (zh: string, en: string) => (getLang() === "zh" ? zh : en);
 export function reason(e: unknown) {
   const messages: Record<string, string> = {
+    groupFull: say("小组已满或加入的小组过多。", "This group or your group list is full."),
+    groupOwner: say("组长可在小组设置中解散小组。", "The owner can dissolve the group in its settings."),
     code: say("邀请码无效、已使用或已过期。", "This code is invalid, used or expired."),
-    contact: say("联系人已变化，请重新选择。", "Your contacts changed. Select them again."),
+    contact: say("好友已变化，请重新选择。", "Your contacts changed. Select them again."),
     pending: say("已有一条待确认的申请。", "A request is already pending."),
     denied: say("你没有访问权限，或邀请已撤销。", "Access denied or invitation revoked."),
-    profile: say("请先设置联系人资料。", "Set up your profile first."),
+    profile: say("请先设置好友资料。", "Set up your profile first."),
     login: say("请重新登录。", "Sign in again."),
     times: say(
       "请选择未来的完整时段，最多 1500 个，限两年内。",
@@ -113,11 +115,13 @@ export function SocialProvider({ children }: { children: ReactNode }) {
     const timer = setInterval(resume, 45000);
     document.addEventListener("visibilitychange", resume);
     window.addEventListener("online", resume);
+    window.addEventListener("meetspan.inbox", resume);
     return () => {
       seq.current++;
       clearInterval(timer);
       document.removeEventListener("visibilitychange", resume);
       window.removeEventListener("online", resume);
+      window.removeEventListener("meetspan.inbox", resume);
     };
   }, [refresh, uid]);
   useEffect(() => {
@@ -127,9 +131,9 @@ export function SocialProvider({ children }: { children: ReactNode }) {
   }, []);
   const run = useCallback(
     async (c: Command) => {
-      if (restricted && ["create", "issue", "request"].includes(c.op)) throw new Error("update");
+      if (restricted && ["create", "issue", "request", "groupCreate", "groupInvite", "groupSend"].includes(c.op)) throw new Error("update");
       const result = await api(uid, c);
-      if (!["lookup", "detail"].includes(c.op)) await refresh();
+      if (!["lookup", "detail", "groupDetail", "groupSeen"].includes(c.op)) await refresh();
       return result;
     },
     [uid, refresh, restricted],

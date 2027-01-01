@@ -27,7 +27,12 @@ export function startNative(go: (route: string) => void): () => void {
   media.addEventListener("change", paint);
 
   const handles: Promise<{ remove: () => Promise<void> }>[] = [
-    device.addListener("inbox",()=>go("/notifications")),
+    device.addListener("inbox", ({ route }) => {
+      const target = route && (/^\/contacts(?:\?|$)/.test(route) || /^\/private\/[\w-]+$/.test(route)) ? route : "/notifications";
+      window.dispatchEvent(new Event("meetspan.inbox"));
+      go(target);
+    }),
+    device.addListener("inboxUpdated", () => window.dispatchEvent(new Event("meetspan.inbox"))),
     App.addListener("appUrlOpen", ({ url }) => {
       const route = routeFromUrl(url);
       if (route) go(route);

@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import GroupSpace from "../components/GroupSpace";
+import Dialog from "../components/Dialog";
+import Icon from "../components/Icon";
 import { QRCodeSVG } from "qrcode.react";
 import { Gate, Identity } from "../components/PersonalSettings";
 import { useSocial, say, reason } from "../lib/social";
@@ -9,11 +12,17 @@ import { canShare, shareLink, SITE_URL } from "../lib/native";
 import type { Command, Contact, Person } from "../lib/socialTypes";
 
 export default function Contacts() {
-  return (
-    <Gate title={say("联系人", "Contacts")}>
-      <Directory />
-    </Gate>
-  );
+  const [params] = useSearchParams();
+  const { data, uid } = useSocial();
+  const friends = params.get("tab") === "friends" || params.has("code") || params.has("requests");
+  const count = data?.requests.filter(r => r.incoming).length || 0;
+  return <Gate title={say("一起", "Together")}>
+    <nav className="ms-between together-nav" aria-label={say("一起", "Together")}>
+      <div className="ms-switch"><Link aria-current={!friends ? "page" : undefined} to="/contacts">{say("小组", "Groups")}</Link><Link aria-current={friends ? "page" : undefined} to="/contacts?tab=friends">{say("好友", "Friends")}</Link></div>
+      <Link className="btn request-icon" to="/contacts?tab=friends&requests=1" aria-label={say("好友申请", "Friend requests") + (count ? " · " + count : "")}><Icon name="users" /><Icon name="plus" size={13} />{count > 0 && <b className="group-count">{count}</b>}</Link>
+    </nav>
+    {friends ? <Directory key={uid} /> : <GroupSpace key={uid} />}
+  </Gate>;
 }
 function Directory() {
   const { run, data, refresh } = useSocial(),
@@ -52,7 +61,7 @@ function Directory() {
       if (c.op === "request") {
         setPeer(undefined);
         setCode("");
-        setParams({}, { replace: true });
+        setParams({ tab: "friends" }, { replace: true });
         setInviteOpen(false);
       }
       if (message) show(message);
@@ -80,8 +89,8 @@ function Directory() {
             if (
               window.confirm(
                 say(
-                  "屏蔽后将移除联系人和双方互发的邀请。",
-                  "Block this person and revoke invitations between you?",
+                  "屏蔽后将移除好友和双方互发的邀请，并退出共同小组。你创建的小组会移除对方。",
+                  "Block this person, revoke mutual invitations and leave shared groups? They will be removed from groups you own.",
                 ),
               )
             )
@@ -95,9 +104,9 @@ function Directory() {
   }
   return (
     <fieldset className="ms-stack ms-body" disabled={busy}>
-      {data!.requests.length > 0 && (
-        <section className="card ms-stack">
-          <h2>{say("联系人申请", "Requests")}</h2>
+      {params.has("requests") && (
+        <Dialog title={say("好友申请", "Friend requests")} busy={busy} onClose={() => setParams({ tab: "friends" })}>
+          {!data!.requests.length && <p>{say("暂无新申请", "No requests yet")}</p>}
           {data!.requests.map((p) => (
             <div key={p.id} className="ms-row ms-stack">
               <Identity
@@ -109,14 +118,14 @@ function Directory() {
               <div className="ms-actions">
                 {!!p.incoming && (
                   <button
-                    className="btn btn-sm btn-primary"
+                    aria-label={say("接受申请", "Accept request")} title={say("接受申请", "Accept request")} className="btn btn-sm btn-primary"
                     onClick={() => void act({ op: "accept", peer: p.id })}
                   >
-                    {say("同意", "Accept")}
+                    <Icon name="check" />
                   </button>
                 )}
-                <button className="btn btn-sm" onClick={() => void act({ op: "reject", peer: p.id })}>
-                  {p.incoming ? say("拒绝", "Decline") : say("撤回", "Withdraw")}
+                <button aria-label={p.incoming ? say("忽略申请", "Decline request") : say("撤回申请", "Withdraw request")} className="btn btn-sm" onClick={() => void act({ op: "reject", peer: p.id })}>
+                  <Icon name="x" />
                 </button>
                 <details className="ms-safety">
                   <summary>{say("更多操作", "More options")}</summary>
@@ -125,12 +134,12 @@ function Directory() {
               </div>
             </div>
           ))}
-        </section>
+        </Dialog>
       )}
       <section className="card ms-stack">
         <div className="ms-between">
           <h2>
-            {say("我的联系人", "My contacts")} · {contacts.length}
+            {say("我的好友", "My friends")} · {contacts.length}
           </h2>
           <button className="btn btn-sm" onClick={() => {
             setInviteOpen(true);
@@ -138,7 +147,7 @@ function Directory() {
               inviteForm.current?.querySelector("summary")?.focus({ preventScroll: true });
               inviteForm.current?.scrollIntoView({ block: "start" });
             });
-          }}>{say("添加联系人", "Add contact")}</button>
+          }}>{say("添加好友", "Add friend")}</button>
         </div>
         {groups.length > 0 && (
             <select aria-label={say("分组", "Group")} value={group} onChange={(e) => setGroup(e.target.value)}>
@@ -182,7 +191,7 @@ function Directory() {
                 </Link>
               </div>
               <details>
-                <summary>{say("管理联系人", "Manage contact")}</summary>
+                <summary>{say("管理好友", "Manage friend")}</summary>
                 <Labels key={JSON.stringify(c)} person={c} act={act} />
                 <div className="ms-actions">
                   <button
@@ -191,7 +200,7 @@ function Directory() {
                       if (
                         window.confirm(
                           say(
-                            "移除联系人？已有的排期邀请仍然有效。",
+                            "移除好友？已有的排期邀请仍然有效。",
                             "Remove contact? Existing invitations stay valid.",
                           ),
                         )
@@ -208,7 +217,7 @@ function Directory() {
           ))}
       </section>
       <details ref={inviteForm} className="card ms-invite" open={inviteOpen} onToggle={e => setInviteOpen(e.currentTarget.open)}>
-        <summary>{say("通过邀请码添加联系人", "Add a contact by code")}</summary>
+        <summary>{say("通过邀请码添加好友", "Add a contact by code")}</summary>
         <div className="ms-stack">
           <div className="ms-code">
             <input
@@ -323,7 +332,7 @@ function Labels({ person, act }: { person: Contact; act: (c: Command, msg: strin
       </label>
       <label className="ms-check">
         <input type="checkbox" checked={favorite} onChange={(e) => setFavorite(e.target.checked)} />
-        {say("常约联系人", "Favorite")}
+        {say("常约好友", "Favorite")}
       </label>
       <button
         className="btn"

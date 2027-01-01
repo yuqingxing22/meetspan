@@ -344,3 +344,33 @@
 .ms-invite summary { cursor: pointer; font-weight: 650; line-height: 1.4; padding-block: 12px; }
 .ms-invite[open] summary { margin-bottom: 12px; }
 .ms-identity > span { font-size: 1.12rem; font-weight: 650; }
+
+.together-nav > .ms-switch { flex: 1; max-width: 420px; }
+.together-nav .ms-switch a { padding: 12px 16px; text-align: center; text-decoration: none; color: var(--text-dim); border-radius: 10px; }
+.together-nav .ms-switch a[aria-current="page"] { color: var(--brand-ink); background: var(--surface); font-weight: 650; }
+.request-icon { position: relative; min-width: 50px; }
+.group-count { border-radius: 12px; padding: 2px 7px; color: white; background: var(--brand); font-size: .8rem; }
+.group-link { text-decoration: none; color: var(--text); min-height: 48px; }
+.group-link h2 { margin: 0 0 5px; }
+.group-link small, .group-message small { color: var(--text-dim); }
+.group-settings summary { cursor: pointer; min-height: 44px; padding: 10px 0; font-weight: 600; }
+.group-settings[open] > * + * { margin-top: 14px; }
+.group-message { max-width: 90%; padding: 14px 16px; border-radius: 16px; background: var(--surface-2); align-self: flex-start; display: grid; gap: 6px; overflow-wrap: anywhere; }
+.group-thread { max-height: clamp(240px, 44dvh, 520px); overflow-y: auto; overscroll-behavior: contain; }
+.group-message[data-self="true"] { align-self: flex-end; background: var(--brand-soft); }
+.group-message p { margin: 0; font-weight: 550; }
+.group-compose.card { padding: 20px; }
+.group-compose button[aria-pressed="true"] { color: var(--brand-ink); background: var(--brand-soft); border-color: var(--brand); }
+.smart-entry-trigger { margin: 0 0 20px; }
+.smart-preview { border-top: 1px solid var(--border); padding-top: 18px; }
+.ms-field textarea { font: inherit; padding: 12px; border: 1px solid var(--border); border-radius: 12px; color: var(--text); background: var(--surface); resize: vertical; min-height: 130px; width: 100%; }
+.appearance-preview { background: var(--surface-2); border-radius: 16px; padding: 14px; }
+.appearance-preview .ms-row { padding-block: 14px; }
+[data-spacing="compact"] :is(.ms-row, .ms-cardlink, .appearance-preview .ms-row) { padding-block: 8px; }
+[data-spacing="compact"] .ms-stack { gap: 10px; }
+[data-spacing="compact"] .ios-row { min-height: 48px; }
+[data-transparency="reduced"] :is(.ios-dock, .content::before) { background: var(--surface) !important; backdrop-filter: none !important; }
+[data-motion="reduced"] *, [data-motion="reduced"] *::before, [data-motion="reduced"] *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+@media (prefers-reduced-transparency: reduce) {
+  .ios-app .ios-dock, .ios-app .content::before { background: var(--surface); backdrop-filter: none; }
+}

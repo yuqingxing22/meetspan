@@ -19,13 +19,14 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
                                 withCompletionHandler completion: @escaping (UNNotificationPresentationOptions) -> Void) {
-        completion([.banner, .list, .sound])
+        MeetSpanDevicePlugin.updated()
+        completion([])
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                                 withCompletionHandler completion: @escaping () -> Void) {
         DispatchQueue.main.async {
-            MeetSpanDevicePlugin.openInbox()
+            MeetSpanDevicePlugin.openInbox(route: response.notification.request.content.userInfo["route"] as? String ?? "/notifications")
             completion()
         }
     }
@@ -56,11 +57,14 @@ public class MeetSpanDevicePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "releaseInfo", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "pushEnvironment", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "enablePush", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "disablePush", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "disablePush", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "notificationStatus", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "openSettings", returnType: CAPPluginReturnPromise)
     ]
     private static var pending: CAPPluginCall?
     private static weak var active: MeetSpanDevicePlugin?
     private static var tapped = false
+    private static var destination = "/notifications"
     #if DEBUG || targetEnvironment(simulator)
     private static let sandbox = true
     #else
@@ -76,10 +80,34 @@ public class MeetSpanDevicePlugin: CAPPlugin, CAPBridgedPlugin {
         if Self.tapped { Self.openInbox() }
     }
 
-    static func openInbox() {
+    static func updated() {
+        active?.notifyListeners("inboxUpdated", data: [:])
+    }
+    @objc func notificationStatus(_ call: CAPPluginCall) {
+        UNUserNotificationCenter.current().getNotificationSettings { settings in
+            let status: String
+            switch settings.authorizationStatus {
+            case .notDetermined: status = "ask"
+            case .denied: status = "denied"
+            default: status = "allowed"
+            }
+            call.resolve(["status": status])
+        }
+    }
+    @objc func openSettings(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            guard let url = URL(string: UIApplication.openSettingsURLString) else { call.reject("unavailable"); return }
+            UIApplication.shared.open(url) { opened in
+                if opened { call.resolve() } else { call.reject("unavailable") }
+            }
+        }
+    }
+    static func openInbox(route: String? = nil) {
+        if let route = route { destination = route }
+
         guard let plugin = active else { tapped = true; return }
         tapped = false
-        plugin.notifyListeners("inbox", data: [:], retainUntilConsumed: true)
+        plugin.notifyListeners("inbox", data: ["route": destination], retainUntilConsumed: true)
     }
 
     @objc func releaseInfo(_ call: CAPPluginCall) {

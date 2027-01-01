@@ -31,6 +31,7 @@ import { googleFirstName, useUser } from "../lib/useUser";
 import { copyText, useToast } from "../lib/useToast";
 import { emailOrganizerLink, mailerEnabled } from "../lib/mailer";
 import type { Granularity, PollMeta, RepeatEnd } from "../lib/types";
+import SmartEntry from "../components/SmartEntry";
 import Confetti from "../components/Confetti";
 import { canShare, isLocalPreview, inviteLink, organizerLink as buildOrganizerLink, isNative, shareLink, success, tap } from "../lib/native";
 import { hourLabel, useHourOptions } from "../components/useHourOptions";
@@ -119,7 +120,10 @@ export default function Create() {
   const user = useUser();
   const social=useSocial();
   const to=params.get("to");
-  const [privatePoll,setPrivate]=useState(!!to);
+  const [groupId, setGroupId] = useState(params.get("group") || "");
+  const selectedGroup = social.data?.groups?.find(g => g.id === groupId && g.status === "active");
+  const groupInitialized = useRef("");
+  const [privatePoll,setPrivate]=useState(!!to || !!groupId);
   const [recipients,setRecipients]=useState<string[]>(to?[to]:[]);
   const [duration,setDuration]=useState<number>();
   const minutes=duration??social.data?.me?.duration??60;
@@ -128,13 +132,21 @@ export default function Create() {
   const [restored,setRestored]=useState("");
   const sent=useRef(false);
   const ready=!!social.data?.me && social.uid===uid && recipients.length>0 &&
-    recipients.every(id=>social.data?.contacts.some(c=>c.id===id));
+    recipients.every(id=>groupId ? selectedGroup?.members.some(c=>c.id===id && c.id!==uid) : social.data?.contacts.some(c=>c.id===id));
+  useEffect(() => {
+    if (!selectedGroup || !uid || groupInitialized.current === groupId || edited.current) return;
+    groupInitialized.current = groupId;
+    setRecipients(selectedGroup.members.filter(p => p.id !== uid).map(p => p.id));
+  }, [selectedGroup, uid, groupId]);
   useEffect(()=>{
     if(!uid || uid!==social.uid || restored===uid || params.get("from") || params.get("tour")) return;
     const old=readDraft(uid);
     const sameRecipient=old?.recipients.length===1 && old.recipients[0]===to;
-    if(old && !edited.current && (!to || sameRecipient || !window.confirm(say("要用新邀请覆盖未发送的草稿吗？取消可恢复原草稿。","Replace the unsent draft with a new invitation? Cancel to restore it.")))) {
-      setPrivate(true);setTitle(old.title);setDates(old.dates);setRecipients(old.recipients);
+    const replaceGroup = groupId && old && old.group !== groupId;
+    const keepPrior = replaceGroup && !window.confirm(say("用这个小组替换未发送的邀请草稿？取消可恢复原草稿。", "Replace your unsent draft with this group invitation? Cancel to restore the draft."));
+    if(old && (!replaceGroup || keepPrior) && !edited.current && (!to || sameRecipient || !window.confirm(say("要用新邀请覆盖未发送的草稿吗？取消可恢复原草稿。","Replace the unsent draft with a new invitation? Cancel to restore it.")))) {
+      groupInitialized.current = old.group || "";
+      setGroupId(old.group || "");setPrivate(true);setTitle(old.title);setDates(old.dates);setRecipients(old.recipients);
       setDuration(old.minutes);setStartHour(old.startHour);setEndHour(old.endHour);setPreset("custom");
       setDeadline(old.deadline);setMeetingLink(old.meetingLink);setDetailsOpen(!!(old.meetingLink||old.deadline));
       linkTouched.current=true;tzTouched.current=true;setTzState(old.tz);nonce.current=old.key;
@@ -144,10 +156,10 @@ export default function Create() {
   },[uid,social.uid,restored,to,params,show]);
   useEffect(()=>{
     if(privatePoll && uid && uid===restored && !sent.current && !busy && !params.get("tour")) {
-      if(!saveDraft(uid,{key:nonce.current,title,dates,tz,startHour,endHour,deadline,minutes,recipients,meetingLink}))
+      if(!saveDraft(uid,{group:groupId || undefined,key:nonce.current,title,dates,tz,startHour,endHour,deadline,minutes,recipients,meetingLink}))
         setDraftError(say("设备空间不足，草稿仅保留在当前页面。","Storage unavailable. Keep this screen open."));
     }
-  },[uid,restored,privatePoll,title,dates,tz,startHour,endHour,deadline,minutes,recipients,meetingLink,busy,params]);
+  },[uid,restored,privatePoll,title,dates,tz,startHour,endHour,deadline,minutes,recipients,meetingLink,groupId,busy,params]);
   const [mailState, setMailState] = useState<"idle" | "sending" | "failed" | { to: string }>("idle");
   const [shareOpen, setShareOpen] = useState(false);
   // No name set yet: the one saved on the account (it can arrive a moment
@@ -327,7 +339,7 @@ export default function Create() {
   else if (endError) createLabel = t("Fix the end date to continue");
   else if (!linkOk) createLabel = t("Fix the meeting link to continue");
   else if (isFirebaseConfigured && auth === "loading") createLabel = t("Connecting…");
-  else if(privatePoll) createLabel=ready?say("发送邀请","Send invitation"):say("请选择联系人","Choose contacts");
+  else if(privatePoll) createLabel=ready?say("发送邀请","Send invitation"):say("请选择邀请对象","Choose people");
 
   const city = useMemo(() => tzInfo(tz).city, [tz, lang]);
   const summary = created ?? { dayCount, pickMode, startHour, endHour };
@@ -362,7 +374,7 @@ export default function Create() {
       if(privatePoll) {
         const all=new Set(slots);
         const options=slots.filter(t=>t>Date.now() && Array.from({length:minutes/30},(_,i)=>t+i*1800000).every(x=>all.has(x)));
-        const result=await social.run({op:"create",key:nonce.current,recipients,options,minutes,
+        const result=await social.run({op:"create",group:groupId || undefined,key:nonce.current,recipients,options,minutes,
           title:title.trim()||t("Untitled poll"),link:meetingLink.trim(),
           deadline:deadline?DateTime.fromISO(deadline,{zone:tz}).endOf("day").toMillis():0});
         if (currentUid()!==uid || !result.id) return;
@@ -661,13 +673,23 @@ export default function Create() {
       <div className="page-head create-head">
         <h1 ref={heading} tabIndex={-1} className="page-title">{t("New poll")}</h1>
         <p className="page-sub">
-          <Instruction>{privatePoll ? say("选择联系人和会议时段，邀请会直接送到对方的通知页。","Choose contacts and times. Invitations will appear in their notifications.") :
+          <Instruction>{privatePoll ? say("选择好友或小组成员和会议时段，邀请会直接送到对方的通知页。","Choose people and times. Invitations will appear in their notifications.") :
             t("Choose when you could meet, then share the poll with your guests.")}</Instruction>
         </p>
       </div>
 
       {isFirebaseConfigured && auth === "error" && <ConnectionNotice draft />}
 
+      <SmartEntry zone={tz} apply={(entry, window) => {
+        edited.current = true;
+        if (entry.title) setTitle(entry.title);
+        if (entry.dates.length) { setDates(entry.dates); setPickMode("dates"); setCalendarRevision(n => n + 1); }
+        if (entry.explicitZone) { tzTouched.current = true; setTzState(entry.zone); }
+        if (window) { setStartHour(window.start); setEndHour(window.end); setPreset("custom"); }
+        if (entry.minutes && [30, 60, 90, 120].includes(entry.minutes)) setDuration(entry.minutes);
+        if (entry.link) { setMeetingLink(entry.link); setDetailsOpen(true); linkTouched.current = true; }
+        show(say("已填入草稿，请核对后创建。", "Draft filled. Review it before creating your poll."));
+      }} />
       <div className="create-layout">
         <fieldset
           className="create-main"
@@ -681,7 +703,11 @@ export default function Create() {
         >
           <section className="card" data-tour="basics">
             <StepHead n={1} title={t("The basics")} />
-            <Recipients privatePoll={privatePoll} ids={recipients} setIds={setRecipients} minutes={minutes} setMinutes={setDuration}
+            <Recipients groupId={groupId} onGroupChange={id => {
+              setGroupId(id); groupInitialized.current = id;
+              setRecipients(social.data?.groups?.find(g => g.id === id)?.members.filter(p => p.id !== uid).map(p => p.id) || []);
+              nonce.current = newAdminToken();
+            }} privatePoll={privatePoll} ids={recipients} setIds={setRecipients} minutes={minutes} setMinutes={setDuration}
               change={value=>{
                 if(value===privatePoll) return;
                 if(!value && !window.confirm(say("切换后持链接的人都能参与，并清除私密邀请草稿。继续吗？","Switch to a shareable link and clear the private draft?"))) return;
@@ -695,7 +721,7 @@ export default function Create() {
             </div>
             <div className="row poll-identity">
               <label className="field">
-                <span className="field-label">{privatePoll?say("联系人显示名称","Contact name"):t("Your name (optional)")}</span>
+                <span className="field-label">{privatePoll?say("个人显示名称","Display name"):t("Your name (optional)")}</span>
                 <input
                   type="text"
                   disabled={privatePoll}
