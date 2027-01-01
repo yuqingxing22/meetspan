@@ -9,7 +9,7 @@ import { usePrefs } from "../lib/prefs";
 import { getLang, uses24h } from "../lib/i18n";
 import { useToast, copyText } from "../lib/useToast";
 import { addToCalendar, isNative, SITE_URL, shareLink, canShare } from "../lib/native";
-import { buildICS, downloadICS } from "../lib/ics";
+import { savePrivateCalendar } from "../lib/privateCalendar";
 import type { PrivateMeeting, Command, Reply } from "../lib/socialTypes";
 
 export default function PrivatePoll() {
@@ -61,39 +61,11 @@ function Detail({ id }: { id: string }) {
     </>
   );
 }
-async function calendar(m: PrivateMeeting, zone: string) {
+async function calendar(m: PrivateMeeting) {
   const startMs = m.start,
     endMs = startMs + m.minutes * 60000;
   if (isNative) return addToCalendar([{ title: m.title, startMs, endMs, location: m.link }]);
-  const meta = {
-    title: m.title,
-    createdAt: m.changed,
-    status: "closed" as const,
-    adminTokenHash: "",
-    organizerUid: m.owner,
-    organizerName: m.host,
-    organizerTz: zone,
-    granularityMin: 30,
-    dailyWindow: { startHour: 0, endHour: 24 },
-    dateMode: "specific" as const,
-    dates: [],
-    weekdays: [],
-    slots: [startMs],
-    meetingLink: m.link,
-  };
-  downloadICS(
-    "MeetSpan.ics",
-    buildICS(
-      {
-        meta,
-        meetingName: m.title,
-        recurring: false,
-        participants: [],
-        sessions: [{ startMs, endMs, slotCount: 1, count: 0, freeIds: [], missing: [], blockId: 0 }],
-      },
-      Date.now(),
-    ),
-  );
+  return savePrivateCalendar(m);
 }
 function Meeting({ m, reload }: { m: PrivateMeeting; reload: () => Promise<void> }) {
   const { run } = useSocial(),
@@ -236,7 +208,7 @@ function Meeting({ m, reload }: { m: PrivateMeeting; reload: () => Promise<void>
                 <button
                   className="btn"
                   onClick={() =>
-                    void calendar(m, zone).catch(() => show(say("无法打开日历", "Calendar unavailable")))
+                    void calendar(m).catch(() => show(say("无法打开日历", "Calendar unavailable")))
                   }
                 >
                   {say("加入日历", "Add to calendar")}
