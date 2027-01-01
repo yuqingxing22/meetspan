@@ -263,10 +263,12 @@ function Participate() {
       )}
       <div className="page-head">
         <div className="invited-by">
-          <span className="avatar avatar-sm" style={{ background: avatarColor(meta.organizerUid) }}>
-            {initial(meta.organizerName || "M")}
-          </span>
-          <span>{t("{name} invited you", { name: meta.organizerName || t("Someone") })}</span>
+          {meta.organizerName ? (
+            <span className="avatar avatar-sm" aria-hidden="true" style={{ background: avatarColor(meta.organizerUid) }}>
+              {initial(meta.organizerName)}
+            </span>
+          ) : <Icon name="calendar" size={18} />}
+          <span>{meta.organizerName ? t("{name} invited you", { name: meta.organizerName }) : t("Meeting invitation")}</span>
         </div>
         <h1 className="page-title">{meta.title || t("When are you free?")}</h1>
         <p className="page-sub">

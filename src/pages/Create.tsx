@@ -1,3 +1,4 @@
+import { creationNotice } from "../lib/creationNotice";
 import ConnectionNotice from "../components/ConnectionNotice";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -94,6 +95,24 @@ export default function Create() {
   const [detailsOpen, setDetailsOpen] = useState(Boolean(prefs.meetingLink));
   const [linkOk, setLinkOk] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [slow, setSlow] = useState(false);
+  const [createFailed, setCreateFailed] = useState(false);
+  const [offline, setOffline] = useState(() => typeof navigator !== "undefined" && navigator.onLine === false);
+  useEffect(() => {
+    const update = () => setOffline(navigator.onLine === false);
+    window.addEventListener("offline", update);
+    window.addEventListener("online", update);
+    update();
+    return () => {
+      window.removeEventListener("offline", update);
+      window.removeEventListener("online", update);
+    };
+  }, []);
+  useEffect(() => {
+    if (!busy) return;
+    const timer = window.setTimeout(() => setSlow(true), 5000);
+    return () => window.clearTimeout(timer);
+  }, [busy]);
   const [copied, setCopied] = useState<"" | "invite" | "organizer">("");
   const user = useUser();
   const [mailState, setMailState] = useState<"idle" | "sending" | "failed" | { to: string }>("idle");
@@ -147,17 +166,34 @@ export default function Create() {
   const [created, setCreated] = useState<{
     pollId: string;
     token: string;
+    title: string;
+    dayCount: number;
+    pickMode: PickMode;
+    startHour: number;
+    endHour: number;
   } | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const wasCreated = useRef(false);
+  useEffect(() => {
+    if (wasCreated.current === Boolean(created)) return;
+    wasCreated.current = Boolean(created);
+    heading.current?.focus({ preventScroll: true });
+  }, [created]);
 
   // "Use as a template": start from an earlier poll's name, timezone, hours
   // and weekdays. Its dates are over, so those are picked again.
   const from = params.get("from");
-  const copiedFrom = useRef(false);
+  const edited = useRef(false);
   useEffect(() => {
-    if (!from || !uid || copiedFrom.current) return;
-    copiedFrom.current = true;
-    import("../lib/poll").then(({ getPoll }) => getPoll(from))
+    if (!from || !uid) return;
+    let cancelled = false;
+    import("../lib/poll").then(({ getPoll }) => cancelled ? null : getPoll(from))
       .then((old) => {
+        if (cancelled || currentUid() !== uid) return;
+        if (edited.current) {
+          show(t("You started editing before the template loaded. We kept your changes."));
+          return;
+        }
         if (!old) { show(t("This poll is unavailable. You can start a new one below.")); return; }
         setTitle(old.title);
         changeTz(old.organizerTz);
@@ -182,7 +218,10 @@ export default function Create() {
             : t("Copied the settings from “{title}”. Now pick the new days.", { title: old.title || t("Untitled poll") })
         );
       })
-      .catch(() => show(t("This poll is unavailable. You can start a new one below.")));
+      .catch(() => {
+        if (!cancelled && !edited.current) show(t("This poll is unavailable. You can start a new one below."));
+      });
+    return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [from, uid]);
 
@@ -243,11 +282,11 @@ export default function Create() {
   const endError =
     pickMode === "weekly" ? repeatEndError(repeatEnd, [...resolvedDates].sort()[0]) : "";
   const canCreate =
-    isFirebaseConfigured && Boolean(uid) && !badRange && !endError && linkOk && resolvedDates.length > 0 && !busy;
+    isFirebaseConfigured && Boolean(uid) && !badRange && !endError && linkOk && resolvedDates.length > 0 && !busy && !offline;
 
   let createLabel = t("Create poll and get links");
   if (busy) createLabel = t("Creating…");
-  else if (auth === "error") createLabel = t("Connection unavailable");
+  else if (offline || auth === "error") createLabel = t("Connection unavailable");
   else if (dayCount === 0)
     createLabel = pickMode === "dates" ? t("Pick at least one day to continue") : t("Select at least one day of the week");
   else if (badRange) createLabel = t("Fix the hours to continue");
@@ -256,13 +295,15 @@ export default function Create() {
   else if (isFirebaseConfigured && auth === "loading") createLabel = t("Connecting…");
 
   const city = useMemo(() => tzInfo(tz).city, [tz, lang]);
+  const summary = created ?? { dayCount, pickMode, startHour, endHour };
   const daysText =
-    dayCount === 0
+    summary.dayCount === 0
       ? t("No days picked yet")
-      : pickMode === "dates"
-      ? t(dayCount === 1 ? "1 day" : "{n} days", { n: dayCount })
-      : t(dayCount === 1 ? "1 day per week" : "{n} days per week", { n: dayCount });
-  const hoursText = `${hourLabel(startHour, true)} – ${hourLabel(endHour, true)}`;
+      : summary.pickMode === "dates"
+      ? t(summary.dayCount === 1 ? "1 day" : "{n} days", { n: summary.dayCount })
+      : t(summary.dayCount === 1 ? "1 day per week" : "{n} days per week", { n: summary.dayCount });
+  const hoursText = `${hourLabel(summary.startHour, true)} – ${hourLabel(summary.endHour, true)}`;
+  const notice = creationNotice({ busy, slow, offline, failed: createFailed });
   // The last custom hours used for a poll (built-in presets aren't repeated here).
   const recentHours = prefs.customHours.filter(
     (h) => !PRESETS.some((p) => p.start === h.start && p.end === h.end)
@@ -275,7 +316,10 @@ export default function Create() {
   const moreCount = Math.max(0, resolvedDates.length - 7);
 
   async function handleCreate() {
-    if (!canCreate || !uid) return;
+    if (!canCreate || !uid || navigator.onLine === false) return;
+    edited.current = true;
+    setCreateFailed(false);
+    setSlow(false);
     setBusy(true);
     try {
       const slots = buildSlots(resolvedDates, { startHour, endHour }, GRANULARITY_MIN, tz);
@@ -311,11 +355,11 @@ export default function Create() {
       saveMyName(meta.organizerName);
       setPrefs({ tz });
       if (preset === "custom") rememberCustomHours({ start: startHour, end: endHour });
-      setCreated({ pollId, token });
+      setCreated({ pollId, token, title: meta.title, dayCount, pickMode, startHour, endHour });
       success();
       window.scrollTo({ top: 0 });
     } catch {
-      show(t("Couldn’t create the poll. Check your connection and try again."));
+      setCreateFailed(true);
     } finally {
       setBusy(false);
     }
@@ -341,8 +385,8 @@ export default function Create() {
   if (created) {
     const participantLink = inviteLink(created.pollId);
     const organizerLink = buildOrganizerLink(created.pollId, created.token);
-    const pollName = title.trim() || t("Untitled poll");
-    const inviteSubject = `${t("When are you free?")}${title ? ` ${title}` : ""}`;
+    const pollName = created.title || t("Untitled poll");
+    const inviteSubject = `${t("When are you free?")}${created.title ? ` ${created.title}` : ""}`;
     const inviteText = t("Choose the times you’re free in your own time zone. No sign-up needed.");
     const inviteBody = `${inviteText}\n${participantLink}`;
 
@@ -400,7 +444,7 @@ export default function Create() {
               <path d="M15 27l7.5 7.5L38 19" />
             </svg>
           </span>
-          <h1 className="page-title created-title">{t("Your poll is live")}</h1>
+          <h1 ref={heading} tabIndex={-1} className="page-title created-title">{t("Your poll is live")}</h1>
           <p className="page-sub">
             {pollName} · {daysText} · {hoursText}
           </p>
@@ -482,7 +526,7 @@ export default function Create() {
                 {t("Preview as a guest")} <Icon name="arrowRight" size={14} />
               </a>
             </div>
-            <InviteQR url={participantLink} title={title.trim()} compact />
+            <InviteQR url={participantLink} title={created.title} compact />
           </div>
         </section>
 
@@ -569,7 +613,7 @@ export default function Create() {
   return (
     <div>
       <div className="page-head create-head">
-        <h1 className="page-title">{t("New poll")}</h1>
+        <h1 ref={heading} tabIndex={-1} className="page-title">{t("New poll")}</h1>
         <p className="page-sub">
           <Instruction>{t("Choose when you could meet, then share the poll with your guests.")}</Instruction>
         </p>
@@ -578,7 +622,16 @@ export default function Create() {
       {isFirebaseConfigured && auth === "error" && <ConnectionNotice draft />}
 
       <div className="create-layout">
-        <div className="create-main">
+        <fieldset
+          className="create-main"
+          disabled={busy}
+          aria-label={t("New poll")}
+          onChangeCapture={() => { edited.current = true; }}
+          onInputCapture={() => { edited.current = true; }}
+          onClickCapture={(e) => {
+            if ((e.target as Element).closest("button, [role=option]")) edited.current = true;
+          }}
+        >
           <section className="card" data-tour="basics">
             <StepHead n={1} title={t("The basics")} />
             {/* A div, not a label: clicks in the suggestion list must not refocus the input. */}
@@ -886,7 +939,7 @@ export default function Create() {
               </span>
             </div>
           </section>
-        </div>
+        </fieldset>
 
         <aside className="create-aside">
           <div className="card preview-card" data-tour="create">
@@ -924,11 +977,16 @@ export default function Create() {
               type="button"
               className="btn btn-primary btn-block btn-lg"
               disabled={!canCreate}
+              aria-busy={busy}
+              aria-describedby={notice ? "creation-status" : undefined}
               onClick={handleCreate}
             >
               {createLabel}
               {canCreate && <Icon name="arrowRight" size={18} />}
             </button>
+            <div id="creation-status" role="status" aria-atomic="true">
+              {notice && <p className="notice notice-warn creation-notice">{t(notice)}</p>}
+            </div>
             <p className="preview-note">
               {t("Share the invite link with guests. Keep the organizer link private.")}
             </p>

@@ -51,9 +51,16 @@ export default function App() {
     };
   }, [pathname]);
 
-  // A new page starts at the top (the router keeps the old scroll position).
+  const main = useRef<HTMLElement>(null);
+  const previousPath = useRef(pathname);
+  // Leave initial focus, dialogs and in-page settings changes alone.
   useEffect(() => {
     window.scrollTo(0, 0);
+    if (previousPath.current === pathname) return;
+    previousPath.current = pathname;
+    if (!main.current?.contains(document.activeElement) && !document.querySelector("dialog[open]")) {
+      main.current?.focus({ preventScroll: true });
+    }
   }, [pathname]);
 
   function toggleTutorial(open: boolean) {
@@ -110,6 +117,12 @@ export default function App() {
 
   return (
     <div className="app" data-theme-pref={theme}>
+      <button type="button" className="btn btn-primary skip-content" onClick={() => {
+        window.scrollTo(0, 0);
+        main.current?.focus({ preventScroll: true });
+      }}>
+        {t("Skip to main content")}
+      </button>
       <header className="topbar">
         <Link to="/" className="brand">
           <img className="brand-mark" src={markUrl} alt="" width={30} height={30} />
@@ -180,7 +193,7 @@ export default function App() {
         </div>
       )}
 
-      <main className="content">
+      <main ref={main} className="content" tabIndex={-1}>
         {/* Keep the first page visible as the public HTML gives way to React. */}
         <div className={pathname === "/" ? "page-home" : "page-enter"} key={account + ":" + pathname}>
           <Suspense fallback={<p className="muted" role="status">{t("Loading…")}</p>}>

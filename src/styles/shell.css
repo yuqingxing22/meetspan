@@ -38,6 +38,22 @@ html[data-theme="dark"] body {
   white-space: nowrap;
 }
 
+/* A normal fragment link would change the hash router's active page. */
+.btn.skip-content {
+  position: fixed;
+  top: calc(8px + var(--safe-top));
+  left: calc(12px + var(--safe-left));
+  z-index: 1100;
+  min-height: 44px;
+}
+.skip-content:not(:focus) {
+  clip-path: inset(50%);
+  pointer-events: none;
+}
+.content:focus-visible { outline-offset: -2px; }
+fieldset.create-main { border: 0; margin: 0; padding: 0; }
+.creation-notice { margin: 12px 0 0; line-height: 1.5; }
+
 /* ---------- Top bar ---------- */
 .topbar {
   flex-wrap: nowrap;
@@ -173,9 +189,8 @@ html[data-theme="dark"] body {
     align-items: center;
     height: calc(var(--tabbar-h) + var(--safe-bottom));
     padding: 0 calc(8px + var(--safe-right)) var(--safe-bottom) calc(8px + var(--safe-left));
-    background: var(--glass);
-    -webkit-backdrop-filter: saturate(180%) blur(20px);
-    backdrop-filter: saturate(180%) blur(20px);
+    /* Keep labels legible over QR codes, time grids and dark cards. */
+    background: var(--surface);
     border-top: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
     transition: transform var(--dur-2) var(--ease-out);
   }
