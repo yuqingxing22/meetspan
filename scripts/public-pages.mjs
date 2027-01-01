@@ -38,6 +38,7 @@ const vite = await createServer({configFile:false, appType:"custom", esbuild:{js
 try {
   const { t, withLang } = await vite.ssrLoadModule("/src/lib/i18n.ts");
   const brand = (zh) => withLang(zh ? "zh" : "en", () => t("MeetSpan"));
+  const website = {"@type":"WebSite", url:site+"/", name:brand(false), alternateName:brand(true)};
   const header = (name, zh) => '<header class="topbar"><a class="brand" href="'+urlPath("",zh)+'"><img class="brand-mark" src="/logo.svg?v=2" width="30" height="30" alt="">'+brand(zh)+'</a>'+
     '<div class="topbar-right"><a class="btn btn-sm" href="'+urlPath(name,!zh)+'">'+(zh?"English":"中文")+'</a></div></header>';
   const footer = (zh) => '<nav class="narrow prose"><p>'+pages.map(([key,en,cn])=>'<a href="'+urlPath(key,zh)+'">'+(key?(zh?cn.split("｜")[0]:en.split(" · ")[0]):brand(zh))+'</a>').join(" · ")+'</p></nav>';
@@ -61,8 +62,8 @@ try {
       const route = urlPath(name,zh);
       const url = site + route;
       const schema = {"@context":"https://schema.org","@type":name ? "WebPage":"WebApplication",
-        name:name ? title:brand(zh),url,description,inLanguage:lang,
-        ...(name ? {} : {operatingSystem:"Web",applicationCategory:"BusinessApplication"})};
+        name:name ? title:brand(zh),url,description,inLanguage:lang,isPartOf:website,
+        ...(name ? {} : {alternateName:brand(!zh),operatingSystem:"Web",applicationCategory:"BusinessApplication"})};
       const meta = [
         '<title>'+title+'</title>',
         '<meta name="apple-mobile-web-app-title" content="'+brand(zh)+'">',

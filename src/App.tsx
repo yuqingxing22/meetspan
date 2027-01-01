@@ -94,9 +94,14 @@ export default function App() {
       meta.setAttribute("content", description);
     }
     const schema = document.querySelector('script[type="application/ld+json"]');
-    if (schema?.textContent) schema.textContent = JSON.stringify({
-      ...JSON.parse(schema.textContent), name: brand, url, description, inLanguage: document.documentElement.lang,
-    });
+    if (schema?.textContent) {
+      const data = JSON.parse(schema.textContent);
+      const website = data.isPartOf;
+      schema.textContent = JSON.stringify({
+        ...data, name: brand, url, description, inLanguage: document.documentElement.lang,
+        alternateName: lang === "zh" ? website?.name : website?.alternateName,
+      });
+    }
   }, [lang, brand, docs, publicPath, pathname]);
 
   const info = (page: string, label: string) => docs
