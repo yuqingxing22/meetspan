@@ -127,10 +127,15 @@ export function positionZoneMenu(input: HTMLInputElement, list: HTMLUListElement
   reveal = document.activeElement === input;
   place();
   list.hidden = false;
-  // When focus preceded the keyboard, WebKit may skip its usual pan.
-  // Reveal only if the updated keyboard boundary actually covers the field.
+  // Only the early focus during a direct press suppresses WebKit's pan.
+  // A label tap scrolls natively. Moving it here too would shift it twice.
+  let needsPan = false;
+  function onFocus() {
+    needsPan = input.inputMode === "none";
+  }
+  input.addEventListener("focus", onFocus);
   const stopWatching = watchKeyboard(() => {
-    if (document.activeElement === input && Number.isFinite(keyboardTop())) resize();
+    if (needsPan && document.activeElement === input && Number.isFinite(keyboardTop())) resize();
     else scroll();
   });
   window.addEventListener("resize", resize);
@@ -140,6 +145,7 @@ export function positionZoneMenu(input: HTMLInputElement, list: HTMLUListElement
   viewport?.addEventListener("scroll", scroll);
   return () => {
     stopWatching();
+    input.removeEventListener("focus", onFocus);
     cancelAnimationFrame(frame);
     window.removeEventListener("resize", resize);
     window.removeEventListener("scroll", scroll);

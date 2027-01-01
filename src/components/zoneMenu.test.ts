@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { canonicalTz, earlyCityMatches, tzInfo } from "../lib/slots";
-import { menuPosition, menuRevealDelta, zoneClock, zoneShortcuts } from "./zoneMenu";
+import { setKeyboardHeight } from "../lib/nativeKeyboard";
+import { positionZoneMenu, menuPosition, menuRevealDelta, zoneClock, zoneShortcuts } from "./zoneMenu";
 
 describe("time zone shortcuts", () => {
   it("finds cities and bilingual aliases before the offset index is ready", () => {
@@ -32,6 +33,36 @@ describe("time zone shortcuts", () => {
 });
 
 describe("time zone menu placement", () => {
+  it.each(["none", "text"])("respects WebKit's scroll behavior after focus in %s mode", (mode) => {
+    const scrollBy = vi.fn();
+    const input = Object.assign(new EventTarget(), {
+      inputMode: mode,
+      closest: () => null,
+      getBoundingClientRect: () => ({ top: 517, bottom: 563 }),
+    }) as unknown as HTMLInputElement;
+    const list = { classList: { toggle: vi.fn() }, style: {} } as unknown as HTMLUListElement;
+    const doc = { querySelector: () => null, activeElement: null as HTMLInputElement | null };
+    vi.stubGlobal("document", doc);
+    vi.stubGlobal("window", Object.assign(new EventTarget(), { scrollBy }));
+    vi.stubGlobal("innerWidth", 402);
+    vi.stubGlobal("innerHeight", 874);
+    vi.stubGlobal("requestAnimationFrame", (fn: () => void) => { fn(); return 0; });
+    vi.stubGlobal("cancelAnimationFrame", vi.fn());
+    const stop = positionZoneMenu(input, list);
+    try {
+      doc.activeElement = input;
+      input.dispatchEvent(new Event("focus"));
+      input.inputMode = "text";
+      setKeyboardHeight(329);
+      if (mode === "none") expect(scrollBy).toHaveBeenCalledWith({ top: 50, behavior: "instant" });
+      else expect(scrollBy).not.toHaveBeenCalled();
+    } finally {
+      stop();
+      setKeyboardHeight(0);
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("moves a field covered by the keyboard just far enough to show it", () => {
     const delta = menuRevealDelta({ top: 517, bottom: 563 }, 125, 537);
     expect(delta).toBe(50);
