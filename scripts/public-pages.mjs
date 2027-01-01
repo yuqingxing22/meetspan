@@ -5,6 +5,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { StaticRouter } from "react-router-dom/server.js";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 
 const site = "https://meetspan.app";
 const pages = [
@@ -32,6 +33,24 @@ const template = (await readFile("dist/index.html","utf8")).replaceAll('="./','=
 const css = template.match(/<link rel="stylesheet"[^>]*>/g)?.join("\n");
 const icons = template.match(/<link rel="(?:icon|apple-touch-icon)"[^>]*>/g)?.join("\n");
 assert(css && icons);
+// Last substantial edit of the public home copy (a824c6c). A rebuild, new
+// asset URL, or an unrelated app release must not advance that date.
+// If the rendered copy changes, omit the old date until the edit is dated.
+const homeEdited = "2027-01-01T08:31:24Z";
+const homeContent = new Map([
+  ["/", "bf0e2711ca5e1d41a172ab1d10210f43bc64c9a449d70c004a2809957adb72c9"],
+  ["/zh/", "b6d72ad6910b299a128ebada3fec719fc5bf98a69d6926d4f016a747c62a98ce"],
+]);
+function sitemapEntry(url, route, meta, body) {
+  const location = "  <url><loc>"+url+"</loc>";
+  if (!homeContent.has(route)) return location+"</url>";
+  const main = body.split(/<template |<script>/, 1)[0];
+  const digest = createHash("sha256").update(meta).update(main).digest("hex");
+  const modified = homeContent.get(route) === digest ? "<lastmod>"+homeEdited+"</lastmod>" : "";
+  if (!modified) console.warn("Omitting unverified lastmod for", route, "new copy digest", digest);
+  return location+modified+"</url>";
+}
+
 const urls = [];
 const vite = await createServer({configFile:false, appType:"custom", esbuild:{jsx:"automatic"},
   server:{middlewareMode:true, hmr:false, ws:false, watch:null}, optimizeDeps:{noDiscovery:true}});
@@ -127,7 +146,7 @@ try {
       assert(!html.includes("#/p/") && !html.includes("#/o/") && !html.includes("localhost"));
       await mkdir("dist"+route,{recursive:true});
       await writeFile("dist"+route+"index.html",html);
-      urls.push(url);
+      urls.push(sitemapEntry(url, route, meta, body));
     }
   }
 } finally {
@@ -135,5 +154,5 @@ try {
 }
 await writeFile("dist/robots.txt","User-agent: *\nAllow: /\nSitemap: "+site+"/sitemap.xml\n");
 await writeFile("dist/sitemap.xml",'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+
-  urls.map(url=>"  <url><loc>"+url+"</loc></url>").join("\n")+"\n</urlset>\n");
+  urls.join("\n")+"\n</urlset>\n");
 console.log("Generated",urls.length,"public URLs");
