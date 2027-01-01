@@ -170,20 +170,13 @@ export default function AvailabilityBoard({
           <span />
         )}
         {view === "paint" ? (
-          <div className="legend">
-            <span className="swatch swatch-me" />
-            {t("You're free")}
+          <div className="legend availability-legend">
+            <span><span className="swatch swatch-me" />{t("You're free")}</span>
             {maybe && (
-              <>
-                <span className="swatch swatch-maybe" />
-                {t("If needed")}
-              </>
+              <span><span className="swatch swatch-maybe" />{t("If needed")}</span>
             )}
             {othersTotal > 0 && (
-              <>
-                <span className="swatch swatch-ghost" />
-                {t("Others available")}
-              </>
+              <span><span className="swatch swatch-ghost" />{t("Others available")}</span>
             )}
           </div>
         ) : (

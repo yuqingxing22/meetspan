@@ -72,6 +72,7 @@
 
   --mono: "Geist Mono", ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
   --font-sans: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --content-width: 1120px;
 }
 
 * {
@@ -318,7 +319,7 @@ a:hover {
 .content {
   flex: 1;
   width: 100%;
-  max-width: 1160px;
+  max-width: calc(var(--content-width) + 40px);
   margin: 0 auto;
   padding: 36px 20px 72px;
 }
@@ -329,7 +330,7 @@ a:hover {
 
 .footer {
   border-top: 1px solid var(--border);
-  padding: 40px 24px 28px;
+  padding: 40px 20px 28px;
   font-size: 14px;
   color: var(--text-faint);
 }
@@ -337,7 +338,7 @@ a:hover {
   display: grid;
   grid-template-columns: 2fr 1fr 1fr;
   gap: 32px;
-  max-width: 1040px;
+  max-width: var(--content-width);
   margin: 0 auto;
 }
 .footer-brandcol p {
@@ -361,7 +362,8 @@ a:hover {
 }
 .footer-col h2 {
   margin: 0 0 2px;
-  font-size: 13px;
+  font-size: 14px;
+  line-height: 24px;
   font-weight: 600;
   color: var(--text-body);
 }
@@ -376,7 +378,7 @@ a:hover {
   text-decoration: underline;
 }
 .footer-feedback {
-  max-width: 1040px;
+  max-width: var(--content-width);
   margin: 28px auto 0;
   padding-top: 20px;
   border-top: 1px solid var(--border);
@@ -388,7 +390,7 @@ a:hover {
   text-underline-offset: 2px;
 }
 .footer-copy {
-  max-width: 1040px;
+  max-width: var(--content-width);
   margin: 8px auto 0;
 }
 @media (max-width: 640px) {
@@ -448,16 +450,18 @@ a:hover {
 }
 .page-title {
   font-size: 32px;
-  font-weight: 700;
-  letter-spacing: -0.03em;
-  line-height: 1.15;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  line-height: 1.22;
+  text-wrap: balance;
   color: var(--ink);
   margin: 0;
 }
 .page-sub {
   color: var(--text-dim);
   font-size: 15px;
-  margin: 6px 0 0;
+  margin: 8px 0 0;
+  text-wrap: pretty;
 }
 .eyebrow {
   font-size: 12px;
@@ -494,9 +498,10 @@ a:hover {
 }
 .card h2 {
   margin: 0 0 4px;
-  font-size: 17px;
+  font-size: 18px;
   font-weight: 600;
   letter-spacing: -0.01em;
+  line-height: 1.4;
   color: var(--ink);
 }
 .state-card {
@@ -534,7 +539,7 @@ label.field,
 }
 .field-label {
   display: block;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   color: var(--text-dim);
   margin-bottom: 6px;
@@ -647,7 +652,7 @@ div.field.tz-field {
 }
 .tz-group {
   padding: 8px 10px 4px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -1281,14 +1286,21 @@ div.field.tz-field {
   background: none;
   padding: 0;
   margin-top: 16px;
-  align-items: center;
+  text-wrap: pretty;
+}
+.tip-plain svg {
+  flex: none;
+  margin-top: 2px;
 }
 .weekday-tiles {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
+  container-type: inline-size;
   gap: 8px;
 }
 .weekday-tile {
+  min-width: 0;
+  white-space: nowrap;
   height: 76px;
   padding: 0;
   border-radius: var(--radius);
@@ -1367,6 +1379,7 @@ div.field.tz-field {
   display: block;
   margin-top: 2px;
   font-size: 13px;
+  font-variant-numeric: tabular-nums;
   color: var(--text-dim);
 }
 .custom-hours {
@@ -1460,6 +1473,7 @@ div.field.tz-field {
   font-size: 13px;
   color: var(--text-dim);
   text-align: center;
+  text-wrap: balance;
 }
 
 /* Created */
@@ -1681,7 +1695,7 @@ div.field.tz-field {
 }
 .cal-dow {
   text-align: center;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
   color: var(--text-faint);
   padding: 4px 0;
@@ -1693,7 +1707,7 @@ div.field.tz-field {
   border: 0;
   border-radius: var(--radius-sm);
   background: var(--surface-3);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   color: var(--ink);
@@ -1723,7 +1737,8 @@ div.field.tz-field {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 6px 10px;
+  padding: 6px 4px;
+  text-wrap: balance;
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
@@ -1812,6 +1827,7 @@ div.field.tz-field {
 }
 .repeat-end-row > select {
   flex: 1 1 170px;
+  min-width: 0;
   width: auto;
 }
 .repeat-end-row > .date-field {
@@ -1929,7 +1945,17 @@ div.field.tz-field {
   font-size: 13px;
   color: var(--text-dim);
 }
+.availability-legend {
+  flex-wrap: wrap;
+  column-gap: 14px;
+}
+.availability-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
 .swatch {
+  flex: none;
   width: 14px;
   height: 14px;
   border-radius: 4px;
@@ -1943,7 +1969,6 @@ div.field.tz-field {
 }
 .swatch-ghost {
   background: var(--ghost-4);
-  margin-left: 8px;
 }
 .ramp {
   display: inline-flex;
@@ -1989,7 +2014,7 @@ div.field.tz-field {
 
 .grid-wrap {
   overflow-x: auto;
-  padding: 14px 0 8px; /* room for the top hour label sitting on the first line */
+  padding: 12px 0; /* Leave space for the last label below the gridline. */
 }
 /* Timeline grid: contiguous cells framed by solid hour lines + dashed
    half-hour lines; only whole-hour labels show, straddling the gridline. */
@@ -2007,7 +2032,8 @@ div.field.tz-field {
 .grid-col-head,
 .grid-time-head,
 .grid-time-end {
-  font-size: 12px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
   color: var(--text-faint);
   font-weight: 500;
   position: sticky;
@@ -2016,13 +2042,14 @@ div.field.tz-field {
 .grid-col-head {
   top: 0;
   text-align: center;
-  line-height: 1.2;
-  padding: 2px 6px 10px;
+  line-height: 1.35;
+  padding: 2px 3px 10px;
+  white-space: nowrap;
   color: var(--ink);
   font-weight: 600;
 }
 .grid-col-head div:first-child {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   color: var(--text-faint);
   text-transform: uppercase;
@@ -2042,13 +2069,13 @@ div.field.tz-field {
   justify-content: flex-end;
   white-space: nowrap;
   padding-right: 10px;
-  font-variant-numeric: tabular-nums;
 }
 .grid-time-head span {
   transform: translateY(-50%); /* center the label on the gridline */
 }
-.grid-time-head.first span {
-  transform: translateY(-10%);
+.grid-time-head.first {
+  /* Let the upper half of the first label paint over the sticky corner. */
+  z-index: 3;
 }
 .grid-time-end {
   left: 0;
@@ -2137,7 +2164,6 @@ button.cell:focus-visible {
 }
 .swatch-maybe {
   background: repeating-linear-gradient(-45deg, #b9bdf7 0 3px, #dde0fc 3px 6px);
-  margin-left: 8px;
 }
 .brush-row {
   display: flex;
@@ -2256,7 +2282,7 @@ button.cell:focus-visible {
   color: var(--on-inverse);
 }
 .day-tab-dow {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -2264,7 +2290,8 @@ button.cell:focus-visible {
 }
 .day-tab-date {
   white-space: nowrap;
-  font-size: 13px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
   font-weight: 600;
   line-height: 1.2;
 }
@@ -2283,8 +2310,9 @@ button.cell:focus-visible {
 .daylist-head {
   display: flex;
   justify-content: space-between;
+  align-items: flex-end;
   padding: 0 4px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--text-dim);
 }
 .daylist-rows {
@@ -2331,6 +2359,7 @@ button.cell:focus-visible {
   font-size: 15px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
+  text-wrap: balance;
 }
 .slot-others {
   display: inline-flex;
@@ -2352,7 +2381,7 @@ button.cell:focus-visible {
 .slot-count {
   width: 28px;
   text-align: right;
-  font-size: 12px;
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
   color: var(--text-dim);
 }
@@ -2398,6 +2427,7 @@ button.cell:focus-visible {
 .inline-field > span,
 .inline-tz .field-label {
   font-size: 14px;
+  font-weight: 500;
   color: var(--text-dim);
   white-space: nowrap;
   margin: 0;
@@ -2477,8 +2507,16 @@ button.cell:focus-visible {
   white-space: nowrap;
 }
 .people-sub {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--text-faint);
+  text-wrap: balance;
+}
+.people-name.people-main {
+  display: block;
+}
+.people-name.people-main + .people-sub {
+  max-width: 60%;
+  text-align: right;
 }
 
 /* ---------- Organizer page ---------- */
@@ -2519,6 +2557,7 @@ button.cell:focus-visible {
   font-size: 28px;
   font-weight: 700;
   letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
   color: var(--ink);
 }
 .empty-state {
@@ -2761,6 +2800,13 @@ button.cell:focus-visible {
   flex-wrap: wrap;
   margin-bottom: 8px;
 }
+.option-top .badge {
+  height: auto;
+  min-height: 24px;
+  max-width: 100%;
+  padding-block: 3px;
+  text-wrap: balance;
+}
 .option-title {
   font-size: 17px;
   font-weight: 600;
@@ -2792,12 +2838,20 @@ button.cell:focus-visible {
   margin-top: 12px;
 }
 .common-day-label {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--ink);
   margin-bottom: 6px;
 }
 .time-chip {
+  max-width: 100%;
+  height: auto;
+  min-height: 32px;
+  flex-wrap: wrap;
+  row-gap: 2px;
+  padding-block: 5px;
+  border-radius: var(--radius);
+  text-wrap: balance;
   font-variant-numeric: tabular-nums;
 }
 .time-chip:hover {
@@ -3038,7 +3092,7 @@ button.cell:focus-visible {
 }
 .schedule-tz {
   flex: 0 1 320px;
-  min-width: 240px;
+  min-width: min(240px, 100%);
 }
 .schedule-presets {
   flex: 1 1 320px;
@@ -3256,6 +3310,9 @@ html:has(dialog[open]) {
     height: 60px;
     font-size: 13px;
   }
+  @container (max-width: 240px) {
+    .weekday-tile { font-size: 12px; }
+  }
   .only-wide {
     display: none;
   }
@@ -3292,6 +3349,7 @@ html:has(dialog[open]) {
   }
   .setup-rail li {
     flex: 1;
+    min-width: 0;
     padding: 10px;
     gap: 8px;
     align-items: center;
@@ -3308,6 +3366,21 @@ html:has(dialog[open]) {
   .setup-rail .step-text b,
   .rail-link {
     font-size: 13px;
+  }
+}
+@media (max-width: 640px) {
+  .setup-rail li {
+    flex-direction: column;
+    padding: 10px 4px;
+    text-align: center;
+    text-wrap: balance;
+  }
+  .setup-rail .rail-link {
+    justify-content: center;
+    text-align: center;
+  }
+  .setup-rail .rail-link svg {
+    display: none;
   }
 }
 
@@ -3696,7 +3769,6 @@ html[data-textsize="xl"] .app {
 .settings-card h2 {
   margin: 0;
   padding: 18px 0 12px;
-  font-size: 17px;
 }
 .setting-row {
   display: grid;
@@ -3710,14 +3782,15 @@ html[data-textsize="xl"] .app {
   display: flex;
   flex-direction: column;
   gap: 3px;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
   color: var(--ink);
 }
 .setting-note {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 400;
-  line-height: 1.45;
+  line-height: 1.55;
+  text-wrap: pretty;
   color: var(--text-faint);
 }
 .setting-control {
@@ -3740,7 +3813,6 @@ html[data-textsize="xl"] .app {
 }
 .settings-section-head h2 {
   margin: 0;
-  font-size: 17px;
 }
 .settings-section-head .page-sub {
   margin: 4px 0 0;
@@ -3909,6 +3981,7 @@ html[data-textsize="xl"] .app {
   flex-wrap: wrap;
 }
 .range-chip .range-any {
+  white-space: nowrap;
   padding-left: 6px;
   margin-left: 2px;
   border-left: 1px solid var(--border);
@@ -4119,6 +4192,7 @@ html[data-textsize="xl"] .app {
 }
 .tpl-preview-head {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 8px;
@@ -4163,7 +4237,7 @@ html[data-textsize="xl"] .app {
   border-radius: 999px;
   background: var(--surface-3);
   color: var(--text-dim);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   vertical-align: 1px;
 }
