@@ -30,6 +30,7 @@ import { emailOrganizerLink, mailerEnabled } from "../lib/mailer";
 import type { Granularity, PollMeta, RepeatEnd } from "../lib/types";
 import Confetti from "../components/Confetti";
 import { canShare, isLocalPreview, inviteLink, organizerLink as buildOrganizerLink, isNative, shareLink, success, tap } from "../lib/native";
+import { hourLabel, useHourOptions } from "../components/useHourOptions";
 import { getLang, t } from "../lib/i18n";
 import { rememberCustomHours, setPrefs, usePrefs } from "../lib/prefs";
 
@@ -57,14 +58,8 @@ const PRESETS = [
 // later, and is only applied when computing overlaps for the summary.
 const GRANULARITY_MIN: Granularity = 30;
 
-function hourLabel(h: number): string {
-  if (h === 24) return t("12:00 AM (next day)");
-  return DateTime.fromObject({ hour: h % 24 }).toFormat("h:mm a");
-}
-
-/** Compact hour, e.g. 9 → "9 AM", 24 → "12 AM". */
-function shortHour(h: number): string {
-  return DateTime.fromObject({ hour: h % 24 }).toFormat("h a");
+function fmtDate(iso: string) {
+  return DateTime.fromISO(iso).toFormat("ccc, LLL d");
 }
 
 export default function Create() {
@@ -235,7 +230,13 @@ export default function Create() {
   function toggleWeekday(wd: number) {
     setWeekdays((w) => (w.includes(wd) ? w.filter((x) => x !== wd) : [...w, wd].sort()));
   }
-  const fmtDate = (iso: string) => DateTime.fromISO(iso).toFormat("ccc, LLL d");
+  // Typing a name changes the preview title but not the selected days or clock.
+  const lang = getLang();
+  const selectedDays = useMemo(() => {
+    const ordered = pickMode === "dates" ? resolvedDates : [...resolvedDates].sort();
+    return ordered.map((iso) => ({ iso, label: fmtDate(iso) }));
+  }, [resolvedDates, pickMode, lang]);
+  const hourOptions = useHourOptions(preset === "custom");
 
   const dayCount = pickMode === "dates" ? dates.length : weekdays.length;
   const badRange = endHour <= startHour;
@@ -254,20 +255,23 @@ export default function Create() {
   else if (!linkOk) createLabel = t("Fix the meeting link to continue");
   else if (isFirebaseConfigured && auth === "loading") createLabel = t("Connecting…");
 
-  const zone = tzInfo(tz);
+  const city = useMemo(() => tzInfo(tz).city, [tz, lang]);
   const daysText =
     dayCount === 0
       ? t("No days picked yet")
       : pickMode === "dates"
       ? t(dayCount === 1 ? "1 day" : "{n} days", { n: dayCount })
       : t(dayCount === 1 ? "1 day per week" : "{n} days per week", { n: dayCount });
-  const hoursText = `${shortHour(startHour)} – ${endHour === 24 ? hourLabel(endHour) : shortHour(endHour)}`;
+  const hoursText = `${hourLabel(startHour, true)} – ${hourLabel(endHour, true)}`;
   // The last custom hours used for a poll (built-in presets aren't repeated here).
   const recentHours = prefs.customHours.filter(
     (h) => !PRESETS.some((p) => p.start === h.start && p.end === h.end)
   );
 
-  const previewDates = resolvedDates.slice(0, 7);
+  const previewDates = useMemo(() => resolvedDates.slice(0, 7).map((iso) => {
+    const day = DateTime.fromISO(iso);
+    return { iso, weekday: day.toFormat("ccc"), date: day.toFormat("LLL d") };
+  }), [resolvedDates, lang]);
   const moreCount = Math.max(0, resolvedDates.length - 7);
 
   async function handleCreate() {
@@ -707,15 +711,15 @@ export default function Create() {
                       </div>
                     ) : (
                       <div className="chips">
-                        {dates.map((d) => (
+                        {selectedDays.map(({ iso: d, label }) => (
                           <button
                             type="button"
                             key={d}
                             className="chip on"
-                            aria-label={t("Remove {name}", { name: fmtDate(d) })}
+                            aria-label={t("Remove {name}", { name: label })}
                             onClick={() => setDates((x) => x.filter((y) => y !== d))}
                           >
-                            {fmtDate(d)} <Icon name="x" size={14} />
+                            {label} <Icon name="x" size={14} />
                           </button>
                         ))}
                       </div>
@@ -779,9 +783,9 @@ export default function Create() {
                         </div>
                       ) : (
                         <div className="chips">
-                          {[...resolvedDates].sort().map((d) => (
+                          {selectedDays.map(({ iso: d, label }) => (
                             <span key={d} className="chip chip-static">
-                              {fmtDate(d)}
+                              {label}
                             </span>
                           ))}
                           <span className="muted small">
@@ -816,7 +820,7 @@ export default function Create() {
                   >
                     <span className="preset-label">{t(p.label)}</span>
                     <span className="preset-sub">
-                      {shortHour(p.start)} – {shortHour(p.end)}
+                      {hourLabel(p.start, true)} – {hourLabel(p.end, true)}
                     </span>
                   </button>
                 );
@@ -831,26 +835,18 @@ export default function Create() {
                 <span className="preset-sub">{t("Choose hours")}</span>
               </button>
             </div>
-            {preset === "custom" && (
+            {hourOptions && (
               <div className="row custom-hours">
                 <label className="field">
                   <span className="field-label">{t("From")}</span>
                   <select value={startHour} onChange={(e) => setStartHour(Number(e.target.value))}>
-                    {Array.from({ length: 24 }, (_, h) => (
-                      <option key={h} value={h}>
-                        {hourLabel(h)}
-                      </option>
-                    ))}
+                    {hourOptions.from}
                   </select>
                 </label>
                 <label className="field">
                   <span className="field-label">{t("To")}</span>
                   <select value={endHour} onChange={(e) => setEndHour(Number(e.target.value))}>
-                    {Array.from({ length: 24 }, (_, i) => i + 1).map((h) => (
-                      <option key={h} value={h}>
-                        {hourLabel(h)}
-                      </option>
-                    ))}
+                    {hourOptions.to}
                   </select>
                 </label>
               </div>
@@ -873,7 +869,7 @@ export default function Create() {
                           setEndHour(h.end);
                         }}
                       >
-                        {shortHour(h.start)} – {shortHour(h.end)}
+                        {hourLabel(h.start, true)} – {hourLabel(h.end, true)}
                       </button>
                     );
                   })}
@@ -904,7 +900,7 @@ export default function Create() {
                 <Icon name="clock" /> {hoursText}
               </li>
               <li>
-                <Icon name="globe" /> {zone.city}
+                <Icon name="globe" /> {city}
               </li>
               {deadline && <li><Icon name="clock" /> {t("Respond by {date}", { date: fmtDate(deadline) })}</li>}
               {meetingLink && linkOk && <li><Icon name="video" /> {t("Meeting link added")}</li>}
@@ -914,15 +910,12 @@ export default function Create() {
                 <p>{t("Select dates to see them here.")}</p>
               ) : (
                 <>
-                  {previewDates.map((iso) => {
-                    const date = DateTime.fromISO(iso);
-                    return (
-                      <span key={iso}>
-                        {date.toFormat("ccc")}
-                        {pickMode === "dates" && <b>{date.toFormat("LLL d")}</b>}
-                      </span>
-                    );
-                  })}
+                  {previewDates.map(({ iso, weekday, date }) => (
+                    <span key={iso}>
+                      {weekday}
+                      {pickMode === "dates" && <b>{date}</b>}
+                    </span>
+                  ))}
                   {moreCount > 0 && <span>{t("+{n} more days", { n: moreCount })}</span>}
                 </>
               )}

@@ -186,7 +186,7 @@ export const ZH: Record<string, string> = {
   "Tap the times you're free": "点选你有空的时间",
   "Others free": "其他人有空",
   "Next day": "下一天",
-  "12:00 AM (next day)": "24:00（次日）",
+  "{time} (next day)": "{time}（次日）",
   "Poll updated": "排期已更新",
   "Edit poll": "编辑排期",
   "Close": "关闭",

@@ -27,6 +27,27 @@ export function watchKeyboard(notify: () => void) {
   return () => listeners.delete(notify);
 }
 
+/** WebKit can wait for a synthesized label click before starting the keyboard.
+ * Use the end of a real tap so an ordinary scroll never requests focus. */
+export function focusTappedLabel(e: PointerEvent) {
+  if (e.pointerType !== "touch" || !e.isPrimary || e.defaultPrevented || !(e.target instanceof Element)) return;
+  const label = e.target.closest("label");
+  if (!label || (label !== e.target && !e.target.matches("label > span"))) return;
+  const field = label.control;
+  if (!(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)) return;
+  if (field instanceof HTMLInputElement && !["text", "search", "email", "url", "tel"].includes(field.type)) return;
+  if (field.disabled || field.readOnly || field === document.activeElement) return;
+  // A touch retains pointer capture even when the finger leaves the label.
+  if (!label.contains(document.elementFromPoint(e.clientX, e.clientY)) || window.getSelection()?.isCollapsed === false) return;
+  field.focus();
+  if (document.activeElement !== field) return;
+  // Suppress only this tap's synthesized mouse events. Otherwise WebKit
+  // blurs the field and focuses it again when it dispatches the label click.
+  const handled = (event: TouchEvent) => event.preventDefault();
+  label.addEventListener("touchend", handled, { once: true, passive: false });
+  window.setTimeout(() => label.removeEventListener("touchend", handled), 0);
+}
+
 /** The first system keyboard can stall WebKit's next paint. Keep focus and
  * hardware input live, but let the city list paint before starting it. */
 export function prepareZoneKeyboard(input: HTMLInputElement) {

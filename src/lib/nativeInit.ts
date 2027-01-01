@@ -3,7 +3,7 @@ import { Keyboard } from "@capacitor/keyboard";
 import { SplashScreen } from "@capacitor/splash-screen";
 import { StatusBar, Style } from "@capacitor/status-bar";
 import { isNative, routeFromUrl } from "./native";
-import { setKeyboardHeight } from "./nativeKeyboard";
+import { focusTappedLabel, setKeyboardHeight } from "./nativeKeyboard";
 import { resolvedTheme, subscribePrefs } from "./prefs";
 
 /**
@@ -15,6 +15,7 @@ export function startNative(go: (route: string) => void): () => void {
   if (!isNative) return () => {};
   const root = document.documentElement;
   root.classList.add("native");
+  document.addEventListener("pointerup", focusTappedLabel);
 
   // Status bar text: dark on the light theme, light on the dark one.
   const paint = () =>
@@ -51,6 +52,7 @@ export function startNative(go: (route: string) => void): () => void {
   void SplashScreen.hide({ fadeOutDuration: 250 }).catch(() => {});
 
   return () => {
+    document.removeEventListener("pointerup", focusTappedLabel);
     offPrefs();
     media.removeEventListener("change", paint);
     handles.forEach((h) => void h.then((x) => x.remove()).catch(() => {}));

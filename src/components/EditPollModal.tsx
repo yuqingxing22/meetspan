@@ -3,6 +3,7 @@ import Dialog from "./Dialog";
 import { useState } from "react";
 import { DateTime } from "luxon";
 import Calendar from "./Calendar";
+import { useHourOptions } from "./useHourOptions";
 import DateField from "./DateField";
 import RepeatEndField from "./RepeatEndField";
 import { firstWeekMonday, repeatEndError } from "../lib/repeat";
@@ -25,11 +26,6 @@ const WEEKDAYS = [
   { wd: 7, label: "Sun" },
 ];
 
-function hourLabel(h: number): string {
-  if (h === 24) return t("12:00 AM (next day)");
-  return DateTime.fromObject({ hour: h % 24 }).toFormat("h:mm a");
-}
-
 interface Props {
   pollId: string;
   managementToken?: string;
@@ -42,6 +38,7 @@ interface Props {
 
 /** Organizer settings after creation: names, timezone, deadline, expected people, days and hours. */
 export default function EditPollModal({ pollId, managementToken, meta, responses, onClose, onSaved }: Props) {
+  const hourOptions = useHourOptions();
   const weekly = meta.dateMode === "weekly";
   const [title, setTitle] = useState(meta.title);
   const [organizerName, setOrganizerName] = useState(meta.organizerName);
@@ -255,21 +252,13 @@ export default function EditPollModal({ pollId, managementToken, meta, responses
           <label className="field">
             <span className="field-label">{t("From")}</span>
             <select value={startHour} onChange={(e) => setStartHour(Number(e.target.value))}>
-              {Array.from({ length: 24 }, (_, h) => (
-                <option key={h} value={h}>
-                  {hourLabel(h)}
-                </option>
-              ))}
+              {hourOptions?.from}
             </select>
           </label>
           <label className="field">
             <span className="field-label">{t("To")}</span>
             <select value={endHour} onChange={(e) => setEndHour(Number(e.target.value))}>
-              {Array.from({ length: 24 }, (_, i) => i + 1).map((h) => (
-                <option key={h} value={h}>
-                  {hourLabel(h)}
-                </option>
-              ))}
+              {hourOptions?.to}
             </select>
           </label>
         </div>

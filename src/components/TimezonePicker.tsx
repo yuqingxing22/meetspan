@@ -322,17 +322,25 @@ export default function TimezonePicker({ value, onChange, label, placeholder, id
 
   // Give iOS the duration of the tap to paint the list. Wait for release
   // before requesting focus so a swipe can still scroll the page.
-  function startTouch(e: React.PointerEvent<HTMLInputElement>) {
+  function startTouch(e: React.PointerEvent<HTMLInputElement | HTMLLabelElement>) {
     if (open || !e.isPrimary || e.pointerType !== "touch" || !document.documentElement.classList.contains("native")) return;
     pendingTouch.current = e.pointerId;
     setOpen(true);
   }
 
-  function endTouch(e: React.PointerEvent<HTMLInputElement>) {
+  function endTouch(e: React.PointerEvent<HTMLInputElement | HTMLLabelElement>) {
     if (pendingTouch.current !== e.pointerId) return;
     pendingTouch.current = null;
-    const input = e.currentTarget;
-    if (e.type === "pointerup" && document.elementFromPoint(e.clientX, e.clientY) === input) {
+    const input = inputRef.current;
+    if (!input) return;
+    if (e.type === "pointercancel" || e.defaultPrevented) {
+      if (document.activeElement !== input) setOpen(false);
+      return;
+    }
+    // An upward-opening list may now cover the label under the finger.
+    // Check the original touch target's bounds, not the newly painted row.
+    const box = e.currentTarget.getBoundingClientRect();
+    if (e.clientX >= box.left && e.clientX <= box.right && e.clientY >= box.top && e.clientY <= box.bottom) {
       // WebKit can skip its default focus when the menu appears during a tap.
       input.focus();
     } else if (document.activeElement !== input) {
@@ -371,7 +379,13 @@ export default function TimezonePicker({ value, onChange, label, placeholder, id
   return (
     <div className="field tz-field" ref={rootRef}>
       {label && (
-        <label className="field-label" htmlFor={inputId}>
+        <label
+          className="field-label"
+          htmlFor={inputId}
+          onPointerDown={startTouch}
+          onPointerUp={endTouch}
+          onPointerCancel={endTouch}
+        >
           {label}
         </label>
       )}

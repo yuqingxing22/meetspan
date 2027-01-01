@@ -90,3 +90,46 @@ describe("native time zone input", () => {
     expect(changed).toHaveBeenCalledTimes(3);
   });
 });
+
+describe("native label taps", () => {
+  it("focuses text fields on release and leaves other gestures to WebKit", async () => {
+    const { focusTappedLabel } = await import("./nativeKeyboard");
+    class Input {
+      type = "text";
+      readOnly = false;
+      focus = vi.fn();
+    }
+    const input = new Input();
+    class Label extends EventTarget {
+      control = input;
+      closest() { return this; }
+      contains(hit: unknown) { return hit === this; }
+    }
+    const target = new Label();
+    vi.stubGlobal("Element", Label);
+    vi.stubGlobal("HTMLInputElement", Input);
+    const hit = vi.fn((): Label | null => target);
+    vi.stubGlobal("document", { elementFromPoint: hit });
+    vi.stubGlobal("window", { getSelection: () => null, setTimeout });
+    input.focus.mockImplementation(() => Object.assign(document, { activeElement: input }));
+    const tap = (overrides = {}) =>
+      focusTappedLabel({ target, pointerType: "touch", isPrimary: true, ...overrides } as unknown as PointerEvent);
+    tap();
+    expect(input.focus).toHaveBeenCalledOnce();
+    expect(target.dispatchEvent(new Event("touchend", { cancelable: true }))).toBe(false);
+    expect(target.dispatchEvent(new Event("touchend", { cancelable: true }))).toBe(true);
+    Object.assign(document, { activeElement: null });
+
+    tap({ pointerType: "mouse" });
+    tap({ defaultPrevented: true });
+    tap({ isPrimary: false });
+    hit.mockReturnValueOnce(null);
+    tap();
+    input.readOnly = true;
+    tap();
+    input.readOnly = false;
+    input.type = "checkbox";
+    tap();
+    expect(input.focus).toHaveBeenCalledOnce();
+  });
+});
