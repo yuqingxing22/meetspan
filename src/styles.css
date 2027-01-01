@@ -1239,6 +1239,10 @@ div.field.tz-field {
   flex-direction: column;
   gap: 12px;
 }
+/* The range-selection shortcut needs a keyboard. */
+@media (hover: none) and (pointer: coarse) {
+  .daypick-side .tip.hide-narrow { display: none; }
+}
 .daypick-side-head {
   display: flex;
   justify-content: space-between;
@@ -4050,7 +4054,7 @@ html[data-textsize="xl"] {
   position: absolute;
   top: 0;
   left: 0;
-  width: min(320px, 100%);
+  width: min(368px, 100%);
   max-height: 100%;
   overflow-y: auto;
   overscroll-behavior: contain;

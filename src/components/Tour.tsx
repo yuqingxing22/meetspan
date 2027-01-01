@@ -5,6 +5,8 @@ import { t } from "../lib/i18n";
 interface Step {
   /** `data-tour` value of the element to point at. Steps whose target isn't on the page are skipped. */
   target: string;
+  /** Controls to spotlight if the whole section and the instructions cannot fit together. */
+  compact?: string;
   title: string;
   body: string;
 }
@@ -12,6 +14,7 @@ interface Step {
 const STEPS: Step[] = [
   {
     target: "basics",
+    compact: ":scope > .field, .poll-identity > .field",
     title: "Name your meeting",
     body: "A meeting name and your name help guests recognize the invitation. Both are optional.",
   },
@@ -22,16 +25,19 @@ const STEPS: Step[] = [
   },
   {
     target: "days",
+    compact: ".cal",
     title: "Pick the days",
     body: "Select dates on the calendar or choose “Repeats weekly” for a recurring meeting.",
   },
   {
     target: "hours",
+    compact: ".preset-grid",
     title: "Set the hours",
     body: "Choose a preset or set your own hours. Your three most recent custom time ranges appear here.",
   },
   {
     target: "create",
+    compact: ".meta-list, .btn-primary",
     title: "Create and share",
     body: "Review the dates and hours, then create your poll. Send guests the invite link and keep the organizer link private.",
   },
@@ -71,9 +77,14 @@ function targetOf(step: Step | undefined): Element | null {
   return all.find((el) => (el as HTMLElement).offsetParent !== null || el.getClientRects().length > 0) ?? null;
 }
 
-function padded(el: Element): Rect {
-  const r = el.getBoundingClientRect();
-  return { top: r.top - PAD, left: r.left - PAD, width: r.width + PAD * 2, height: r.height + PAD * 2 };
+function padded(el: Element, selector?: string): Rect {
+  const parts = selector ? Array.from(el.querySelectorAll(selector)) : [];
+  const boxes = (parts.length ? parts : [el]).map((part) => part.getBoundingClientRect());
+  const top = Math.min(...boxes.map((box) => box.top)) - PAD;
+  const left = Math.min(...boxes.map((box) => box.left)) - PAD;
+  const width = Math.max(...boxes.map((box) => box.right)) + PAD - left;
+  const height = Math.max(...boxes.map((box) => box.bottom)) + PAD - top;
+  return { top, left, width, height };
 }
 
 /**
@@ -99,14 +110,15 @@ export default function Tour({ onClose }: { onClose: () => void }) {
   /** A glide in progress: to where the target will be once the page has scrolled to `scrollTop`. */
   const move = useRef<{ from: Rect; to: Rect; start: number; scrollTop: number } | null>(null);
   const placement = useRef<Placement>("below");
+  const focus = useRef<string>();
 
   // New step: plan the scroll so the target and the card both fit, then glide there.
   useLayoutEffect(() => {
     const el = targetOf(step);
     const bounds = frameRef.current?.getBoundingClientRect();
-    if (!el || !bounds || !popRef.current) return;
+    if (!step || !el || !bounds || !popRef.current) return;
     const popH = popRef.current.offsetHeight;
-    const r = el.getBoundingClientRect();
+    focus.current = undefined;
     const glide = (to: Rect, scrollTop: number) => {
       if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
       move.current = { from: shown.current ?? to, to, start: performance.now(), scrollTop };
@@ -121,28 +133,44 @@ export default function Tour({ onClose }: { onClose: () => void }) {
     const header = document.querySelector(".topbar")?.getBoundingClientRect().bottom ?? 0;
     const start = Math.max(bounds.top, header + HEADER_GAP);
     const room = bounds.bottom - start;
-    const need = r.height + PAD * 2 + GAP + popH;
-    const fits = need <= room;
-    const docTop = r.top + window.scrollY - PAD;
     const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
-    const wanted = docTop - start - (fits ? (room - need) / 2 : 0);
-    const top = Math.round(Math.max(0, Math.min(wanted, maxScroll)));
+    const space = GAP + popH;
 
     // Measure where the target lands at that scroll position (sticky columns
     // don't move with the page), then go back and scroll there smoothly. All
     // before the next paint, so the jump is never seen.
     const startTop = window.scrollY;
-    window.scrollTo({ top, behavior: "instant" });
-    const landed = padded(el);
+    const plan = (selector?: string) => {
+      const r = padded(el, selector);
+      const wanted = r.top + window.scrollY - start - Math.max(0, room - r.height - space) / 2;
+      const top = Math.round(Math.max(0, Math.min(wanted, maxScroll)));
+      window.scrollTo({ top, behavior: "instant" });
+      const landed = padded(el, selector);
+      const above = landed.top - bounds.top;
+      const below = bounds.bottom - landed.top - landed.height;
+      return { top, landed, above, below };
+    };
+    let { top, landed, above, below } = plan();
+    if (step.compact && Math.max(above, below) < space) {
+      focus.current = step.compact;
+      ({ top, landed, above, below } = plan(step.compact));
+    }
+    // When the preview reaches the end of the page, scroll a little less
+    // so the card can clear the first line without pushing the button offscreen.
+    if (above > below && above < space && below >= space - above) {
+      top = Math.max(0, top - Math.ceil(space - above));
+      window.scrollTo({ top, behavior: "instant" });
+      landed = padded(el, focus.current);
+    }
     window.scrollTo({ top: startTop, behavior: "instant" });
     window.scrollTo({ top, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
     glide(landed, top);
     // At the end of the form the page may run out of scroll. Prefer the
     // room above the preview to covering its create button with the card.
-    const above = landed.top - bounds.top;
-    const below = bounds.bottom - landed.top - landed.height;
-    if (below >= GAP + popH) placement.current = "below";
-    else if (above >= GAP + popH || (below >= 0 && above > below)) placement.current = "above";
+    above = landed.top - bounds.top;
+    below = bounds.bottom - landed.top - landed.height;
+    if (below >= space) placement.current = "below";
+    else if (above >= space || (below >= 0 && above > below)) placement.current = "above";
     else placement.current = "pinned";
   }, [step]);
 
@@ -160,7 +188,7 @@ export default function Tour({ onClose }: { onClose: () => void }) {
       const pop = popRef.current;
       const bounds = frameRef.current?.getBoundingClientRect();
       if (el && spot && pop && bounds) {
-        const target = padded(el);
+        const target = padded(el, focus.current);
         const { width, height } = pop.getBoundingClientRect();
         let r = target;
         const m = move.current;
@@ -182,7 +210,8 @@ export default function Tour({ onClose }: { onClose: () => void }) {
         spot.style.height = `${r.height}px`;
 
         // The spotlight tracks viewport coordinates. The card stays in the safe frame.
-        const left = Math.max(bounds.left, Math.min(r.left, bounds.right - width));
+        const centered = r.left + (r.width - width) / 2;
+        const left = Math.max(bounds.left, Math.min(centered, bounds.right - width));
         const wanted =
           placement.current === "below"
             ? r.top + r.height + GAP
