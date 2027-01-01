@@ -14,7 +14,7 @@ import {
   type TzInfo,
 } from "../lib/slots";
 import { listRecentTzs, rememberTz } from "../lib/recentZones";
-import { prepareZoneKeyboard } from "../lib/nativeKeyboard";
+import { beginZonePress, prepareZoneKeyboard } from "../lib/nativeKeyboard";
 import Icon from "./Icon";
 import { indexedTzInfo, positionZoneMenu, zoneClock, zoneShortcuts } from "./zoneMenu";
 import { getLang, t, uses24h } from "../lib/i18n";
@@ -80,10 +80,15 @@ function useZoneIndex(lang: string, minute: number, open: boolean) {
       }
     }
     channel.port1.onmessage = batch;
-    // Leave the first frames for the menu and the first keystroke.
-    const timer = window.setTimeout(batch, 40);
+    // Start the index just after the menu paints. When WebKit is already
+    // handling focus, leave its first frames free for the keyboard.
+    const handoff = document.documentElement.classList.contains("native") && document.activeElement !== document.body;
+    const task = handoff
+      ? window.setTimeout(batch, 40)
+      : requestAnimationFrame(() => channel.port2.postMessage(null));
     return () => {
-      window.clearTimeout(timer);
+      if (handoff) window.clearTimeout(task);
+      else cancelAnimationFrame(task);
       close();
     };
   }, [lang, minute, open]);
@@ -161,7 +166,7 @@ export default function TimezonePicker({ value, onChange, label, placeholder, id
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
-  const pendingTouch = useRef<number | null>(null);
+  const pendingTouch = useRef<{ id: number; finish?: (commit: boolean) => void } | null>(null);
 
   const keyboardMove = useRef(false);
   const scrolled = useRef(false);
@@ -320,29 +325,35 @@ export default function TimezonePicker({ value, onChange, label, placeholder, id
     inputRef.current?.blur();
   }, [onChange]);
 
-  // Give iOS the duration of the tap to paint the list. Wait for release
-  // before requesting focus so a swipe can still scroll the page.
+  // Publish the search value and options before WebKit starts editing.
   function startTouch(e: React.PointerEvent<HTMLInputElement | HTMLLabelElement>) {
-    if (open || !e.isPrimary || e.pointerType !== "touch" || !document.documentElement.classList.contains("native")) return;
-    pendingTouch.current = e.pointerId;
-    setOpen(true);
+    if (open || !e.isPrimary || e.pointerType !== "touch" || e.defaultPrevented ||
+        !document.documentElement.classList.contains("native")) return;
+    const input = inputRef.current;
+    if (input && e.currentTarget === input) {
+      flushSync(() => setOpen(true));
+      pendingTouch.current = { id: e.pointerId, finish: beginZonePress(input) };
+    } else {
+      pendingTouch.current = { id: e.pointerId };
+      setOpen(true);
+    }
   }
 
   function endTouch(e: React.PointerEvent<HTMLInputElement | HTMLLabelElement>) {
-    if (pendingTouch.current !== e.pointerId) return;
+    const pending = pendingTouch.current;
+    if (pending?.id !== e.pointerId) return;
     pendingTouch.current = null;
-    const input = inputRef.current;
-    if (!input) return;
-    if (e.type === "pointercancel" || e.defaultPrevented) {
-      if (document.activeElement !== input) setOpen(false);
-      return;
+    // An upward-opening list can cover the label, so test the original bounds.
+    let tapped = false;
+    if (e.type === "pointerup" && !e.defaultPrevented) {
+      const box = e.currentTarget.getBoundingClientRect();
+      tapped = e.clientX >= box.left && e.clientX <= box.right && e.clientY >= box.top && e.clientY <= box.bottom;
     }
-    // An upward-opening list may now cover the label under the finger.
-    // Check the original touch target's bounds, not the newly painted row.
-    const box = e.currentTarget.getBoundingClientRect();
-    if (e.clientX >= box.left && e.clientX <= box.right && e.clientY >= box.top && e.clientY <= box.bottom) {
-      // WebKit can skip its default focus when the menu appears during a tap.
-      input.focus();
+    pending.finish?.(tapped);
+    const input = inputRef.current;
+    if (tapped && !pending.finish) {
+      // Label taps and warm keyboards follow the normal release path.
+      input?.focus();
     } else if (document.activeElement !== input) {
       setOpen(false);
     }
@@ -385,6 +396,7 @@ export default function TimezonePicker({ value, onChange, label, placeholder, id
           onPointerDown={startTouch}
           onPointerUp={endTouch}
           onPointerCancel={endTouch}
+          onLostPointerCapture={endTouch}
         >
           {label}
         </label>
@@ -411,6 +423,7 @@ export default function TimezonePicker({ value, onChange, label, placeholder, id
           onPointerDown={startTouch}
           onPointerUp={endTouch}
           onPointerCancel={endTouch}
+          onLostPointerCapture={endTouch}
           onClick={() => setOpen(true)}
           onFocus={(e) => {
             if (open) return;

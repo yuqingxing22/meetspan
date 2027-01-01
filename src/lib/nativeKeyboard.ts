@@ -48,6 +48,30 @@ export function focusTappedLabel(e: PointerEvent) {
   window.setTimeout(() => label.removeEventListener("touchend", handled), 0);
 }
 
+/** Let WebKit prepare the first editing session during a direct touch.
+ * Wait for the release before asking for software keys. Leave other fields
+ * alone, including one with a hardware keyboard or an active composition. */
+export function beginZonePress(input: HTMLInputElement) {
+  if (!cold || document.activeElement !== document.body || !document.documentElement.classList.contains("native")) return;
+  input.inputMode = "none";
+  function restore() {
+    input.removeEventListener("blur", restore);
+    input.inputMode = "text";
+  }
+  input.addEventListener("blur", restore);
+  input.focus({ preventScroll: true });
+  if (document.activeElement !== input) {
+    restore();
+    return;
+  }
+  return (commit: boolean) => {
+    // A blur has already restored this field if another control took focus.
+    if (document.activeElement !== input) return;
+    if (commit) restore();
+    else input.blur();
+  };
+}
+
 /** The first system keyboard can stall WebKit's next paint. Keep focus and
  * hardware input live, but let the city list paint before starting it. */
 export function prepareZoneKeyboard(input: HTMLInputElement) {

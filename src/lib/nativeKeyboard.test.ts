@@ -133,3 +133,71 @@ describe("native label taps", () => {
     expect(input.focus).toHaveBeenCalledOnce();
   });
 });
+
+describe("direct presses on a cold iOS picker", () => {
+  function picker() {
+    const body = {};
+    Object.assign(document, { body, activeElement: body });
+    const input = field();
+    input.focus = vi.fn(() => { Object.assign(document, { activeElement: input }); });
+    input.blur = vi.fn(() => {
+      Object.assign(document, { activeElement: body });
+      input.dispatchEvent(new Event("blur"));
+    });
+    return input;
+  }
+
+  it("starts editing without moving the page and waits for release even on a long press", async () => {
+    const { beginZonePress } = await import("./nativeKeyboard");
+    const input = picker();
+    const finish = beginZonePress(input);
+    expect(input.focus).toHaveBeenCalledWith({ preventScroll: true });
+    vi.advanceTimersByTime(1000);
+    expect(input.inputMode).toBe("none");
+    finish?.(true);
+    expect(input.inputMode).toBe("text");
+    expect(document.activeElement).toBe(input);
+    expect(input.focus).toHaveBeenCalledOnce();
+  });
+
+  it("blurs before enabling software input on a swipe and allows the next tap", async () => {
+    const { beginZonePress } = await import("./nativeKeyboard");
+    const input = picker();
+    const modes: string[] = [];
+    input.addEventListener("blur", () => modes.push(input.inputMode));
+    beginZonePress(input)?.(false);
+    expect(modes).toEqual(["none"]);
+    expect(input.inputMode).toBe("text");
+    expect(document.activeElement).toBe(document.body);
+    const retry = beginZonePress(input);
+    expect(input.inputMode).toBe("none");
+    retry?.(true);
+    expect(input.inputMode).toBe("text");
+  });
+
+  it("recovers from a refused focus and from blur without a pointerup", async () => {
+    const { beginZonePress } = await import("./nativeKeyboard");
+    const input = picker();
+    vi.mocked(input.focus).mockImplementationOnce(() => {});
+    expect(beginZonePress(input)).toBeUndefined();
+    expect(input.inputMode).toBe("text");
+    beginZonePress(input);
+    input.blur();
+    expect(input.inputMode).toBe("text");
+  });
+
+  it("leaves browsers, other active fields and warm keyboards alone", async () => {
+    const { beginZonePress, setKeyboardHeight } = await import("./nativeKeyboard");
+    const input = picker();
+    document.documentElement.classList.remove("native");
+    expect(beginZonePress(input)).toBeUndefined();
+    document.documentElement.classList.add("native");
+    Object.assign(document, { activeElement: field() });
+    expect(beginZonePress(input)).toBeUndefined();
+    Object.assign(document, { activeElement: document.body });
+    setKeyboardHeight(329);
+    setKeyboardHeight(0);
+    expect(beginZonePress(input)).toBeUndefined();
+    expect(input.focus).not.toHaveBeenCalled();
+  });
+});

@@ -127,9 +127,12 @@ export function positionZoneMenu(input: HTMLInputElement, list: HTMLUListElement
   reveal = document.activeElement === input;
   place();
   list.hidden = false;
-  // iOS pans the field into view itself as the keyboard opens. Reposition
-  // the menu without fighting that pan or scrolling the form a second time.
-  const stopWatching = watchKeyboard(scroll);
+  // When focus preceded the keyboard, WebKit may skip its usual pan.
+  // Reveal only if the updated keyboard boundary actually covers the field.
+  const stopWatching = watchKeyboard(() => {
+    if (document.activeElement === input && Number.isFinite(keyboardTop())) resize();
+    else scroll();
+  });
   window.addEventListener("resize", resize);
   window.addEventListener("scroll", scroll);
   modal?.addEventListener("scroll", scroll);
