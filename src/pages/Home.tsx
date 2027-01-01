@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useOutletContext } from "react-router-dom";
 import { DateTime } from "luxon";
 import DayBand from "../components/DayBand";
 import HeroBand from "../components/HeroBand";
@@ -29,6 +29,8 @@ export default function Home() {
 }
 
 function Landing() {
+  const content = useOutletContext<{ emptyHome?: React.ReactElement } | undefined>();
+  if (content?.emptyHome) return content.emptyHome;
   return (
     <div className="landing">
       <section className="landing-hero">
@@ -118,7 +120,11 @@ function Hub({ cards, loading, total }: { cards: PollCard[]; loading: boolean; t
 
   return (
     <div className="hub">
-      <header className="hub-head">
+      {isNative ? (
+        fresh > 0 && <p className="ios-replies" role="status">
+          {t(fresh === 1 ? "1 new reply since your last visit" : "{n} new replies since your last visit", { n: fresh })}
+        </p>
+      ) : <header className="hub-head">
         <div>
           <p className="hub-hello">{name ? t(`${greeting()}, {name}`, { name }) : t(greeting())}</p>
           <h1 className="page-title">
@@ -130,7 +136,7 @@ function Hub({ cards, loading, total }: { cards: PollCard[]; loading: boolean; t
         <Link to="/new" className="btn btn-primary btn-lg hub-new" onClick={tap}>
           <Icon name="plus" size={18} /> {t("New poll")}
         </Link>
-      </header>
+      </header>}
 
       {active.length > 0 && (
         <Section title={t("Collecting replies")} count={active.length}>

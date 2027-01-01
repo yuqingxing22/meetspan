@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { t } from "../lib/i18n";
+import { isNative } from "../lib/native";
 import { say } from "../lib/social";
 import Instruction from "./Instruction";
 
@@ -101,7 +102,22 @@ export default function Tour({ onClose }: { onClose: () => void }) {
   // The form shares our Suspense boundary. Only measure after its DOM is mounted,
   // even if a slow request delayed the route or the visitor opened a direct link.
   useLayoutEffect(() => {
-    setSteps(STEPS.filter((s) => targetOf(s)));
+    const steps = isNative ? [
+      ...STEPS.slice(0, -2),
+      { target: "polls", title: say("排期", "Polls"),
+        body: say("在这里查看排期和回复。要整理旧排期，打开「我的」里的「管理排期」。",
+          "See polls and replies here. To organize older polls, open Me and choose Manage polls.") },
+      { target: "contacts", title: say("联系人", "Contacts"),
+        body: say("登录后，用一次性邀请码添加联系人。双方确认后就能互发私密邀请。",
+          "Sign in and exchange a single-use code. Once you both agree, you can invite each other privately.") },
+      { target: "alerts", title: say("通知", "Alerts"),
+        body: say("在这里回复邀请、查看改期和确认结果。想收到系统提醒，可以在「我的」中开启。",
+          "Respond to invitations and check changes here. Turn on push alerts in Me if you want reminders.") },
+      { target: "settings", title: say("我的", "Me"),
+        body: say("登录、编辑资料、切换语言和外观，都在这里。你也可以随时重看教程。",
+          "Sign in, edit your profile, change language or appearance, and revisit this tour here.") },
+    ] : STEPS;
+    setSteps(steps.filter((s) => targetOf(s)));
   }, []);
   const [i, setI] = useState(0);
   const step = steps[i];

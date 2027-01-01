@@ -1,0 +1,107 @@
+import { useLayoutEffect, useRef } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import ConnectionNotice from "../components/ConnectionNotice";
+import { useAuthState } from "../lib/useAuthState";
+import Icon, { type IconName } from "../components/Icon";
+import { t, useLang } from "../lib/i18n";
+import { tick } from "../lib/native";
+import { usePrefs } from "../lib/prefs";
+import { say, useSocial } from "../lib/social";
+import { useUser } from "../lib/useUser";
+import { AllPolls, Preferences, type PreferencePanel } from "../pages/Settings";
+import MySchedule from "../pages/MySchedule";
+import SettingsTemplates from "../pages/SettingsTemplates";
+
+type Panel = PreferencePanel | "schedule" | "templates" | "polls";
+interface Row {
+  id: Panel | "tour";
+  icon: IconName;
+  label: string;
+  value?: string;
+  color: string;
+}
+
+export default function Me() {
+  const [search] = useSearchParams();
+  const user = useUser();
+  const auth = useAuthState();
+  const [lang] = useLang();
+  const prefs = usePrefs();
+  const { data, failed, refresh } = useSocial();
+  const name = data?.me?.name || user?.displayName || user?.email || t("Signed in");
+  const signedIn = !!user && !user.isAnonymous;
+  const title = say("我的", "Me");
+  const profile = say("账号与通知", "Account & notifications");
+  const groups: Row[][] = [
+    [
+      { id: "appearance", label: t("Appearance"), icon: "sun", color: "#6852cf", value: t(({ auto: "Automatic", light: "Light", dark: "Dark" })[prefs.theme]) },
+      { id: "language", label: t("Language and time"), icon: "globe", color: "#2473cb", value: lang === "zh" ? "中文" : "English" },
+    ],
+    [
+      { id: "schedule", label: t("My schedule"), icon: "clock", color: "#138472" },
+      { id: "meetings", label: say("会议偏好", "Meeting defaults"), icon: "video", color: "#336ed8" },
+      { id: "templates", label: t("Email templates"), icon: "mail", color: "#ac509b" },
+      { id: "polls", label: say("管理排期", "Manage polls"), icon: "layers", color: "#7860cb" },
+    ],
+    [
+      { id: "tour", label: t("Tutorial"), icon: "help", color: "#be631c" },
+      { id: "about", label: say("帮助与关于", "Help & about"), icon: "info", color: "#617084" },
+    ],
+  ];
+  const tab = search.get("tab");
+  const row = groups.flat().find(r => r.id === tab && r.id !== "tour");
+  const panel = tab === "account" ? "account" : row?.id;
+  const header = useRef<HTMLHeadingElement>(null);
+  const previous = useRef(panel);
+  useLayoutEffect(() => {
+    if (panel === previous.current) return;
+    previous.current = panel;
+    window.scrollTo(0, 0);
+    header.current?.focus({ preventScroll: true });
+  }, [panel]);
+
+  if (panel && panel !== "tour") return (
+    <div className="ios-me ios-detail" data-panel={panel} key={panel}>
+      <Link className="ios-back" to="/settings" replace onClick={tick}>
+        <Icon name="chevronLeft" />{title}
+      </Link>
+      <h1 className="page-title" ref={header} tabIndex={-1}>{panel === "account" ? profile : row?.label}</h1>
+      {panel === "account" && !user && (
+        auth === "error" ? <ConnectionNotice /> : <p role="status">{t("Loading…")}</p>
+      )}
+      {panel === "account" && failed && (
+        <button className="btn" onClick={() => void refresh()}>{say("资料同步失败，点此重试", "Profile sync failed. Tap to retry.")}</button>
+      )}
+      {panel === "schedule" ? <MySchedule embedded /> : panel === "templates" ? <SettingsTemplates /> :
+        panel === "polls" ? <AllPolls /> : <Preferences panel={panel} />}
+    </div>
+  );
+
+  return (
+    <div className="ios-me">
+      <h1 className="page-title" ref={header} tabIndex={-1}>{title}</h1>
+      <Link to="/settings?tab=account" className="ios-identity" onClick={tick}>
+        <span className="ios-portrait">{signedIn ? Array.from(name)[0]?.toUpperCase() : <Icon name="user" size={29} />}</span>
+        <span>
+          <strong>{signedIn ? name : say("登录几时见", "Sign in to MeetSpan")}</strong>
+          <small>{signedIn ? say("账号、联系人资料与通知", "Account, profile & alerts") :
+            say("同步排期，接收邀请", "Sync polls and receive invitations")}</small>
+        </span>
+        <Icon name="chevronRight" size={19} />
+      </Link>
+      {groups.map(group => (
+        <div className="ios-group" key={group[0].id}>
+          {group.map(({ id, icon, label, value, color }) => (
+            <Link className="ios-row" key={id} onClick={tick}
+              to={id === "tour" ? "/new?tour=1" : "/settings?tab=" + id}>
+              <span style={{ background: color }}><Icon name={icon} size={19} /></span>
+              <span>{label}</span>
+              {value && <small>{value}</small>}
+              <Icon name="chevronRight" size={16} />
+            </Link>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}

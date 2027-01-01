@@ -110,7 +110,14 @@ function Row({ id, label, note, children }: { id: string; label: string; note?: 
   );
 }
 
-function Preferences() {
+export type PreferencePanel = "account" | "meetings" | "appearance" | "language" | "about";
+
+function PreferenceSection({ visible, children }: { visible: boolean; children: ReactNode }) {
+  return visible ? <section className="card settings-card">{children}</section> : null;
+}
+
+function Preferences({ panel }: { panel?: PreferencePanel }) {
+  const show = (section: PreferencePanel) => !panel || section === panel;
   const prefs = usePrefs();
   const [lang, setLang] = useLang();
   const user = useUser();
@@ -118,9 +125,11 @@ function Preferences() {
 
   return (
     <div className="settings-stack">
-      <AccountCard />
-      <PersonalSettings />
-      <section className="card settings-card">
+      {show("account") && <>
+        <AccountCard />
+        <PersonalSettings />
+      </>}
+      <PreferenceSection visible={show("meetings")}>
         <h2>{t("About you")}</h2>
         <Row
           id="name-label"
@@ -138,9 +147,9 @@ function Preferences() {
             onBlur={(e) => e.target.value !== e.target.value.trim() && setPrefs({ name: e.target.value.trim() })}
           />
         </Row>
-      </section>
+      </PreferenceSection>
 
-      <section className="card settings-card">
+      <PreferenceSection visible={show("meetings")}>
         <h2>{t("Meetings")}</h2>
         <Row
           id="link-label"
@@ -155,10 +164,10 @@ function Preferences() {
             onChange={(meetingLink) => meetingLink !== prefs.meetingLink && setPrefs({ meetingLink })}
           />
         </Row>
-      </section>
+      </PreferenceSection>
 
-      <section className="card settings-card">
-        <h2>{t("Appearance")}</h2>
+      <PreferenceSection visible={show("appearance")}>
+        {!panel && <h2>{t("Appearance")}</h2>}
         <Row id="theme-label" label={t("Light or dark")} note={t("Automatic follows your device.")}>
           <div className="seg" role="group" aria-labelledby="theme-label">
             {THEMES.map((x) => (
@@ -207,10 +216,10 @@ function Preferences() {
             ))}
           </div>
         </Row>
-      </section>
+      </PreferenceSection>
 
-      <section className="card settings-card">
-        <h2>{t("Language and time")}</h2>
+      <PreferenceSection visible={show("language")}>
+        {!panel && <h2>{t("Language and time")}</h2>}
         <Row id="lang-label" label={t("Language")}>
           <div className="seg" role="group" aria-labelledby="lang-label">
             <button type="button" aria-pressed={lang === "en"} className={lang === "en" ? "active" : ""} onClick={() => setLang("en")}>
@@ -267,9 +276,9 @@ function Preferences() {
             )}
           </div>
         </Row>
-      </section>
+      </PreferenceSection>
 
-      <section className="card settings-card">
+      <PreferenceSection visible={show("meetings")}>
         <h2>{t("Recent custom hours")}</h2>
         <Row
           id="hours-label"
@@ -296,9 +305,9 @@ function Preferences() {
             </div>
           )}
         </Row>
-      </section>
+      </PreferenceSection>
 
-      <section className="card settings-card">
+      <PreferenceSection visible={show("about")}>
         <h2>{t("Help and sync")}</h2>
         <Row id="tour-label" label={t("Tutorial")} note={t("A short walk through the create page.")}>
           <Link className="btn btn-sm" to="/new?tour=1">
@@ -342,9 +351,9 @@ function Preferences() {
             </p>
           </Row>
         )}
-      </section>
+      </PreferenceSection>
 
-      <section className="card settings-card">
+      <PreferenceSection visible={show("about")}>
         <h2>{t("About")}</h2>
         <Release />
         <nav className="about-links" aria-label={t("About")}>
@@ -364,7 +373,7 @@ function Preferences() {
             {t("Terms of use")} <Icon name="chevronRight" size={16} />
           </Link>
         </nav>
-      </section>
+      </PreferenceSection>
     </div>
   );
 }
@@ -394,3 +403,5 @@ function AllPolls() {
     </section>
   );
 }
+
+export { AllPolls, Preferences };

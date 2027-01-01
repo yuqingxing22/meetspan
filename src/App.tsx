@@ -1,5 +1,5 @@
 import { useAccountKey } from "./lib/accountStorage";
-import { Suspense, useEffect, useRef } from "react";
+import { lazy, Suspense, useEffect, useRef } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { isFirebaseConfigured } from "./firebase";
 import AccountMenu from "./components/AccountMenu";
@@ -12,11 +12,11 @@ import { isNative, tick } from "./lib/native";
 import { t, useLang } from "./lib/i18n";
 import markUrl from "./assets/meetspan-mark.svg";
 import { useSocial, say } from "./lib/social";
-import { Release } from "./components/Release";
 import { Inbox } from "./components/Inbox";
 
 /** Where the create form lives; the tutorial walks through it. */
 const CREATE_PATH = "/new";
+const NativeShell = lazy(() => import("./ios/NativeShell"));
 
 export default function App() {
   const { pathname, search } = useLocation();
@@ -127,6 +127,17 @@ export default function App() {
     }
   }, [lang, brand, docs, publicPath, pathname]);
 
+  if (isNative) return (
+    <div className="app ios-app" data-theme-pref={theme}>
+      <main ref={main} className="content" tabIndex={-1}>
+        <Suspense fallback={null}>
+          <NativeShell pageKey={account + ":" + pathname} unread={unread} touring={touring}
+            toggleTour={toggleTutorial} />
+        </Suspense>
+      </main>
+    </div>
+  );
+
   const info = (page: string, label: string) => docs
     ? <a href={publicPath + page + "/"}>{t(label)}</a>
     : <Link to={"/" + page}>{t(label)}</Link>;
@@ -212,7 +223,6 @@ export default function App() {
       )}
 
       <main ref={main} className="content" tabIndex={-1}>
-        {isNative && <Release banner />}
         {/* Keep the first page visible as the public HTML gives way to React. */}
         <div className={pathname === "/" ? "page-home" : "page-enter"} key={account + ":" + pathname}>
           <Suspense fallback={<p className="muted" role="status">{t("Loading…")}</p>}>
@@ -223,36 +233,33 @@ export default function App() {
         </div>
       </main>
 
-      {/* The app keeps these links in Settings instead of a web footer. */}
-      {!isNative && (
-        <footer className="footer">
-          <div className="footer-grid">
-            <div className="footer-brandcol">
-              <Link to="/" className="footer-logo">
-                <img src={markUrl} alt="" width={24} height={24} />
-                {brand}
-              </Link>
-              <p>{t("Schedule across time zones with one link.")}</p>
-            </div>
-            <nav className="footer-col" aria-label={t("Help")}>
-              <h2>{t("Help")}</h2>
-              {info("faq", "FAQ")}
-              {info("support", "Support")}
-            </nav>
-            <nav className="footer-col" aria-label={t("Company")}>
-              <h2>{t("Company")}</h2>
-              {info("about", "About MeetSpan")}
-              {info("privacy", "Privacy policy")}
-              {info("terms", "Terms of use")}
-            </nav>
+      <footer className="footer">
+        <div className="footer-grid">
+          <div className="footer-brandcol">
+            <Link to="/" className="footer-logo">
+              <img src={markUrl} alt="" width={24} height={24} />
+              {brand}
+            </Link>
+            <p>{t("Schedule across time zones with one link.")}</p>
           </div>
-          <p className="footer-feedback">
-            {t("Send feedback to")}{" "}
-            <a href={`mailto:hello@meetspan.app?subject=${encodeURIComponent(t("MeetSpan feedback"))}`}>hello@meetspan.app</a>
-          </p>
-          <p className="footer-copy">{t("© {year} MeetSpan. All rights reserved.", { year: String(new Date().getFullYear()) })}</p>
-        </footer>
-      )}
+          <nav className="footer-col" aria-label={t("Help")}>
+            <h2>{t("Help")}</h2>
+            {info("faq", "FAQ")}
+            {info("support", "Support")}
+          </nav>
+          <nav className="footer-col" aria-label={t("Company")}>
+            <h2>{t("Company")}</h2>
+            {info("about", "About MeetSpan")}
+            {info("privacy", "Privacy policy")}
+            {info("terms", "Terms of use")}
+          </nav>
+        </div>
+        <p className="footer-feedback">
+          {t("Send feedback to")}{" "}
+          <a href={`mailto:hello@meetspan.app?subject=${encodeURIComponent(t("MeetSpan feedback"))}`}>hello@meetspan.app</a>
+        </p>
+        <p className="footer-copy">{t("© {year} MeetSpan. All rights reserved.", { year: String(new Date().getFullYear()) })}</p>
+      </footer>
 
       <nav className={visible?"tabbar ms-tabs":"tabbar"} aria-label={t("Main")}>
         <NavLink to="/" end className="tab" data-tour="polls" onClick={tick}>

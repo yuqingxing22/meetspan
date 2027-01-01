@@ -60,7 +60,7 @@ export function Gate({
         </a>
       )}
       {restricted && (
-        <Link className="notice notice-warn" to="/settings">
+        <Link className="notice notice-warn" to={isNative ? "/settings?tab=about" : "/settings"}>
           {say("请更新后再发送新邀请", "Update to send new invitations")}
         </Link>
       )}
