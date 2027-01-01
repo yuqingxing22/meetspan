@@ -6,6 +6,14 @@ import { joinNames, setLang, t } from "./i18n";
 afterEach(() => setLang("en"));
 
 describe("i18n", () => {
+  it("uses the selected language for the app name without changing user-supplied names", () => {
+    setLang("zh");
+    expect(t("MeetSpan")).toBe("几时见");
+    expect(t("Scheduled with MeetSpan by {name}.", { name: "MeetSpan" })).toBe("由 MeetSpan 通过几时见安排。");
+    setLang("en");
+    expect(t("MeetSpan")).toBe("MeetSpan");
+  });
+
   it("keeps interpolation variables in both languages", () => {
     const vars = (text: string) => [...new Set(text.match(/\{\w+\}/g) ?? [])].sort();
     for (const [english, chinese] of Object.entries(ZH)) {

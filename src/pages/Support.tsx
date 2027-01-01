@@ -17,7 +17,7 @@ const EN = {
   quick: "Browse frequently asked questions",
 };
 const ZH = {
-  intro: "使用 MeetSpan 时需要帮助？请给我们写信，我们会尽快回复。",
+  intro: "使用几时见遇到了问题？请给我们写信，我们会尽快回复。",
   rows: [
     ["排期问题与故障反馈", "support@meetspan.app"],
     ["意见与建议", "hello@meetspan.app"],

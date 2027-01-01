@@ -8,24 +8,24 @@ import assert from "node:assert/strict";
 
 const site = "https://meetspan.app";
 const pages = [
-  ["", "MeetSpan · Free meeting polls across time zones", "MeetSpan｜跨时区会议排期与时间投票",
+  ["", "MeetSpan · Free meeting polls across time zones", "几时见｜跨时区会议排期与时间投票",
     "Create a free scheduling poll. Share one link and let everyone mark availability in their own time zone. Find a time to meet without signing up.",
-    "用 MeetSpan 免费发起跨时区会议投票。分享一个链接，参与者按当地时间勾选空闲时段，自动找出共同时间，无需注册。"],
-  ["Faq", "Meeting poll FAQ · MeetSpan", "跨时区排期常见问题｜MeetSpan",
+    "用几时见免费发起跨时区会议投票。分享一个链接，参与者按当地时间勾选空闲时段，自动找出共同时间，无需注册。"],
+  ["Faq", "Meeting poll FAQ · MeetSpan", "跨时区排期常见问题｜几时见",
     "Learn how to create a poll, invite guests, read availability, handle daylight saving time and confirm a meeting.",
     "了解如何发起时间投票、邀请参与者、查看共同空档、处理夏令时和确定会议时间。"],
-  ["About", "About MeetSpan", "关于 MeetSpan",
+  ["About", "About MeetSpan", "关于几时见",
     "Why we built a meeting scheduler that shows each person their local time and finds the overlap across time zones.",
-    "了解 MeetSpan 如何让不同城市的参与者按本地时间选择空档，省去手动换算时差的麻烦。"],
-  ["Support", "Help and contact · MeetSpan", "使用帮助与联系支持｜MeetSpan",
+    "了解几时见如何让不同城市的参与者按本地时间选择空档，省去手动换算时差的麻烦。"],
+  ["Support", "Help and contact · MeetSpan", "使用帮助与联系支持｜几时见",
     "Get help with a scheduling poll, report a bug, share an idea or ask about deleting data from MeetSpan.",
-    "遇到会议投票或时区显示问题？查看 MeetSpan 的反馈、故障报告和数据删除联系渠道。"],
-  ["Privacy", "Privacy policy · MeetSpan", "隐私政策｜MeetSpan",
+    "遇到会议投票或时区显示问题？查看几时见的反馈、故障报告和数据删除联系渠道。"],
+  ["Privacy", "Privacy policy · MeetSpan", "隐私政策｜几时见",
     "Read what MeetSpan stores when you create or join a meeting poll and how to request deletion of your data.",
-    "了解在 MeetSpan 创建或参与会议投票时会保存哪些数据，以及如何申请删除数据。"],
-  ["Terms", "Terms of use · MeetSpan", "使用条款｜MeetSpan",
+    "了解在几时见创建或参与会议投票时会保存哪些数据，以及如何申请删除数据。"],
+  ["Terms", "Terms of use · MeetSpan", "使用条款｜几时见",
     "Read the terms for using MeetSpan to create, share and respond to scheduling polls.",
-    "查看使用 MeetSpan 创建、分享和参与排期投票的服务条款。"],
+    "查看使用几时见创建、分享和参与排期投票的服务条款。"],
 ];
 const urlPath = (name, zh) => (zh ? "/zh/" : "/") + (name ? name.toLowerCase() + "/" : "");
 const template = (await readFile("dist/index.html","utf8")).replaceAll('="./','="/');
@@ -36,11 +36,22 @@ const urls = [];
 const vite = await createServer({configFile:false, appType:"custom", esbuild:{jsx:"automatic"},
   server:{middlewareMode:true, hmr:false, ws:false, watch:null}, optimizeDeps:{noDiscovery:true}});
 try {
-  const { withLang } = await vite.ssrLoadModule("/src/lib/i18n.ts");
+  const { t, withLang } = await vite.ssrLoadModule("/src/lib/i18n.ts");
+  const brand = (zh) => withLang(zh ? "zh" : "en", () => t("MeetSpan"));
+  const header = (name, zh) => '<header class="topbar"><a class="brand" href="'+urlPath("",zh)+'"><img class="brand-mark" src="/logo.svg?v=2" width="30" height="30" alt="">'+brand(zh)+'</a>'+
+    '<div class="topbar-right"><a class="btn btn-sm" href="'+urlPath(name,!zh)+'">'+(zh?"English":"中文")+'</a></div></header>';
+  const footer = (zh) => '<nav class="narrow prose"><p>'+pages.map(([key,en,cn])=>'<a href="'+urlPath(key,zh)+'">'+(key?(zh?cn.split("｜")[0]:en.split(" · ")[0]):brand(zh))+'</a>').join(" · ")+'</p></nav>';
   const { default: LandingCopy, LandingPreview } = await vite.ssrLoadModule("/src/components/LandingCopy.tsx");
-  const intro = (locale) => withLang(locale, () =>
-    renderToStaticMarkup(createElement(LandingCopy)) + renderToStaticMarkup(createElement(LandingPreview))
-  );
+  const shell = (name, zh, content) => '<div class="app">'+header(name,zh)+'<main class="content">'+content+footer(zh)+'</main></div>';
+  const home = (zh) => {
+    const intro = withLang(zh ? "zh" : "en", () =>
+      renderToStaticMarkup(createElement(LandingCopy)) + renderToStaticMarkup(createElement(LandingPreview))
+    );
+    const noScript = zh ? "请启用 JavaScript 以创建排期或回复邀请。" :
+      "Enable JavaScript to create a poll or respond to an invitation.";
+    return shell("", zh, '<div class="landing"><section class="landing-hero">'+intro+'</section></div>'+
+      '<noscript><style>.landing-cta,.hero-pending{display:none}</style><p>'+noScript+'</p></noscript>');
+  };
   for (const [name, enTitle, zhTitle, enDesc, zhDesc] of pages) {
     const component = name && (await vite.ssrLoadModule("/src/pages/"+name+".tsx")).default;
     for (const zh of [false,true]) {
@@ -49,12 +60,13 @@ try {
       const description = zh ? zhDesc : enDesc;
       const route = urlPath(name,zh);
       const url = site + route;
-      const home = urlPath("",zh);
       const schema = {"@context":"https://schema.org","@type":name ? "WebPage":"WebApplication",
-        name:name ? title:"MeetSpan",url,description,inLanguage:lang,
+        name:name ? title:brand(zh),url,description,inLanguage:lang,
         ...(name ? {} : {operatingSystem:"Web",applicationCategory:"BusinessApplication"})};
       const meta = [
         '<title>'+title+'</title>',
+        '<meta name="apple-mobile-web-app-title" content="'+brand(zh)+'">',
+        '<meta property="og:site_name" content="'+brand(zh)+'">',
         '<meta name="description" content="'+description+'">',
         '<link rel="canonical" href="'+url+'">',
         ...["en","zh-Hans","x-default"].map(l=>'<link rel="alternate" hreflang="'+l+'" href="'+site+urlPath(name,l==="zh-Hans")+'">'),
@@ -64,36 +76,27 @@ try {
         '<meta property="og:description" content="'+description+'">',
         '<script type="application/ld+json">'+JSON.stringify(schema).replaceAll("<","\\u003c")+'</script>'
       ].join("\n");
-      const head = '<header class="topbar"><a class="brand" href="'+home+'"><img class="brand-mark" src="/logo.svg?v=2" width="30" height="30" alt="">MeetSpan</a>'+
-        '<div class="topbar-right"><a class="btn btn-sm" href="'+urlPath(name,!zh)+'">'+(zh?"English":"中文")+'</a></div></header>';
-      const footer = '<nav class="narrow prose"><p>'+pages.map(([key,en,cn])=>'<a href="'+urlPath(key,zh)+'">'+(key?(zh?cn.split("｜")[0]:en.split(" · ")[0]):"MeetSpan")+'</a>').join(" · ")+'</p></nav>';
-      let content;
+      let body;
       if (name) {
-        content = withLang(zh?"zh":"en",()=>renderToStaticMarkup(createElement(StaticRouter,{location:"/"},createElement(component))))
+        const content = withLang(zh?"zh":"en",()=>renderToStaticMarkup(createElement(StaticRouter,{location:"/"},createElement(component))))
           .replace(/href="\/(faq|support|privacy|terms|about)?"/g,(_,slug)=>'href="'+urlPath(slug,zh)+'"')
           .replace('href="./third-party-notices.txt"','href="/third-party-notices.txt"');
+        body = shell(name, zh, content);
       } else {
-        const noScript = zh ? "请启用 JavaScript 以创建排期或回复邀请。" :
-          "Enable JavaScript to create a poll or respond to an invitation.";
-        content = '<div class="landing"><section class="landing-hero">'+intro(zh ? "zh" : "en")+'</section></div>'+
-          '<noscript><style>.landing-cta,.hero-pending{display:none}</style><p>'+noScript+'</p></noscript>';
-      }
-      let body = '<div class="app">'+head+'<main class="content">'+content+footer+'</main></div>';
-      if (!name) {
         // Keep the default language crawlable. Before React starts, use the same
         // language choice as i18n.ts and never flash the home pitch on an invite.
-        body += (zh ? "" : '<template id="intro-zh">'+intro("zh")+'</template>') + `<script>(() => {
-          const main = document.querySelector('#root main');
+        body = home(zh) + (zh ? "" : '<template id="intro-zh">'+home(true)+'</template>') + `<script>(() => {
           let preferred;
           try { preferred = localStorage.getItem('meetspan.lang'); } catch {}
           const zh = document.documentElement.lang === 'zh-CN' ||
             preferred === 'zh' || (preferred !== 'en' && /^zh/i.test(navigator.language));
-          if (zh && document.documentElement.lang !== 'zh-CN') {
+          const alternate = document.getElementById('intro-zh');
+          if (zh && alternate) {
             document.documentElement.lang = 'zh-CN';
-            const switcher = document.querySelector('#root .topbar-right a');
-            switcher.textContent = 'EN';
-            switcher.href = '/';
+            document.title = JSON.parse(document.getElementById('home-labels').textContent).zh[0];
+            document.querySelector('#root .app').replaceWith(alternate.content);
           }
+          const main = document.querySelector('#root main');
           if (location.hash.startsWith('#/') && location.hash.length > 2 && !location.hash.startsWith('#/?')) {
             const status = document.createElement('p');
             status.setAttribute('role', 'status');
@@ -103,8 +106,6 @@ try {
           } else {
             // The interactive footer appears below the time preview and steps.
             main.querySelector('.landing').style.minHeight = '90vh';
-            const alternate = document.getElementById('intro-zh');
-            if (zh && alternate) main.querySelector('.landing-hero').replaceChildren(alternate.content);
           }
         })();</script>`;
       }
@@ -116,6 +117,7 @@ try {
             .replace(/<title>[\s\S]*?<meta\s+name="description"[^>]*>/,()=>meta)
             .replace('<div id="root"></div>',()=>'<div id="root">'+body+'</div>');
       assert(html.includes('rel="canonical" href="'+url+'"') && html.includes("<h1"));
+      assert(title.includes(brand(zh)) && !body.split("<template")[0].includes(brand(!zh)));
       assert(!html.includes("#/p/") && !html.includes("#/o/") && !html.includes("localhost"));
       await mkdir("dist"+route,{recursive:true});
       await writeFile("dist"+route+"index.html",html);

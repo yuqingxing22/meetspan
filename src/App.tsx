@@ -20,6 +20,7 @@ export default function App() {
   const nav = useNavigate();
   const account = useAccountKey(pathname === CREATE_PATH);
   const [lang, setLang] = useLang();
+  const brand = t("MeetSpan");
   const { theme } = usePrefs();
   const touring = pathname === CREATE_PATH && new URLSearchParams(search).get("tour") === "1";
   const dark = resolvedTheme() === "dark";
@@ -66,11 +67,12 @@ export default function App() {
 
   useEffect(() => {
     const title = ({
-      "/new": "New poll", "/settings": "Settings", "/about": "About MeetSpan",
+      "/new": "New poll", "/settings": "Settings",
       "/faq": "FAQ", "/support": "Support", "/terms": "Terms of use", "/privacy": "Privacy policy",
     } as Record<string, string>)[pathname];
-    document.title = title ? `${t(title)} · MeetSpan` : t("MeetSpan · Schedule meetings across time zones");
-  }, [lang, pathname]);
+    document.title = pathname === "/about" ? t("About MeetSpan")
+      : title ? `${t(title)} · ${brand}` : t("MeetSpan · Schedule meetings across time zones");
+  }, [brand, pathname]);
 
   const onSettings = pathname === "/settings";
   const publicPath = lang === "zh" ? "/zh/" : "/";
@@ -85,14 +87,17 @@ export default function App() {
     document.querySelector('link[rel="canonical"]')?.setAttribute("href", url);
     document.querySelector('meta[property="og:url"]')?.setAttribute("content", url);
     document.querySelector('meta[property="og:title"]')?.setAttribute("content", title);
+    for (const meta of document.querySelectorAll('meta[property="og:site_name"],meta[name="apple-mobile-web-app-title"]')) {
+      meta.setAttribute("content", brand);
+    }
     for (const meta of document.querySelectorAll('meta[name="description"],meta[property="og:description"]')) {
       meta.setAttribute("content", description);
     }
     const schema = document.querySelector('script[type="application/ld+json"]');
     if (schema?.textContent) schema.textContent = JSON.stringify({
-      ...JSON.parse(schema.textContent), url, description, inLanguage: document.documentElement.lang,
+      ...JSON.parse(schema.textContent), name: brand, url, description, inLanguage: document.documentElement.lang,
     });
-  }, [lang, docs, publicPath, pathname]);
+  }, [lang, brand, docs, publicPath, pathname]);
 
   const info = (page: string, label: string) => docs
     ? <a href={publicPath + page + "/"}>{t(label)}</a>
@@ -103,7 +108,7 @@ export default function App() {
       <header className="topbar">
         <Link to="/" className="brand">
           <img className="brand-mark" src={markUrl} alt="" width={30} height={30} />
-          MeetSpan
+          {brand}
         </Link>
         <nav className="topnav" aria-label={t("Main")}>
           <NavLink to="/" end data-tour="polls">
@@ -187,7 +192,7 @@ export default function App() {
             <div className="footer-brandcol">
               <Link to="/" className="footer-logo">
                 <img src={markUrl} alt="" width={24} height={24} />
-                MeetSpan
+                {brand}
               </Link>
               <p>{t("Schedule across time zones with one link.")}</p>
             </div>
@@ -205,7 +210,7 @@ export default function App() {
           </div>
           <p className="footer-feedback">
             {t("Send feedback to")}{" "}
-            <a href="mailto:hello@meetspan.app?subject=MeetSpan%20feedback">hello@meetspan.app</a>
+            <a href={`mailto:hello@meetspan.app?subject=${encodeURIComponent(t("MeetSpan feedback"))}`}>hello@meetspan.app</a>
           </p>
           <p className="footer-copy">{t("© {year} MeetSpan. All rights reserved.", { year: String(new Date().getFullYear()) })}</p>
         </footer>
