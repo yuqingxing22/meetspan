@@ -38,7 +38,8 @@ const vite = await createServer({configFile:false, appType:"custom", esbuild:{js
 try {
   const { t, withLang } = await vite.ssrLoadModule("/src/lib/i18n.ts");
   const brand = (zh) => withLang(zh ? "zh" : "en", () => t("MeetSpan"));
-  const website = {"@type":"WebSite", url:site+"/", name:brand(false), alternateName:brand(true)};
+  const appId = site + "/#app";
+  const website = {"@type":"WebSite", "@id":site+"/#website", url:site+"/", name:brand(false), alternateName:brand(true)};
   const header = (name, zh) => '<header class="topbar"><a class="brand" href="'+urlPath("",zh)+'"><img class="brand-mark" src="/logo.svg?v=2" width="30" height="30" alt="">'+brand(zh)+'</a>'+
     '<div class="topbar-right"><a class="btn btn-sm" href="'+urlPath(name,!zh)+'">'+(zh?"English":"中文")+'</a></div></header>';
   const footer = (zh) => '<nav class="narrow prose"><p>'+pages.map(([key,en,cn])=>'<a href="'+urlPath(key,zh)+'">'+(key?(zh?cn.split("｜")[0]:en.split(" · ")[0]):brand(zh))+'</a>').join(" · ")+'</p></nav>';
@@ -63,7 +64,9 @@ try {
       const url = site + route;
       const schema = {"@context":"https://schema.org","@type":name ? "WebPage":"WebApplication",
         name:name ? title:brand(zh),url,description,inLanguage:lang,isPartOf:website,
-        ...(name ? {} : {alternateName:brand(!zh),operatingSystem:"Web",applicationCategory:"BusinessApplication"})};
+        ...(name ? {about:{"@id":appId, name:brand(zh),alternateName:brand(!zh),url:site+urlPath("",zh)}}
+          : {"@id":appId,mainEntityOfPage:{"@type":"WebPage","@id":url},
+             alternateName:brand(!zh),operatingSystem:"Web",applicationCategory:"BusinessApplication"})};
       const meta = [
         '<title>'+title+'</title>',
         ...(route === "/" ? ['<meta name="shenma-site-verification" content="d57fa4a23c01a99fa967b9665ce8df89_1798772709">'] : []),
@@ -119,6 +122,7 @@ try {
             .replace(/<title>[\s\S]*?<meta\s+name="description"[^>]*>/,()=>meta)
             .replace('<div id="root"></div>',()=>'<div id="root">'+body+'</div>');
       assert(html.includes('rel="canonical" href="'+url+'"') && html.includes("<h1"));
+      if (!name) assert(body.split("<template")[0].includes('<h1 class="display">'+brand(zh)+'</h1>'));
       assert(title.includes(brand(zh)) && !body.split("<template")[0].includes(brand(!zh)));
       assert(!html.includes("#/p/") && !html.includes("#/o/") && !html.includes("localhost"));
       await mkdir("dist"+route,{recursive:true});

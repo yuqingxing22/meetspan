@@ -14,7 +14,7 @@ import { CARD_LIMIT, usePollCards, type PollCard } from "../lib/usePollCards";
 import { usePrefs } from "../lib/prefs";
 import { googleFirstName, useUser } from "../lib/useUser";
 import { copyText, useToast } from "../lib/useToast";
-import { inviteLink, tap } from "../lib/native";
+import { inviteLink, isNative, tap } from "../lib/native";
 import { t } from "../lib/i18n";
 import LandingCopy from "../components/LandingCopy";
 
@@ -32,7 +32,7 @@ function Landing() {
   return (
     <div className="landing">
       <section className="landing-hero">
-        <LandingCopy>
+        <LandingCopy native={isNative}>
           <Link to="/new" className="btn btn-primary btn-xl" onClick={tap}>
             {t("Create a poll")} <Icon name="arrowRight" size={18} />
           </Link>

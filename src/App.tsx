@@ -121,6 +121,7 @@ export default function App() {
       const website = data.isPartOf;
       schema.textContent = JSON.stringify({
         ...data, name: brand, url, description, inLanguage: document.documentElement.lang,
+        mainEntityOfPage: { "@type": "WebPage", "@id": url },
         alternateName: lang === "zh" ? website?.name : website?.alternateName,
       });
     }

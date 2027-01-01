@@ -543,6 +543,23 @@ textarea {
   font-weight: 580;
   text-wrap: balance;
 }
+.landing-heading .display {
+  margin-bottom: 4px;
+}
+.landing-heading p {
+  margin: 0 0 14px;
+  font-weight: 620;
+  font-size: clamp(19px, 2.45vw, 29px);
+  line-height: 1.3;
+  text-wrap: balance;
+}
+.landing-heading em {
+  color: var(--brand);
+  font-style: normal;
+}
+.landing-heading em:lang(zh) {
+  white-space: nowrap;
+}
 .landing-copy {
   min-width: 0;
 }

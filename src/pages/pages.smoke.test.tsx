@@ -21,7 +21,12 @@ describe("page render smoke tests", () => {
       expect(html).toContain('href="#/new"');
       expect(html).toContain('href="#/new?tour=1"');
       expect(html).toContain(label);
-      expect(html).toContain("<h1");
+      const product = lang === "zh" ? "几时见" : "MeetSpan";
+      expect(html).toContain(`<h1 class="display">${product}</h1>`);
+      expect(html.match(/<h1\b/g)).toHaveLength(1);
+      const native = withLang(lang, () => renderToString(<LandingCopy native />));
+      expect(native).toContain(lang === "zh" ? "跨时区开会" : "Find a time");
+      expect(native).not.toContain("landing-heading");
     }
   );
 
