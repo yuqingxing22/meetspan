@@ -1,3 +1,4 @@
 "CFBundleDisplayName" = "几时见";
+"CFBundleName" = "几时见";
 "NSCalendarsWriteOnlyAccessUsageDescription" = "几时见会将你确认的会议时间添加到日历。";
 "NSCalendarsUsageDescription" = "几时见会将你确认的会议时间添加到日历。";

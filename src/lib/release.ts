@@ -12,6 +12,7 @@ export interface PushToken {
 }
 export const device = registerPlugin<{
   releaseInfo(): Promise<DeviceInfo>;
+  pushEnvironment(): Promise<{ sandbox: boolean }>;
   enablePush(): Promise<PushToken>;
   disablePush(): Promise<void>;
   addListener(event: "inbox", handler: () => void): Promise<PluginListenerHandle>;

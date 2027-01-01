@@ -227,7 +227,8 @@ function room(env: Env, path: "ready" | "command" | "moderation" | "cleanup" | "
 async function coordinationStatus(req: Request, env: Env) {
   try {
     const check = await room(env, "ready");
-    if (check.status === 204) return json(req, env, 200, { ready: true, push: pushReady(env) });
+    const sandbox = new URL(req.url).searchParams.get("sandbox") === "1";
+    if (check.status === 204) return json(req, env, 200, { ready: true, push: pushReady(env, sandbox) });
   } catch {
     // An unavailable binding or failed SQLite initialization must not enable invitations.
     console.warn("Coordination unavailable");

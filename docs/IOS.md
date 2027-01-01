@@ -22,7 +22,7 @@ The app is the same React app as the website, built into `dist/` and wrapped wit
 
 App Review requires Sign in with Apple wherever Google sign-in is offered, and in-app account deletion wherever accounts exist; both are built. To switch sign-in on:
 
-1. Firebase console → Project settings → Your apps → Add app → iOS, bundle ID `app.meetspan.ios`. Download `GoogleService-Info.plist` (only its `CLIENT_ID` is used; the file itself is not added to the Xcode project).
+1. Select the existing `app.meetspan.ios` app in the Firebase project settings. Check its Team ID against the signed build. Use its App ID as `VITE_FIREBASE_APP_ID` in `.env.ios`. The Google Auth Platform iOS client for this bundle supplies `CLIENT_ID` and the reversed URL scheme registered in `App/Info.plist`. Keep these in sync if the client changes. No plist is bundled.
 2. Firebase console → Authentication → Sign-in method → Apple → Enable. For revoking tokens on account deletion and for Apple sign-in on the website, also fill in the Services ID, Apple team ID, key ID and private key.
 3. Firestore → Indexes → Single field → add an exemption for collection group `participants`, field `ownerUid`, scope “Collection group”, ascending. Account deletion uses it to find replies across devices. If the index is unavailable, the account stays active so the user can retry.
 4. Xcode → App → Signing & Capabilities: the “Sign in with Apple” capability is already declared in `App/App.entitlements`; pick your team so Xcode adds it to the App ID.
@@ -30,7 +30,7 @@ App Review requires Sign in with Apple wherever Google sign-in is offered, and i
 
 ## Push and private invitations
 
-The app declares the Sign in with Apple and Push Notifications entitlements. Enable both capabilities for the app ID and refresh provisioning before signing. Debug registers with the APNs sandbox. TestFlight and App Store use production. See [service configuration](ios-first-release.md) for the Worker and the update policy. Test sign-in, revocation, account deletion, and notification delivery with real devices and test accounts before release.
+The app declares the Sign in with Apple and Push Notifications entitlements. Check both on the signed build. Debug and simulator builds use the APNs sandbox. TestFlight and App Store builds use production. Configure separate topic-specific keys for `app.meetspan.ios` in the [Worker settings](ios-first-release.md). The client checks availability for its own environment before offering push. Use real devices and test accounts to check sign-in, revocation, account deletion, and actual notification delivery before release. A local `simctl push` only checks how the app handles a notification.
 
 ## Everyday commands
 

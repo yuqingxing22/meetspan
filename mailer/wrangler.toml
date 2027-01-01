@@ -31,7 +31,8 @@ id = "462ffc98f2ad435f976c326fa84e00ad"
 #   BREVO_API_KEY            Brevo API key (not the SMTP key)
 #   FIREBASE_SERVICE_ACCOUNT the service-account JSON, as one string
 
-# APNS_TEAM_ID, APNS_KEY_ID, APNS_PRIVATE_KEY and MODERATOR_UID are private Worker settings.
+# Private Worker settings: MODERATOR_UID, APNS_TEAM_ID, APNS_KEY_ID and APNS_PRIVATE_KEY
+# for production, plus APNS_SANDBOX_KEY_ID and APNS_SANDBOX_PRIVATE_KEY for development.
 [[durable_objects.bindings]]
 name = "COORDINATION"
 class_name = "CoordinationRoom"

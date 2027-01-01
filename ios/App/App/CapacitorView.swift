@@ -140,7 +140,7 @@ public class MeetSpanCalendarPlugin: CAPPlugin, CAPBridgedPlugin, EKEventEditVie
 
 /// Sign-in for the app: Sign in with Apple, and Google through the system's
 /// sign-in sheet. Both hand an ID token back to the web code, which signs in
-/// to Firebase with it (src/lib/signin.ts). No Google or Firebase SDK is
+/// to Firebase with it (src/firebase.ts). No Google or Firebase SDK is
 /// bundled; MeetSpan asks each provider only for the person's name and email.
 @objc(MeetSpanAuthPlugin)
 public class MeetSpanAuthPlugin: CAPPlugin, CAPBridgedPlugin, ASAuthorizationControllerDelegate,
@@ -166,10 +166,15 @@ public class MeetSpanAuthPlugin: CAPPlugin, CAPBridgedPlugin, ASAuthorizationCon
 
     /// `hashedNonce` is the SHA-256 (hex) of a random string the web code keeps; Firebase checks the pair.
     @objc func apple(_ call: CAPPluginCall) {
-        let request = ASAuthorizationAppleIDProvider().createRequest()
-        request.requestedScopes = [.fullName, .email]
-        request.nonce = call.getString("hashedNonce")
+        guard let nonce = call.getString("hashedNonce"), !nonce.isEmpty else {
+            call.reject("Missing sign-in nonce")
+            return
+        }
         DispatchQueue.main.async {
+            guard self.appleCall == nil, self.webSession == nil else { call.reject("busy"); return }
+            let request = ASAuthorizationAppleIDProvider().createRequest()
+            request.requestedScopes = [.fullName, .email]
+            request.nonce = nonce
             let controller = ASAuthorizationController(authorizationRequests: [request])
             controller.delegate = self
             controller.presentationContextProvider = self
@@ -213,7 +218,10 @@ public class MeetSpanAuthPlugin: CAPPlugin, CAPBridgedPlugin, ASAuthorizationCon
         }
         let scheme = "com.googleusercontent.apps." + clientId.replacingOccurrences(of: ".apps.googleusercontent.com", with: "")
         let redirect = "\(scheme):/oauth2redirect"
-        let verifier = Self.randomToken()
+        guard let verifier = Self.randomToken(), let state = Self.randomToken() else {
+            call.reject("Could not initialize sign-in")
+            return
+        }
         let challenge = Self.base64url(Data(SHA256.hash(data: Data(verifier.utf8))))
 
         var parts = URLComponents(string: "https://accounts.google.com/o/oauth2/v2/auth")!
@@ -222,6 +230,7 @@ public class MeetSpanAuthPlugin: CAPPlugin, CAPBridgedPlugin, ASAuthorizationCon
             URLQueryItem(name: "redirect_uri", value: redirect),
             URLQueryItem(name: "response_type", value: "code"),
             URLQueryItem(name: "scope", value: "openid email profile"),
+            URLQueryItem(name: "state", value: state),
             URLQueryItem(name: "code_challenge", value: challenge),
             URLQueryItem(name: "code_challenge_method", value: "S256"),
             URLQueryItem(name: "prompt", value: "select_account")
@@ -232,6 +241,7 @@ public class MeetSpanAuthPlugin: CAPPlugin, CAPBridgedPlugin, ASAuthorizationCon
         }
 
         DispatchQueue.main.async {
+            guard self.appleCall == nil, self.webSession == nil else { call.reject("busy"); return }
             let session = ASWebAuthenticationSession(url: url, callbackURLScheme: scheme) { callback, error in
                 self.webSession = nil
                 if let error = error {
@@ -239,9 +249,11 @@ public class MeetSpanAuthPlugin: CAPPlugin, CAPBridgedPlugin, ASAuthorizationCon
                     call.reject(error.localizedDescription, cancelled ? "cancelled" : "failed")
                     return
                 }
-                guard let callback = callback,
-                      let code = URLComponents(url: callback, resolvingAgainstBaseURL: false)?
-                        .queryItems?.first(where: { $0.name == "code" })?.value else {
+                guard let callback, callback.scheme == scheme, callback.host == nil,
+                      callback.path == "/oauth2redirect",
+                      let items = URLComponents(url: callback, resolvingAgainstBaseURL: false)?.queryItems,
+                      items.first(where: { $0.name == "state" })?.value == state,
+                      let code = items.first(where: { $0.name == "code" })?.value, !code.isEmpty else {
                     call.reject("Google did not return a sign-in code")
                     return
                 }
@@ -281,9 +293,9 @@ public class MeetSpanAuthPlugin: CAPPlugin, CAPBridgedPlugin, ASAuthorizationCon
         }.resume()
     }
 
-    private static func randomToken() -> String {
+    private static func randomToken() -> String? {
         var bytes = [UInt8](repeating: 0, count: 32)
-        _ = SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes)
+        guard SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes) == errSecSuccess else { return nil }
         return base64url(Data(bytes))
     }
 

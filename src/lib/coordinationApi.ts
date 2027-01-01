@@ -1,6 +1,7 @@
 import { currentUid, getIdToken } from "../firebase";
 import { getLang } from "./i18n";
 import { accountKey } from "./accountStorage";
+import { isNative } from "./native";
 import { device, type PushToken } from "./release";
 import type { Command, Result } from "./socialTypes";
 
@@ -24,7 +25,11 @@ async function post(path: string, body?: Command, auth?: string) {
     clearTimeout(timer);
   }
 }
-export const status = (): Promise<{ ready: boolean; push: boolean }> => post("/status");
+export async function status(): Promise<{ ready: boolean; push: boolean }> {
+  const environment = isNative ? await device.pushEnvironment().catch(() => null) : null;
+  const result = await post(environment?.sandbox ? "/status?sandbox=1" : "/status");
+  return { ready: result.ready, push: !!environment && result.push === true };
+}
 export async function api(uid: string, cmd: Command): Promise<Result> {
   if (!uid || uid !== currentUid()) throw new Error("login");
   const token = await getIdToken();

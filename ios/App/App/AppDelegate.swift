@@ -17,6 +17,11 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         MeetSpanDevicePlugin.finish(nil)
     }
 
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                withCompletionHandler completion: @escaping (UNNotificationPresentationOptions) -> Void) {
+        completion([.banner, .list, .sound])
+    }
+
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                                 withCompletionHandler completion: @escaping () -> Void) {
         DispatchQueue.main.async {
@@ -49,12 +54,22 @@ public class MeetSpanDevicePlugin: CAPPlugin, CAPBridgedPlugin {
     public let jsName = "MeetSpanDevice"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "releaseInfo", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "pushEnvironment", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "enablePush", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "disablePush", returnType: CAPPluginReturnPromise)
     ]
     private static var pending: CAPPluginCall?
     private static weak var active: MeetSpanDevicePlugin?
     private static var tapped = false
+    #if DEBUG || targetEnvironment(simulator)
+    private static let sandbox = true
+    #else
+    private static let sandbox = false
+    #endif
+
+    @objc func pushEnvironment(_ call: CAPPluginCall) {
+        call.resolve(["sandbox": Self.sandbox])
+    }
 
     public override func load() {
         Self.active = self
@@ -100,11 +115,6 @@ public class MeetSpanDevicePlugin: CAPPlugin, CAPBridgedPlugin {
         guard let call = pending else { return }
         pending = nil
         guard let token else { call.reject("unavailable"); return }
-        #if DEBUG
-        let sandbox = true
-        #else
-        let sandbox = false
-        #endif
         call.resolve(["token": token, "sandbox": sandbox])
     }
 

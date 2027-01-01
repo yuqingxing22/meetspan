@@ -191,7 +191,9 @@ describe("private invitation HTTP service", () => {
       FIREBASE_PROJECT_ID: "test",
     } as Env;
     const storage = { sql: db, transactionSync: db.transactionSync };
-    const room = new CoordinationRoom({ storage } as unknown as DurableObjectState, env);
+    const background: Promise<unknown>[] = [];
+    const waitUntil = (p: Promise<unknown>) => background.push(p);
+    const room = new CoordinationRoom({ storage, waitUntil } as unknown as DurableObjectState, env);
     const send = vi.fn((url: string, init: RequestInit) => room.fetch(new Request(url, init)));
     env.COORDINATION = {
       idFromName: () => "local",
@@ -205,8 +207,72 @@ describe("private invitation HTTP service", () => {
       });
       return worker.fetch(req, env);
     }
-    return { db, post, send };
+    return { db, post, send, env, background };
   }
+
+  it("only admits the configured moderator through a verified session", async () => {
+    const { post, env } = service();
+    env.MODERATOR_UID = "mod";
+    const verify = vi.spyOn(google, "verifyIdToken").mockResolvedValue({
+      sub: "other",
+      firebase: { sign_in_provider: "apple.com" },
+    });
+    expect((await post("moderation", { action: "list", uid: "mod" })).status).toBe(403);
+    verify.mockResolvedValue({
+      sub: "mod",
+      email: "mod@example.test",
+      email_verified: true,
+      firebase: { sign_in_provider: "google.com" },
+    });
+    const res = await post("moderation", { action: "list" });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual([]);
+  });
+
+  it("uses separate APNs keys per environment and never sends meeting details to Apple", async () => {
+    const { post, env, db, background } = service();
+    const key = async () => {
+      const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, [
+        "sign",
+        "verify",
+      ]);
+      return Buffer.from(await crypto.subtle.exportKey("pkcs8", pair.privateKey)).toString("base64");
+    };
+    const apns = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(null));
+    const verify = vi.spyOn(google, "verifyIdToken").mockResolvedValue({
+      sub: "owner",
+      firebase: { sign_in_provider: "apple.com" },
+    });
+    env.APNS_TEAM_ID = "test";
+    env.APNS_SANDBOX_KEY_ID = "dev";
+    env.APNS_SANDBOX_PRIVATE_KEY = await key();
+    expect(await (await post("coordination/status?sandbox=1", {})).json()).toMatchObject({ push: true });
+    expect(await (await post("coordination/status", {})).json()).toMatchObject({ push: false });
+    const run = (cmd: Command) => post("coordination", cmd);
+    const registration = { op: "register", token: "ab".repeat(32), lang: "zh", sandbox: false } as const;
+    await run({ ...profile, quietStart: 0, quietEnd: 0 });
+    expect((await run(registration)).status).toBe(403);
+    env.APNS_KEY_ID = "prod";
+    env.APNS_PRIVATE_KEY = await key();
+    expect((await run(registration)).status).toBe(200);
+    expect((await run({ ...registration, token: "cd".repeat(32), sandbox: true })).status).toBe(200);
+    await run({ op: "issue" });
+    const [{ code }] = Array.from(db.exec("SELECT code FROM codes"));
+    verify.mockResolvedValue({ sub: "guest", firebase: { sign_in_provider: "apple.com" } });
+    await run(profile);
+    expect((await run({ op: "request", code: String(code) })).status).toBe(200);
+    await Promise.all(background);
+    expect(apns).toHaveBeenCalledTimes(2);
+    const sent = apns.mock.calls.map(([url, request]) => {
+      const headers = new Headers(request?.headers);
+      const header = headers.get("authorization")!.split(" ")[1].split(".")[0];
+      expect(headers.get("apns-topic")).toBe("app.meetspan.ios");
+      expect(JSON.parse(String(request?.body))).toEqual({ aps: { alert: "收到联系人申请", sound: "default" } });
+      return [new URL(String(url)).host, JSON.parse(atob(header)).kid];
+    });
+    expect(sent).toContainEqual(["api.push.apple.com", "prod"]);
+    expect(sent).toContainEqual(["api.sandbox.push.apple.com", "dev"]);
+  });
 
   it("checks SQLite, ignores commands sent to status and fails closed on missing tables", async () => {
     const { db, post } = service();

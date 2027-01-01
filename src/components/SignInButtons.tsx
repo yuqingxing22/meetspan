@@ -25,7 +25,7 @@ export default function SignInButtons({ onDone }: { onDone?: () => void }) {
     } catch (e) {
       const code = (e as { code?: string }).code ?? "";
       if (!QUIET.has(code)) setError(t("Sign-in didn't finish. Please try again."));
-      console.warn("sign-in failed", code, e);
+      if (!QUIET.has(code)) console.warn("sign-in failed", code);
     } finally {
       setBusy("");
     }

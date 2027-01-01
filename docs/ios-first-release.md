@@ -60,7 +60,8 @@
 - 在 `mailer` 目录运行 `npx wrangler whoami` 确认目标账号，使用 `npx wrangler secret list` 核对原邮件与 Firebase 服务账号配置。确认后运行 `npx wrangler deploy --dry-run` 和 `npx wrangler deploy`。首次部署使用 `v1` 迁移创建 SQLite Durable Object。回滚客户端时保留绑定和迁移历史，避免删除线上数据。
 - 所有私密请求由 Worker 校验 Firebase ID 令牌。仅允许 Apple 和 Google 账号。客户端先通过 `POST /coordination/status` 检查服务，再向 `POST /coordination` 提交操作。上线后用 `https://meetspan.app` 和 `capacitor://localhost` 两个来源验证未登录访问应得到 401。站内同步在前台每 45 秒及回到前台、恢复联网和手动刷新时进行。
 - 私密排期首发支持具体日期、每场最多 20 位受邀人、最多 1500 个候选开始时间和 30、60、90、120 分钟时长。重复周会可使用链接排期。每个账号在设备上保存一份未发送的邀请草稿。投票草稿按排期和轮次隔离。稍后处理会在本机将待办暂时隐藏一小时。
-- 在 Worker 的私密配置中用 `npx wrangler secret put` 分别写入 `APNS_TEAM_ID`、`APNS_KEY_ID` 和 `APNS_PRIVATE_KEY`。私钥使用完整的 p8 PEM 格式。任何私钥和访问令牌都不得进入源码或客户端。未配置推送时保留站内通知。
+- 为 `app.meetspan.ios` 分别配置沙盒和生产环境的专用 APNs 密钥。在 Worker 中用 `npx wrangler secret put` 写入共用的 `APNS_TEAM_ID`、生产环境的 `APNS_KEY_ID` 和 `APNS_PRIVATE_KEY`，以及沙盒的 `APNS_SANDBOX_KEY_ID` 和 `APNS_SANDBOX_PRIVATE_KEY`。私钥使用完整的 p8 PEM 格式。任何私钥和访问令牌都不得进入源码或客户端。
+- 开发版查询 `POST /coordination/status?sandbox=1`，TestFlight 和正式版查询 `POST /coordination/status`。返回的 `push` 表示对应环境的配置是否齐全。用真机接收测试邀请以确认投递。缺少配置时保留站内通知。
 - 用同样方式设置审核人员的 Firebase UID 为 `MODERATOR_UID`。人工审核工具调用 `POST /moderation`，从允许的来源发送审核员的 Firebase Bearer 令牌和 JSON。操作 `{"action":"list"}` 获取待审核账号、名称、次数和最近举报时间。核实后以 `peer` 指定该账号的 UID，使用 `dismiss` 清除举报、`suspend` 暂停访问，或 `restore` 解除暂停。每天检查举报和支持邮箱。未配置审核员时该接口拒绝访问。
 - 每日清理过期申请和邀请码、90 天前的举报以及 365 天没有活动的受邀排期。删除账号时清理个人资料、设备令牌、联系人、申请、举报、发起的会议和自己的回复。正式启用前检查隐私说明、审核流程和留存周期。
 - `public/ios-release.json` 是线上检查入口。首发前保持 `published` 为 false。确认商品页实际可下载后，填写数字 `appId`、已验证的 StoreKit 三字母地区码数组 `storefronts`、最新版本 `version`、新邀请的最低兼容版本 `minimumForInvites` 以及中英文说明，再发布配置。普通更新不要提升最低版本。自动检查缓存有效期为 24 小时，手动检查绕过缓存。开发版和 TestFlight 不显示商店升级提示。

@@ -6,9 +6,17 @@ export interface PushSettings {
   APNS_TEAM_ID?: string;
   APNS_KEY_ID?: string;
   APNS_PRIVATE_KEY?: string;
+  APNS_SANDBOX_KEY_ID?: string;
+  APNS_SANDBOX_PRIVATE_KEY?: string;
 }
-export function pushReady(env: PushSettings) {
-  return !!(env.APNS_TEAM_ID && env.APNS_KEY_ID && env.APNS_PRIVATE_KEY);
+function credentials(env: PushSettings, sandbox: boolean) {
+  const team = env.APNS_TEAM_ID;
+  const kid = sandbox ? env.APNS_SANDBOX_KEY_ID : env.APNS_KEY_ID;
+  const pem = sandbox ? env.APNS_SANDBOX_PRIVATE_KEY : env.APNS_PRIVATE_KEY;
+  return team && kid && pem ? { team, kid, pem } : null;
+}
+export function pushReady(env: PushSettings, sandbox: boolean) {
+  return !!credentials(env, sandbox);
 }
 export function quiet(d: Device, now: number) {
   const h = +new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: d.zone }).format(now);
@@ -22,11 +30,14 @@ const encode = (bytes: Uint8Array) =>
     .replace(/\//g, "_")
     .replace(/=+$/, "");
 const jwtPart = (value: object) => encode(new TextEncoder().encode(JSON.stringify(value)));
-let cached: { value: string; until: number; kid: string } | undefined;
-async function bearer(env: PushSettings) {
-  const kid = env.APNS_KEY_ID!;
-  if (cached?.kid === kid && cached.until > Date.now()) return cached.value;
-  const der = env.APNS_PRIVATE_KEY!.replace(/\\n|-----[^-]+-----|\s/g, "");
+const tokens = new Map<boolean, { value: string; until: number; kid: string; team: string }>();
+async function bearer(env: PushSettings, sandbox: boolean) {
+  const config = credentials(env, sandbox);
+  if (!config) return null;
+  const { team, kid, pem } = config;
+  const cached = tokens.get(sandbox);
+  if (cached?.kid === kid && cached.team === team && cached.until > Date.now()) return cached.value;
+  const der = pem.replace(/\\n|-----[^-]+-----|\s/g, "");
   const key = await crypto.subtle.importKey(
     "pkcs8",
     Uint8Array.from(atob(der), (c) => c.charCodeAt(0)),
@@ -35,10 +46,11 @@ async function bearer(env: PushSettings) {
     ["sign"],
   );
   const raw =
-    jwtPart({ alg: "ES256", kid }) + "." + jwtPart({ iss: env.APNS_TEAM_ID, iat: Math.floor(Date.now() / 1000) });
+    jwtPart({ alg: "ES256", kid }) + "." + jwtPart({ iss: team, iat: Math.floor(Date.now() / 1000) });
   const sig = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, new TextEncoder().encode(raw));
-  cached = { value: raw + "." + encode(new Uint8Array(sig)), until: Date.now() + 45 * 60000, kid };
-  return cached.value;
+  const value = raw + "." + encode(new Uint8Array(sig));
+  tokens.set(sandbox, { value, until: Date.now() + 45 * 60000, kid, team });
+  return value;
 }
 const messages = {
   invite: ["收到新的排期邀请", "New scheduling invitation"],
@@ -65,12 +77,13 @@ export class CoordinationRoom {
     this.service = new Coordination(db);
   }
   private async notify(deliveries: Delivery[]) {
-    const auth = await bearer(this.env);
     for (const { recipient, kind } of deliveries) {
       for (const d of this.service.devices(recipient)) {
         if (quiet(d, Date.now())) continue;
         const origin = d.sandbox ? "https://api.sandbox.push.apple.com" : "https://api.push.apple.com";
         try {
+          const auth = await bearer(this.env, !!d.sandbox);
+          if (!auth) continue;
           const response = await fetch(origin + "/3/device/" + d.token, {
             method: "POST",
             headers: {
@@ -126,9 +139,9 @@ export class CoordinationRoom {
           this.service.query("DELETE FROM deleted WHERE owner=? AND untilMs=?", peer, Number.MAX_SAFE_INTEGER);
         this.service.query("DELETE FROM reports WHERE peer=?", peer);
       } else if (path === "/command") {
-        if (cmd?.op === "register" && !pushReady(this.env)) throw new Rule("unavailable");
+        if (cmd?.op === "register" && !pushReady(this.env, cmd.sandbox)) throw new Rule("unavailable");
         const { result, deliveries } = this.service.run(uid, cmd);
-        if (deliveries.length && pushReady(this.env))
+        if (deliveries.length && (pushReady(this.env, true) || pushReady(this.env, false)))
           this.state.waitUntil(this.notify(deliveries).catch(() => console.warn("Push unavailable")));
         return Response.json(result);
       } else throw new Rule("invalid");
