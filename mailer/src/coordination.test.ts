@@ -1,9 +1,11 @@
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import { createRequire } from "node:module";
 const { DatabaseSync } = createRequire(import.meta.url)("node:sqlite") as typeof import("node:sqlite");
 import { Coordination, initialize, type Database } from "./coordination";
 import type { Command } from "../../src/lib/socialTypes";
 import { quiet } from "./room";
+import worker, { CoordinationRoom, type Env } from "./index";
+import * as google from "./google";
 
 const day = 86400000,
   now = Date.UTC(2027, 1, 1);
@@ -27,7 +29,7 @@ const create: Command = {
   deadline: 0,
   key: "idempotent-new-1",
 };
-function fixture() {
+function memoryDB() {
   const conn = new DatabaseSync(":memory:");
   const db: Database = {
     exec(sql, ...args) {
@@ -49,6 +51,10 @@ function fixture() {
       }
     },
   };
+  return db;
+}
+function fixture() {
+  const db = memoryDB();
   initialize(db);
   const s = new Coordination(db);
   const run = (uid: string, cmd: Command, at = now) => s.run(uid, cmd, at).result;
@@ -171,5 +177,80 @@ describe("invitation service", () => {
       "closed",
     );
     expect(() => run("a", { op: "confirm", id, revision: 1, start: now + day }, now + day)).toThrow("times");
+  });
+});
+
+describe("private invitation HTTP service", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  function service() {
+    const db = memoryDB();
+    const web = "https://meetspan.app";
+    const env = {
+      ALLOWED_ORIGINS: web + ",capacitor://localhost",
+      FIREBASE_PROJECT_ID: "test",
+    } as Env;
+    const storage = { sql: db, transactionSync: db.transactionSync };
+    const room = new CoordinationRoom({ storage } as unknown as DurableObjectState, env);
+    const send = vi.fn((url: string, init: RequestInit) => room.fetch(new Request(url, init)));
+    env.COORDINATION = {
+      idFromName: () => "local",
+      get: () => ({ fetch: send }),
+    } as unknown as Env["COORDINATION"];
+    function post(path: string, body: unknown, origin = web) {
+      const req = new Request("https://mail-api.meetspan.app/" + path, {
+        method: "POST",
+        headers: { origin, authorization: "Bearer fixture" },
+        body: JSON.stringify(body),
+      });
+      return worker.fetch(req, env);
+    }
+    return { db, post, send };
+  }
+
+  it("checks SQLite, ignores commands sent to status and fails closed on missing tables", async () => {
+    const { db, post } = service();
+    const status = () => post("coordination/status", profile, "capacitor://localhost");
+    const res = await status();
+    expect(res.headers.get("access-control-allow-origin")).toBe("capacitor://localhost");
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(await res.json()).toEqual({ ready: true, push: false });
+    expect(Array.from(db.exec("SELECT id FROM people"))).toHaveLength(0);
+    db.exec("DROP TABLE members");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const unavailable = await status();
+    expect(unavailable.status).toBe(503);
+    expect(await unavailable.json()).toEqual({ ready: false, push: false });
+  });
+
+  it("rejects invalid sessions, anonymous accounts, untrusted origins and non-moderators before storage", async () => {
+    const { post, send } = service();
+    const verify = vi.spyOn(google, "verifyIdToken").mockResolvedValue(null);
+    expect((await post("coordination", profile)).status).toBe(401);
+    verify.mockResolvedValue({ sub: "guest", firebase: { sign_in_provider: "anonymous" } });
+    expect((await post("coordination", profile)).status).toBe(403);
+    verify.mockResolvedValue({ sub: "a", firebase: { sign_in_provider: "apple.com" } });
+    expect((await post("coordination", profile, "https://unknown.test")).status).toBe(403);
+    expect((await post("moderation", { action: "list" })).status).toBe(403);
+    expect((await post("coordination", null)).status).toBe(400);
+    expect((await post("coordination", { ...profile, name: "雪".repeat(11000) })).status).toBe(413);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("binds commands to the verified account and keeps private results out of caches", async () => {
+    const { post } = service();
+    const verify = vi.spyOn(google, "verifyIdToken").mockResolvedValue({
+      sub: "a",
+      email: "a@example.test",
+      email_verified: true,
+      firebase: { sign_in_provider: "google.com" },
+    });
+    expect((await post("coordination", { ...profile, uid: "b" })).status).toBe(200);
+    const me = await post("coordination", { op: "overview" });
+    expect(me.headers.get("cache-control")).toBe("no-store");
+    expect(await me.json()).toMatchObject({ overview: { me: { id: "a", name: profile.name } } });
+    verify.mockResolvedValue({ sub: "b", firebase: { sign_in_provider: "apple.com" } });
+    const other = await post("coordination", { op: "overview", uid: "a" });
+    expect(await other.json()).toMatchObject({ overview: { me: null } });
   });
 });

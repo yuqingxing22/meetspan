@@ -52,7 +52,7 @@ function cors(req: Request, env: Env): Record<string, string> {
 function json(req: Request, env: Env, status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { "content-type": "application/json", ...cors(req, env) },
+    headers: { "content-type": "application/json", "cache-control": "no-store", ...cors(req, env) },
   });
 }
 
@@ -219,15 +219,62 @@ async function deletePoll(
   return json(req, env, 200, { deleted: true });
 }
 
-/**
- * Delete the caller's own account and everything tied to it. The proof is the
- * signed-in session itself: only the account's owner holds its ID token.
- */
-function room(env: Env, path: string, uid = "", cmd: unknown = null) {
-  return env.COORDINATION.get(env.COORDINATION.idFromName("meetspan-v1")).fetch("https://internal/"+path,
-    { method:"POST", body:JSON.stringify({uid,cmd}) });
+function room(env: Env, path: "ready" | "command" | "moderation" | "cleanup" | "purge", uid = "", cmd: unknown = null) {
+  const stub = env.COORDINATION.get(env.COORDINATION.idFromName("meetspan-v1"));
+  return stub.fetch("https://internal/" + path, { method: "POST", body: JSON.stringify({ uid, cmd }) });
 }
 
+async function coordinationStatus(req: Request, env: Env) {
+  try {
+    const check = await room(env, "ready");
+    if (check.status === 204) return json(req, env, 200, { ready: true, push: pushReady(env) });
+  } catch {
+    // An unavailable binding or failed SQLite initialization must not enable invitations.
+    console.warn("Coordination unavailable");
+  }
+  return json(req, env, 503, { ready: false, push: false });
+}
+
+async function coordinationRequest(req: Request, env: Env, claims: IdTokenClaims, moderation: boolean) {
+  if (!isGoogle(claims) && claims.firebase?.sign_in_provider !== "apple.com")
+    return json(req, env, 403, { error: "login" });
+  if (moderation && claims.sub !== env.MODERATOR_UID) return json(req, env, 403, { error: "denied" });
+
+  // Bound memory even for streamed requests without a Content-Length.
+  const reader = req.body?.getReader();
+  if (!reader) return json(req, env, 400, { error: "invalid" });
+  const decoder = new TextDecoder();
+  let size = 0, raw = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > 30000) {
+      void reader.cancel().catch(() => {});
+      return json(req, env, 413, { error: "invalid" });
+    }
+    raw += decoder.decode(value, { stream: true });
+  }
+  let cmd: unknown;
+  try {
+    cmd = JSON.parse(raw + decoder.decode());
+  } catch {
+    return json(req, env, 400, { error: "invalid" });
+  }
+  if (!cmd || typeof cmd !== "object" || Array.isArray(cmd)) return json(req, env, 400, { error: "invalid" });
+  try {
+    const result = await room(env, moderation ? "moderation" : "command", claims.sub, cmd);
+    return new Response(result.body, {
+      status: result.status,
+      headers: { "content-type": "application/json", "cache-control": "no-store", ...cors(req, env) },
+    });
+  } catch {
+    console.warn("Coordination unavailable");
+    return json(req, env, 503, { error: "unavailable" });
+  }
+}
+
+/** Only the caller's own signed-in account can be deleted. */
 async function deleteMyAccount(req: Request, env: Env, claims: IdTokenClaims, body: { pollIds?: unknown }) {
   const known = Array.isArray(body.pollIds) ? body.pollIds.filter((x): x is string => typeof x === "string") : [];
   const token = await accessToken(env.FIREBASE_SERVICE_ACCOUNT);
@@ -289,21 +336,13 @@ export default {
     }
     // Error reports come before sign-in (the page may have crashed before it).
     if (path === "/report") return await report(req, env);
-    if (path === "/coordination/status") return json(req, env, 200, {ready:!!env.COORDINATION, push:pushReady(env)});
+    if (path === "/coordination/status") return coordinationStatus(req, env);
     const claims = await authed(req, env);
     if (!claims) return json(req, env, 401, { error: "sign-in required" });
 
     try {
-      if (path==="/coordination" || path==="/moderation") {
-        if (!isGoogle(claims) && claims.firebase?.sign_in_provider!=="apple.com") return json(req,env,403,{error:"login"});
-        if (path==="/moderation" && claims.sub!==env.MODERATOR_UID) return json(req,env,403,{error:"denied"});
-        const raw=await req.text();
-        if (raw.length>30000) return json(req,env,413,{error:"invalid"});
-        let cmd:unknown;
-        try { cmd=JSON.parse(raw); } catch { return json(req,env,400,{error:"invalid"}); }
-        const result=await room(env,path==="/moderation"?"moderation":"command",claims.sub,cmd);
-        return new Response(result.body,{status:result.status,headers:{"content-type":"application/json","cache-control":"no-store",...cors(req,env)}});
-      }
+      if (path === "/coordination" || path === "/moderation")
+        return await coordinationRequest(req, env, claims, path === "/moderation");
       const body = (await req.json().catch(() => ({}))) as Record<string, never>;
       if (path === "/welcome") return await welcome(req, env, claims, body);
       if (path === "/invite") return await invite(req, env, claims, body);

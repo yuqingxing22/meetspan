@@ -94,8 +94,14 @@ export class CoordinationRoom {
   }
   async fetch(req: Request) {
     const path = new URL(req.url).pathname;
-    const { uid, cmd } = (await req.json()) as { uid: string; cmd: Command };
     try {
+      if (path === "/ready") {
+        // Check the schema without scanning records or returning any account information.
+        this.service.query(`SELECT p.id,c.peer,r.sender,k.expires,m.revision,v.status
+          FROM people p,contacts c,requests r,codes k,meetings m,members v LIMIT 0`);
+        return new Response(null, { status: 204 });
+      }
+      const { uid, cmd } = (await req.json()) as { uid: string; cmd: Command };
       if (path === "/purge") this.service.purge(uid, Date.now());
       else if (path === "/cleanup") this.service.cleanup(Date.now());
       else if (path === "/moderation") {
@@ -119,13 +125,13 @@ export class CoordinationRoom {
         if (action === "restore")
           this.service.query("DELETE FROM deleted WHERE owner=? AND untilMs=?", peer, Number.MAX_SAFE_INTEGER);
         this.service.query("DELETE FROM reports WHERE peer=?", peer);
-      } else {
+      } else if (path === "/command") {
         if (cmd?.op === "register" && !pushReady(this.env)) throw new Rule("unavailable");
         const { result, deliveries } = this.service.run(uid, cmd);
         if (deliveries.length && pushReady(this.env))
           this.state.waitUntil(this.notify(deliveries).catch(() => console.warn("Push unavailable")));
         return Response.json(result);
-      }
+      } else throw new Rule("invalid");
       return Response.json({ ok: true });
     } catch (e) {
       if (e instanceof Rule)
