@@ -6,6 +6,8 @@ describe("error reporting", () => {
     expect(pagePath("#/o/k7q2m9?k=secret&view=times")).toBe("#/o/:id");
     expect(pagePath("#/p/k7q2m9")).toBe("#/p/:id");
     expect(pagePath("#/privacy")).toBe("#/privacy");
+    expect(pagePath("#/private/secret")).toBe("#/private/:id");
+    expect(pagePath("#/contacts?code=secret")).toBe("#/contacts");
     expect(pagePath("")).toBe("#/");
   });
 

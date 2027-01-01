@@ -1,0 +1,9 @@
+{
+  "published": false,
+  "version": "1.0",
+  "minimumForInvites": "1.0",
+  "appId": "",
+  "storefronts": [],
+  "zh": "首次发布。跨时区选择会议时间，分享排期并将确认的时间加入日历。",
+  "en": "First release. Plan across time zones, share polls and add confirmed times to your calendar."
+}

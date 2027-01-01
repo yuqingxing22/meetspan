@@ -39,3 +39,11 @@ it("never drops a parent when child pagination has not finished", async () => {
   await expect(deletePollAndChildren("demo", "access", "a")).rejects.toThrow("another pass");
   expect(deleteDocPath).not.toHaveBeenCalledWith("demo", "access", "polls/a");
 });
+
+it("keeps Auth available for a retry if private invitations could not be removed",async()=>{
+  const cleanup=vi.fn().mockRejectedValueOnce(new Error("private service offline")).mockResolvedValueOnce(undefined);
+  await expect(deleteAccount("demo","access","user",[],cleanup)).rejects.toThrow("private service offline");
+  expect(deleteAuthUser).not.toHaveBeenCalled();
+  await deleteAccount("demo","access","user",[],cleanup);
+  expect(deleteAuthUser).toHaveBeenCalledOnce();
+});

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { t } from "../lib/i18n";
+import { say } from "../lib/social";
 import Instruction from "./Instruction";
 
 interface Step {
@@ -104,6 +105,13 @@ export default function Tour({ onClose }: { onClose: () => void }) {
   }, []);
   const [i, setI] = useState(0);
   const step = steps[i];
+  const privateMode = !!document.querySelector('[data-private-poll="yes"]');
+  const privateText: Record<string,string> = {
+    basics: say("选择已确认的联系人。对方会看到你的联系人名称和会议标题。","Choose your contacts. They will see your contact name and meeting title."),
+    days: say("选择这次会议的候选日期。","Choose possible dates for this meeting."),
+    create: say("核对受邀人数和时段后发送。对方将在通知中收到邀请。","Check guests and times, then send the invitation to their notifications."),
+    polls: say("首页可以查看待处理、我发起的和已确认的排期。","Find pending, hosted and confirmed polls on the home page."),
+  };
   const spotRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
   const popRef = useRef<HTMLDivElement>(null);
@@ -272,8 +280,8 @@ export default function Tour({ onClose }: { onClose: () => void }) {
           <div className="tour-count">
             {t("Step {n} of {total}", { n: i + 1, total: steps.length })}
           </div>
-          <h2 className="tour-title" aria-live="polite">{t(step.title)}</h2>
-          <p className="tour-body"><Instruction>{t(step.body)}</Instruction></p>
+          <h2 className="tour-title" aria-live="polite">{privateMode && step.target==="create"?say("发送邀请","Send invitations"):t(step.title)}</h2>
+          <p className="tour-body"><Instruction>{privateMode && privateText[step.target] || t(step.body)}</Instruction></p>
           <div className="tour-dots" aria-hidden="true">
             {steps.map((s, k) => (
               <span key={s.target} className={k === i ? "on" : ""} />

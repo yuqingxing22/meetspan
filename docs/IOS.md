@@ -8,7 +8,7 @@ The app is the same React app as the website, built into `dist/` and wrapped wit
 - Share sheet (`@capacitor/share`), haptics (`@capacitor/haptics`), status bar, keyboard and splash screen plugins.
 - “Add to Calendar”: MeetSpan's own small plugin in `ios/App/App/CapacitorView.swift`. It opens the system new-event sheet (EventKitUI). On iOS 17 and later that needs no calendar permission.
 - Links: the app registers the `meetspan://` scheme (`meetspan://p/<pollId>`). Invite links people share always point at `https://meetspan.app/`, so guests never need the app.
-- Sign-in: `MeetSpanAuthPlugin` in the same Swift file. Sign in with Apple uses AuthenticationServices; Google uses the system sign-in sheet (`ASWebAuthenticationSession`, authorization code with PKCE). Each returns an ID token, and the web code signs in to Firebase with it (`signInWithCredential`). No Google or Firebase SDK is bundled. Both buttons are off until `VITE_APP_SIGNIN=1` (see “Sign-in” below).
+- Sign-in: `MeetSpanAuthPlugin` in the same Swift file. Sign in with Apple uses AuthenticationServices; Google uses the system sign-in sheet (`ASWebAuthenticationSession`, authorization code with PKCE). Each returns an ID token, and the web code signs in to Firebase with it (`signInWithCredential`). No Google or Firebase SDK is bundled. Apple requires `VITE_APP_SIGNIN=1`. Google additionally requires the iOS client ID.
 - Account deletion (App Review guideline 5.1.1(v)): Settings → Account → Delete account calls the mailer Worker's `/delete-account`, which removes the user's polls, replies, schedule, settings and the Firebase Auth user. For Apple accounts the app first asks Apple to revoke its sign-in (`revokeAccessToken`).
 - Web-only: Google Calendar import and “Create in Google Calendar” need Google's browser popup. `canUseGooglePopups` in `native.ts` hides them in the app.
 
@@ -18,7 +18,7 @@ The app is the same React app as the website, built into `dist/` and wrapped wit
 2. The mailer Worker must accept the app's origin: `capacitor://localhost` is already added to `ALLOWED_ORIGINS` in `mailer/wrangler.toml`; deploy the Worker once for it to take effect. Until then, deleting a poll and error reports don't work inside the app.
 3. In Xcode, pick your team under App → Signing & Capabilities.
 
-## Sign-in (optional, off by default)
+## Sign-in for private polls
 
 App Review requires Sign in with Apple wherever Google sign-in is offered, and in-app account deletion wherever accounts exist; both are built. To switch sign-in on:
 
@@ -27,6 +27,10 @@ App Review requires Sign in with Apple wherever Google sign-in is offered, and i
 3. Firestore → Indexes → Single field → add an exemption for collection group `participants`, field `ownerUid`, scope “Collection group”, ascending. Account deletion uses it to find replies across devices. If the index is unavailable, the account stays active so the user can retry.
 4. Xcode → App → Signing & Capabilities: the “Sign in with Apple” capability is already declared in `App/App.entitlements`; pick your team so Xcode adds it to the App ID.
 5. In `.env.ios` set `VITE_APP_SIGNIN=1` and `VITE_GOOGLE_IOS_CLIENT_ID=<CLIENT_ID>`, then `npm run ios:sync`.
+
+## Push and private invitations
+
+The app declares the Sign in with Apple and Push Notifications entitlements. Enable both capabilities for the app ID and refresh provisioning before signing. Debug registers with the APNs sandbox. TestFlight and App Store use production. See [service configuration](ios-first-release.md) for the Worker and the update policy. Test sign-in, revocation, account deletion, and notification delivery with real devices and test accounts before release.
 
 ## Everyday commands
 
@@ -44,4 +48,6 @@ After any change to the web code, run `npm run ios:sync` before archiving, or th
 
 ## Releasing
 
-Bump `MARKETING_VERSION` (and `CURRENT_PROJECT_VERSION` for each upload) in Xcode, run `npm run ios:sync`, then Product → Archive → Distribute App → App Store Connect.
+The first public App Store release of MeetSpan is **1.0**. Keep `MARKETING_VERSION` at `1.0` throughout development, simulator testing and TestFlight for this release. Web deployments do not advance the iOS version. Increment `CURRENT_PROJECT_VERSION` for each new upload, keeping the build number of the candidate selected for release. After 1.0 ships, use 1.0.1 for a patch or 1.1 for a feature release.
+
+Before archiving, run `npm run ios:sync`, then Product → Archive → Distribute App → App Store Connect. See the [first release and update design](ios-first-release.md) for the release checklist and required service configuration.

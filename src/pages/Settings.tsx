@@ -25,6 +25,8 @@ import { isFirebaseConfigured, signInWithGoogle } from "../firebase";
 import { t, useLang } from "../lib/i18n";
 import { canSignIn, isNative } from "../lib/native";
 import AccountCard from "../components/AccountCard";
+import { Release } from "../components/Release";
+import { PersonalSettings } from "../components/PersonalSettings";
 
 type Tab = "prefs" | "schedule" | "templates" | "polls";
 
@@ -117,6 +119,7 @@ function Preferences() {
   return (
     <div className="settings-stack">
       <AccountCard />
+      <PersonalSettings />
       <section className="card settings-card">
         <h2>{t("About you")}</h2>
         <Row
@@ -343,6 +346,7 @@ function Preferences() {
 
       <section className="card settings-card">
         <h2>{t("About")}</h2>
+        <Release />
         <nav className="about-links" aria-label={t("About")}>
           <Link to="/faq">
             {t("FAQ")} <Icon name="chevronRight" size={16} />

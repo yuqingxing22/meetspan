@@ -8,7 +8,7 @@ const sent = new Set<string>();
 
 /** "#/o/:id" from "#/o/k7q2m9?k=…": the page, without ids or keys. */
 export function pagePath(hash: string): string {
-  return (hash || "#/").replace(/\?.*$/, "").replace(/(#\/[op]\/)[^/]+/, "$1:id");
+  return (hash || "#/").replace(/\?.*$/, "").replace(/(#\/(?:[op]|private)\/)[^/]+/, "$1:id");
 }
 
 /**

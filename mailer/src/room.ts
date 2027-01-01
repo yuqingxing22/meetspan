@@ -1,0 +1,137 @@
+import { Coordination, initialize, Rule, type Database } from "./coordination";
+import type { Env } from "./index";
+import type { Command, Device, Delivery } from "../../src/lib/socialTypes";
+
+export interface PushSettings {
+  APNS_TEAM_ID?: string;
+  APNS_KEY_ID?: string;
+  APNS_PRIVATE_KEY?: string;
+}
+export function pushReady(env: PushSettings) {
+  return !!(env.APNS_TEAM_ID && env.APNS_KEY_ID && env.APNS_PRIVATE_KEY);
+}
+export function quiet(d: Device, now: number) {
+  const h = +new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: d.zone }).format(now);
+  return d.quietStart < d.quietEnd
+    ? h >= d.quietStart && h < d.quietEnd
+    : d.quietStart > d.quietEnd && (h >= d.quietStart || h < d.quietEnd);
+}
+const encode = (bytes: Uint8Array) =>
+  btoa(String.fromCharCode(...bytes))
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
+const jwtPart = (value: object) => encode(new TextEncoder().encode(JSON.stringify(value)));
+let cached: { value: string; until: number; kid: string } | undefined;
+async function bearer(env: PushSettings) {
+  const kid = env.APNS_KEY_ID!;
+  if (cached?.kid === kid && cached.until > Date.now()) return cached.value;
+  const der = env.APNS_PRIVATE_KEY!.replace(/\\n|-----[^-]+-----|\s/g, "");
+  const key = await crypto.subtle.importKey(
+    "pkcs8",
+    Uint8Array.from(atob(der), (c) => c.charCodeAt(0)),
+    { name: "ECDSA", namedCurve: "P-256" },
+    false,
+    ["sign"],
+  );
+  const raw =
+    jwtPart({ alg: "ES256", kid }) + "." + jwtPart({ iss: env.APNS_TEAM_ID, iat: Math.floor(Date.now() / 1000) });
+  const sig = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, new TextEncoder().encode(raw));
+  cached = { value: raw + "." + encode(new Uint8Array(sig)), until: Date.now() + 45 * 60000, kid };
+  return cached.value;
+}
+const messages = {
+  invite: ["收到新的排期邀请", "New scheduling invitation"],
+  confirmed: ["排期时间已确认", "Meeting time confirmed"],
+  cancelled: ["一场排期已取消", "Meeting cancelled"],
+  reopen: ["一场排期正在重新征集时间", "New time options available"],
+  remind: ["有一场排期等你选择时间", "A meeting needs your reply"],
+  request: ["收到联系人申请", "New contact request"],
+};
+
+// Only the worker binding can call this object. A single SQL transaction
+// covers code redemption, both contact lists and both sides of a meeting.
+export class CoordinationRoom {
+  private service: Coordination;
+  constructor(
+    private state: DurableObjectState,
+    private env: Env,
+  ) {
+    const db: Database = {
+      exec: (sql, ...args) => state.storage.sql.exec(sql, ...args),
+      transactionSync: (run) => state.storage.transactionSync(run),
+    };
+    initialize(db);
+    this.service = new Coordination(db);
+  }
+  private async notify(deliveries: Delivery[]) {
+    const auth = await bearer(this.env);
+    for (const { recipient, kind } of deliveries) {
+      for (const d of this.service.devices(recipient)) {
+        if (quiet(d, Date.now())) continue;
+        const origin = d.sandbox ? "https://api.sandbox.push.apple.com" : "https://api.push.apple.com";
+        try {
+          const response = await fetch(origin + "/3/device/" + d.token, {
+            method: "POST",
+            headers: {
+              authorization: "bearer " + auth,
+              "apns-topic": "app.meetspan.ios",
+              "apns-push-type": "alert",
+              "apns-expiration": "0",
+              "content-type": "application/json",
+            },
+            body: JSON.stringify({ aps: { alert: messages[kind][d.lang === "zh" ? 0 : 1], sound: "default" } }),
+          });
+          if (response.status === 410)
+            this.service.query("DELETE FROM devices WHERE token=? AND owner=?", d.token, recipient);
+          if (!response.ok) console.warn("APNs rejected notification", response.status);
+          await response.body?.cancel();
+        } catch {
+          console.warn("Push unavailable");
+        }
+      }
+    }
+  }
+  async fetch(req: Request) {
+    const path = new URL(req.url).pathname;
+    const { uid, cmd } = (await req.json()) as { uid: string; cmd: Command };
+    try {
+      if (path === "/purge") this.service.purge(uid, Date.now());
+      else if (path === "/cleanup") this.service.cleanup(Date.now());
+      else if (path === "/moderation") {
+        const { action, peer } = cmd as unknown as { action: string; peer: string };
+        if (action === "list")
+          return Response.json(
+            this.service.query(`SELECT r.peer,p.name,count(*) reports,max(r.created) latest
+          FROM reports r JOIN people p ON p.id=r.peer GROUP BY r.peer ORDER BY latest DESC LIMIT 100`),
+          );
+        if (typeof peer !== "string" || !["dismiss", "suspend", "restore"].includes(action))
+          throw new Rule("invalid");
+        if (action === "suspend" && this.service.query("SELECT 1 FROM reports WHERE peer=?", peer).length) {
+          this.service.query(
+            "INSERT OR REPLACE INTO deleted(owner,untilMs) VALUES(?,?)",
+            peer,
+            Number.MAX_SAFE_INTEGER,
+          );
+          this.service.query("DELETE FROM devices WHERE owner=?", peer);
+          this.service.query("DELETE FROM codes WHERE owner=?", peer);
+        }
+        if (action === "restore")
+          this.service.query("DELETE FROM deleted WHERE owner=? AND untilMs=?", peer, Number.MAX_SAFE_INTEGER);
+        this.service.query("DELETE FROM reports WHERE peer=?", peer);
+      } else {
+        if (cmd?.op === "register" && !pushReady(this.env)) throw new Rule("unavailable");
+        const { result, deliveries } = this.service.run(uid, cmd);
+        if (deliveries.length && pushReady(this.env))
+          this.state.waitUntil(this.notify(deliveries).catch(() => console.warn("Push unavailable")));
+        return Response.json(result);
+      }
+      return Response.json({ ok: true });
+    } catch (e) {
+      if (e instanceof Rule)
+        return Response.json({ error: e.message }, { status: e.message === "rate" ? 429 : 403 });
+      console.error("Coordination failed", e instanceof Error ? e.name : "unknown");
+      return Response.json({ error: "unavailable" }, { status: 503 });
+    }
+  }
+}

@@ -27,14 +27,14 @@ export const GOOGLE_IOS_CLIENT_ID = text(import.meta.env.VITE_GOOGLE_IOS_CLIENT_
 /**
  * Which sign-in buttons exist here. On the website Google always works, and
  * Apple once its web setup is done (VITE_APPLE_SIGNIN_WEB=1). In the app both
- * are native and switched on together (VITE_APP_SIGNIN=1 in .env.ios) when the
+ * are native. Apple can ship first (VITE_APP_SIGNIN=1 in .env.ios) when the
  * Apple capability and the Firebase providers are in place: Apple's rules
  * want Sign in with Apple next to Google, never Google alone.
  */
 export const signInOptions = {
-  google: isNative ? flag(import.meta.env.VITE_APP_SIGNIN) && GOOGLE_IOS_CLIENT_ID !== "" : true,
+  google: isNative ? flag(import.meta.env.VITE_APP_SIGNIN) && /^[\w-]+\.apps\.googleusercontent\.com$/.test(GOOGLE_IOS_CLIENT_ID) : true,
   apple: isNative
-    ? flag(import.meta.env.VITE_APP_SIGNIN) && GOOGLE_IOS_CLIENT_ID !== ""
+    ? flag(import.meta.env.VITE_APP_SIGNIN)
     : flag(import.meta.env.VITE_APPLE_SIGNIN_WEB),
 };
 export const canSignIn = signInOptions.google || signInOptions.apple;
@@ -71,7 +71,8 @@ export function routeFromUrl(url: string): string | null {
     if (u.hash.startsWith("#/")) return u.hash.slice(1);
     // meetspan://p/abc and https://meetspan.app/p/abc
     const path = u.protocol === "meetspan:" ? `/${u.host}${u.pathname}` : u.pathname;
-    const m = path.match(/^\/(p|o)\/([\w-]+)/);
+    if (path==="/contacts") return path+u.search;
+    const m = path.match(/^\/(p|o|private)\/([\w-]+)/);
     return m ? `/${m[1]}/${m[2]}${u.search}` : null;
   } catch {
     return null;

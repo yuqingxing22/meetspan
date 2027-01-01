@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { getLang, t } from "../lib/i18n";
 
-const UPDATED = "2026-12-18";
+const UPDATED = "2027-01-01";
 const CONTACT = "privacy@meetspan.app";
 
 interface Section {
@@ -17,14 +17,23 @@ const EN: Section[] = [
     ],
   },
   {
+    h: "Contacts and private polls",
+    p: [
+      "Where available, you can sign in and set a name, preset avatar, time zone, meeting length and quiet hours. People exchanging a code see your name and avatar. Only confirmed contacts see a time zone you choose to share. We do not upload your address book.",
+      "Cloudflare stores your account ID, profile, one-use codes, requests, contact lists, private labels, blocks, reports, invitations, meeting links, times and preset replies. Forwarding an invitation gives no access. The organizer sees individual responses. Guests see their own selections and group counts. Only invited accounts and the organizer can open the poll.",
+      "Codes and requests expire after 24 hours. Reports are cleared after review or after 90 days. Inactive private polls are removed after 365 days. You can remove contacts, block or report accounts, and delete your account in Settings. Unsent drafts and reminders are stored locally on this device.",
+      "If you enable notifications, we store the device token and language and use Apple Push Notification service to deliver generic alerts. Meeting titles, links and individual replies stay out of alerts. You can turn off push in Settings.",
+    ],
+  },
+  {
     h: "What we collect",
     p: [
-      "Poll data: the poll’s name, dates and hours, the organizer’s name and time zone, the deadline and list of expected names if the organizer sets them, and a meeting link (for example a Zoom or Google Meet address) if the organizer adds one. Anyone with the poll’s link can see the meeting link once the time is confirmed, so add only a link you’re happy to share with the group.",
-      "Replies: the name or nickname a participant types, their time zone, and the times they mark as free or “if needed”. Anyone with a poll’s link can see these replies.",
+      "Link polls: the poll’s name, dates and hours, the organizer’s name and time zone, the deadline and list of expected names if the organizer sets them, and a meeting link (for example a Zoom or Google Meet address) if the organizer adds one. Anyone with the poll’s link can see the meeting link once the time is confirmed, so add only a link you’re happy to share with the group.",
+      "Link poll replies: the name or nickname a participant types, their time zone, and the times they mark as free or “if needed”. Anyone with a poll’s link can see these replies.",
       "Email addresses (optional): a participant can leave an email address so the organizer can contact them. Only the organizer of that poll can read it.",
       "Signing in (optional): you can sign in with Google or, where MeetSpan offers it, with Apple. From Google we receive your name, email address and profile photo. From Apple we receive your name and an email address; if you choose “Hide My Email”, that is a relay address Apple creates for MeetSpan, not your real one. We use them to show who you’re signed in as, to find your polls on your other devices, and (Google accounts only) to send the emails described below.",
-      "My schedule (optional): the weekly times you save under Settings → My schedule. They’re stored against your account if you’re signed in with Google, or against an anonymous ID in your browser if you’re not.",
-      "Settings (optional): what you choose on the Settings page, which is the name you want to be called, light or dark appearance, theme color, text size, time format, first day of the week, the time zone for new polls, your usual meeting link, your last few custom hours, and any email templates you write. They’re kept in your browser. If you’re signed in with Google, they’re also saved to your account so they work on your other devices. Only you can read them; your templates are used only to draft emails in your own browser.",
+      "My schedule (optional): the weekly times you save under Settings → My schedule. They’re stored against your account if you’re signed in, or against an anonymous ID in your browser if you’re not.",
+      "Settings (optional): what you choose on the Settings page, which is the name you want to be called, light or dark appearance, theme color, text size, time format, first day of the week, the time zone for new polls, your usual meeting link, your last few custom hours, and any email templates you write. They’re kept in your browser. If you’re signed in, they’re also saved to your account so they work on your other devices. Only you can read them; your templates are used only to draft emails in your own browser.",
       "Google Calendar (optional): if you choose to import from Google Calendar, MeetSpan asks Google only for free/busy information (the times you’re busy, not event titles or details). It is used in your browser to pre-fill your availability, and the calendar data itself isn’t stored by us. MeetSpan’s use and transfer of information received from Google APIs to any other app will adhere to the Google API Services User Data Policy, including the Limited Use requirements. We don’t use Google user data for advertising, and we don’t sell it or allow people to read it.",
       "Creating the meeting in Google Calendar (optional, organizers): if you choose “Create the event” after confirming a time, MeetSpan asks Google for permission to manage events on calendars you own. It uses that permission for one thing: to add the meeting you just confirmed to your own calendar, with a Google Meet link if you want one, and with the guests who left an email address as invitees, so that Google sends them the invitation. MeetSpan does not read, change or delete your other events. The request goes straight from your browser to Google; the access is kept in memory only and is gone when you close the page. The Meet link is saved on the poll so your guests can see it. The same Google API Services User Data Policy and Limited Use commitments apply.",
       "Your phone’s calendar (the iPhone and iPad app): “Add to Calendar” opens your device’s own new-event screen, filled in with the meeting time. You decide whether to save it. MeetSpan does not read, copy or upload anything from your calendar.",
@@ -69,13 +78,22 @@ const ZH_SECTIONS: Section[] = [
     p: ["几时见帮助身处不同时区的人找到大家都方便的开会时间。你创建一个排期，把链接发给大家，每个人勾选自己有空的时间。使用它不需要注册账号。"],
   },
   {
+    h: "联系人与受邀排期",
+    p: [
+      "在支持此功能的平台上，登录后可设置称呼、预设头像、时区、会议时长和免打扰时段。交换邀请码时，对方会看到你的称呼和头像。你选择共享的时区只向已确认的联系人显示。我们不上传你的通讯录。",
+      "Cloudflare 保存账号标识、资料、一次性邀请码、联系人申请和列表、私人备注、屏蔽和举报记录，以及邀请、会议链接、时间和固定回复。只有发起人和受邀账号可以打开受邀排期。转发链接不会授予权限。发起人可以查看每个人的回复，受邀人只能查看自己的选择和汇总人数。",
+      "邀请码和申请在 24 小时后失效。举报记录在处理后或满 90 天后清除。连续 365 天没有活动的受邀排期会被清理。你可以移除联系人、屏蔽或举报账号，也可以在设置中删除账号。未发送的草稿和稍后处理的提醒保存在当前设备。",
+      "启用系统通知后，我们会保存设备令牌和语言，通过 Apple 推送通知服务发送简短提示。推送不含会议标题、链接和个人回复。你可以随时在设置里关闭推送。",
+    ],
+  },
+  {
     h: "我们收集什么",
     p: [
-      "排期信息：排期名称、日期和时段、组织者的名字和时区，组织者设置的截止日期和预计参与者名单，以及组织者添加的会议链接（比如 Zoom 或腾讯会议的地址）。时间确定后，任何拿到排期链接的人都能看到会议链接，所以请只添加你愿意分享给大家的链接。",
-      "回复：参与者填写的名字或昵称、所在时区，以及标记为有空或“备选”的时间。任何拿到排期链接的人都能看到这些回复。",
+      "链接排期信息：排期名称、日期和时段、组织者的名字和时区，组织者设置的截止日期和预计参与者名单，以及组织者添加的会议链接（比如 Zoom 或腾讯会议的地址）。时间确定后，任何拿到排期链接的人都能看到会议链接，所以请只添加你愿意分享给大家的链接。",
+      "链接排期的回复：参与者填写的名字或昵称、所在时区，以及标记为有空或“备选”的时间。任何拿到排期链接的人都能看到这些回复。",
       "邮箱（可选）：参与者可以留下邮箱，方便组织者联系。只有该排期的组织者能看到。",
       "登录（可选）：你可以用 Google 登录，在支持 Apple 登录的平台上也可以使用 Apple 账号。从 Google 我们会获得你的姓名、邮箱和头像。从 Apple 我们会获得你的姓名和一个邮箱；如果你选择“隐藏邮件地址”，那是 Apple 为几时见生成的转发地址，不是你的真实邮箱。用途是显示你当前登录的账号、让你在其他设备上找回自己的排期，以及（仅限 Google 账号）发送下面说明的邮件。",
-      "我的常用时间（可选）：你在“设置 → 我的常用时间”里保存的每周时段。如果你用 Google 登录，它与你的账号关联；如果没有登录，它与你浏览器里的匿名 ID 关联。",
+      "我的常用时间（可选）：你在“设置 → 我的常用时间”里保存的每周时段。如果你已登录，它与你的账号关联；如果没有登录，它与你浏览器里的匿名 ID 关联。",
       "设置（可选）：你在“设置”页面里选择的内容，包括你希望的称呼、浅色或深色外观、主题色、字体大小、时间格式、每周从哪天开始、新排期的时区、你常用的会议链接、最近用过的自定义时段，以及你写的邮件模板。它们保存在你的浏览器里；如果你用 Google 登录，也会保存到你的账号，方便在其他设备上使用。只有你自己能读取；邮件模板只用于在你自己的浏览器里起草邮件。",
       "Google 日历（可选）：如果你选择从 Google 日历导入，几时见只向 Google 请求忙闲信息（你什么时候忙，不包括日程标题和内容）。这些信息只在你的浏览器里用来预填你的空闲时间，我们不会保存日历数据本身。几时见对从 Google API 获得的信息的使用和转移，将遵守 Google API Services User Data Policy（Google API 服务用户数据政策），包括其中的 Limited Use（有限使用）要求。我们不会把 Google 用户数据用于广告，不会出售，也不允许他人阅读这些数据。",
       "在 Google 日历里创建会议（可选，仅组织者）：如果你在确定时间后选择“创建日程”，几时见会向 Google 请求管理你自己日历上日程的权限。这个权限只用来做一件事：把你刚确定的会议加到你自己的日历里，按你的选择附上 Google Meet 链接，并把留下邮箱的参与者设为受邀人，由 Google 向他们发送邀请。几时见不会读取、修改或删除你的其他日程。请求由你的浏览器直接发给 Google；访问权限只保存在内存里，关闭页面后即失效。Meet 链接会保存到排期里，方便参与者看到。上面所说的 Google API 服务用户数据政策和有限使用承诺同样适用。",

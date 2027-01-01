@@ -1,4 +1,6 @@
 import { creationNotice } from "../lib/creationNotice";
+import { useSocial,say,reason } from "../lib/social";
+import { Recipients, readDraft, saveDraft } from "../components/Recipients";
 import ConnectionNotice from "../components/ConnectionNotice";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -115,6 +117,37 @@ export default function Create() {
   }, [busy]);
   const [copied, setCopied] = useState<"" | "invite" | "organizer">("");
   const user = useUser();
+  const social=useSocial();
+  const to=params.get("to");
+  const [privatePoll,setPrivate]=useState(!!to);
+  const [recipients,setRecipients]=useState<string[]>(to?[to]:[]);
+  const [duration,setDuration]=useState<number>();
+  const minutes=duration??social.data?.me?.duration??60;
+  const [draftError,setDraftError]=useState("");
+  const nonce=useRef(newAdminToken());
+  const [restored,setRestored]=useState("");
+  const sent=useRef(false);
+  const ready=!!social.data?.me && social.uid===uid && recipients.length>0 &&
+    recipients.every(id=>social.data?.contacts.some(c=>c.id===id));
+  useEffect(()=>{
+    if(!uid || uid!==social.uid || restored===uid || params.get("from") || params.get("tour")) return;
+    const old=readDraft(uid);
+    const sameRecipient=old?.recipients.length===1 && old.recipients[0]===to;
+    if(old && !edited.current && (!to || sameRecipient || !window.confirm(say("要用新邀请覆盖未发送的草稿吗？取消可恢复原草稿。","Replace the unsent draft with a new invitation? Cancel to restore it.")))) {
+      setPrivate(true);setTitle(old.title);setDates(old.dates);setRecipients(old.recipients);
+      setDuration(old.minutes);setStartHour(old.startHour);setEndHour(old.endHour);setPreset("custom");
+      setDeadline(old.deadline);setMeetingLink(old.meetingLink);setDetailsOpen(!!(old.meetingLink||old.deadline));
+      linkTouched.current=true;tzTouched.current=true;setTzState(old.tz);nonce.current=old.key;
+      show(say("已恢复未发送的邀请草稿","Restored unsent invitation"));
+    }
+    setRestored(uid);
+  },[uid,social.uid,restored,to,params,show]);
+  useEffect(()=>{
+    if(privatePoll && uid && uid===restored && !sent.current && !busy && !params.get("tour")) {
+      if(!saveDraft(uid,{key:nonce.current,title,dates,tz,startHour,endHour,deadline,minutes,recipients,meetingLink}))
+        setDraftError(say("设备空间不足，草稿仅保留在当前页面。","Storage unavailable. Keep this screen open."));
+    }
+  },[uid,restored,privatePoll,title,dates,tz,startHour,endHour,deadline,minutes,recipients,meetingLink,busy,params]);
   const [mailState, setMailState] = useState<"idle" | "sending" | "failed" | { to: string }>("idle");
   const [shareOpen, setShareOpen] = useState(false);
   // No name set yet: the one saved on the account (it can arrive a moment
@@ -282,6 +315,7 @@ export default function Create() {
   const endError =
     pickMode === "weekly" ? repeatEndError(repeatEnd, [...resolvedDates].sort()[0]) : "";
   const canCreate =
+    (!privatePoll || (ready && pickMode==="dates")) &&
     isFirebaseConfigured && Boolean(uid) && !badRange && !endError && linkOk && resolvedDates.length > 0 && !busy && !offline;
 
   let createLabel = t("Create poll and get links");
@@ -293,6 +327,7 @@ export default function Create() {
   else if (endError) createLabel = t("Fix the end date to continue");
   else if (!linkOk) createLabel = t("Fix the meeting link to continue");
   else if (isFirebaseConfigured && auth === "loading") createLabel = t("Connecting…");
+  else if(privatePoll) createLabel=ready?say("发送邀请","Send invitation"):say("请选择联系人","Choose contacts");
 
   const city = useMemo(() => tzInfo(tz).city, [tz, lang]);
   const summary = created ?? { dayCount, pickMode, startHour, endHour };
@@ -324,6 +359,16 @@ export default function Create() {
     try {
       const slots = buildSlots(resolvedDates, { startHour, endHour }, GRANULARITY_MIN, tz);
       if (!slots.length) { show(t("No times exist during those hours on the selected dates. Choose different hours.")); return; }
+      if(privatePoll) {
+        const all=new Set(slots);
+        const options=slots.filter(t=>t>Date.now() && Array.from({length:minutes/30},(_,i)=>t+i*1800000).every(x=>all.has(x)));
+        const result=await social.run({op:"create",key:nonce.current,recipients,options,minutes,
+          title:title.trim()||t("Untitled poll"),link:meetingLink.trim(),
+          deadline:deadline?DateTime.fromISO(deadline,{zone:tz}).endOf("day").toMillis():0});
+        if (currentUid()!==uid || !result.id) return;
+        sent.current=true;saveDraft(uid);success();nav("/private/"+result.id,{replace:true});
+        return;
+      }
       const pollId = newPollId();
       const token = newAdminToken();
       const meta: PollMeta = {
@@ -358,8 +403,9 @@ export default function Create() {
       setCreated({ pollId, token, title: meta.title, dayCount, pickMode, startHour, endHour });
       success();
       window.scrollTo({ top: 0 });
-    } catch {
-      setCreateFailed(true);
+    } catch (e) {
+      if(privatePoll) {setDraftError(reason(e));show(reason(e));}
+      else setCreateFailed(true);
     } finally {
       setBusy(false);
     }
@@ -615,7 +661,8 @@ export default function Create() {
       <div className="page-head create-head">
         <h1 ref={heading} tabIndex={-1} className="page-title">{t("New poll")}</h1>
         <p className="page-sub">
-          <Instruction>{t("Choose when you could meet, then share the poll with your guests.")}</Instruction>
+          <Instruction>{privatePoll ? say("选择联系人和会议时段，邀请会直接送到对方的通知页。","Choose contacts and times. Invitations will appear in their notifications.") :
+            t("Choose when you could meet, then share the poll with your guests.")}</Instruction>
         </p>
       </div>
 
@@ -634,6 +681,13 @@ export default function Create() {
         >
           <section className="card" data-tour="basics">
             <StepHead n={1} title={t("The basics")} />
+            <Recipients privatePoll={privatePoll} ids={recipients} setIds={setRecipients} minutes={minutes} setMinutes={setDuration}
+              change={value=>{
+                if(value===privatePoll) return;
+                if(!value && !window.confirm(say("切换后持链接的人都能参与，并清除私密邀请草稿。继续吗？","Switch to a shareable link and clear the private draft?"))) return;
+                if(!value && uid) saveDraft(uid);
+                setPrivate(value);setPickMode("dates");setDraftError("");nonce.current=newAdminToken();
+              }}/>
             {/* A div, not a label: clicks in the suggestion list must not refocus the input. */}
             <div className="field">
               <label className="field-label" htmlFor="poll-title">{t("Meeting name (optional)")}</label>
@@ -641,10 +695,11 @@ export default function Create() {
             </div>
             <div className="row poll-identity">
               <label className="field">
-                <span className="field-label">{t("Your name (optional)")}</span>
+                <span className="field-label">{privatePoll?say("联系人显示名称","Contact name"):t("Your name (optional)")}</span>
                 <input
                   type="text"
-                  value={organizerName}
+                  disabled={privatePoll}
+                  value={privatePoll?social.data?.me?.name||"":organizerName}
                   onChange={(e) => setOrganizerName(e.target.value)}
                 />
               </label>
@@ -689,7 +744,7 @@ export default function Create() {
           <section className="card" data-tour="days">
             <div className="step-head-row">
               <StepHead n={2} title={t("Which days?")} />
-              <div className="seg" role="group" aria-label={t("How to pick days")}>
+              {!privatePoll && <div className="seg" role="group" aria-label={t("How to pick days")}>
                 <button
                   type="button"
                   className={pickMode === "dates" ? "active" : ""}
@@ -706,7 +761,7 @@ export default function Create() {
                 >
                   {t("Repeats weekly")}
                 </button>
-              </div>
+              </div>}
             </div>
 
             <div className="days-body">
@@ -985,10 +1040,13 @@ export default function Create() {
               {canCreate && <Icon name="arrowRight" size={18} />}
             </button>
             <div id="creation-status" role="status" aria-atomic="true">
+              {privatePoll && draftError && <p className="notice notice-warn">{draftError}</p>}
               {notice && <p className="notice notice-warn creation-notice">{t(notice)}</p>}
             </div>
             <p className="preview-note">
-              {t("Share the invite link with guests. Keep the organizer link private.")}
+              {privatePoll ? (offline?say("离线草稿 · 未发送","Offline draft · Not sent"):
+                say("仅受邀账号","Invite only")+" · "+recipients.length+say(" 人"," guests")+" · "+minutes+say(" 分钟"," min")):
+                t("Share the invite link with guests. Keep the organizer link private.")}
             </p>
           </div>
         </aside>

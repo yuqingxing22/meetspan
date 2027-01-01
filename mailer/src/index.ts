@@ -6,7 +6,12 @@ import { deleteAccount, deletePollAndChildren } from "./deletion";
 import { cleanReport, digestEmail, errorsForDay, MAX_REPORTS_PER_DAY, storeReport } from "./errors";
 import { inviteEmail, organizerLinkEmail, welcomeEmail, type Lang, type Mail } from "./templates";
 
-export interface Env {
+import { pushReady, type PushSettings } from "./room";
+export { CoordinationRoom } from "./room";
+
+export interface Env extends PushSettings {
+  COORDINATION: DurableObjectNamespace;
+  MODERATOR_UID?: string;
   STATE: KVNamespace;
   BREVO_API_KEY: string;
   FIREBASE_SERVICE_ACCOUNT: string;
@@ -218,11 +223,18 @@ async function deletePoll(
  * Delete the caller's own account and everything tied to it. The proof is the
  * signed-in session itself: only the account's owner holds its ID token.
  */
+function room(env: Env, path: string, uid = "", cmd: unknown = null) {
+  return env.COORDINATION.get(env.COORDINATION.idFromName("meetspan-v1")).fetch("https://internal/"+path,
+    { method:"POST", body:JSON.stringify({uid,cmd}) });
+}
+
 async function deleteMyAccount(req: Request, env: Env, claims: IdTokenClaims, body: { pollIds?: unknown }) {
   const known = Array.isArray(body.pollIds) ? body.pollIds.filter((x): x is string => typeof x === "string") : [];
   const token = await accessToken(env.FIREBASE_SERVICE_ACCOUNT);
   try {
-    const result = await deleteAccount(env.FIREBASE_PROJECT_ID, token, claims.sub, known);
+    const result = await deleteAccount(env.FIREBASE_PROJECT_ID, token, claims.sub, known,async()=>{
+      if (!(await room(env,"purge",claims.sub)).ok) throw new Error("Private account cleanup failed");
+    });
     await env.STATE.delete(`welcome:${claims.sub}`).catch(e => console.warn("Welcome cleanup failed", e));
     return json(req, env, 200, { deleted: true, ...result });
   } catch (e) {
@@ -262,6 +274,7 @@ export default {
     // Independent jobs: one failing must not stop the other.
     await cleanupInactivePolls(env).catch((e) => console.error("cleanup failed", e));
     await sendErrorDigest(env).catch((e) => console.error("error digest failed", e));
+    if (env.CLEANUP_ENABLED==="true") await room(env,"cleanup");
   },
 
   async fetch(req: Request, env: Env): Promise<Response> {
@@ -276,10 +289,21 @@ export default {
     }
     // Error reports come before sign-in (the page may have crashed before it).
     if (path === "/report") return await report(req, env);
+    if (path === "/coordination/status") return json(req, env, 200, {ready:!!env.COORDINATION, push:pushReady(env)});
     const claims = await authed(req, env);
     if (!claims) return json(req, env, 401, { error: "sign-in required" });
 
     try {
+      if (path==="/coordination" || path==="/moderation") {
+        if (!isGoogle(claims) && claims.firebase?.sign_in_provider!=="apple.com") return json(req,env,403,{error:"login"});
+        if (path==="/moderation" && claims.sub!==env.MODERATOR_UID) return json(req,env,403,{error:"denied"});
+        const raw=await req.text();
+        if (raw.length>30000) return json(req,env,413,{error:"invalid"});
+        let cmd:unknown;
+        try { cmd=JSON.parse(raw); } catch { return json(req,env,400,{error:"invalid"}); }
+        const result=await room(env,path==="/moderation"?"moderation":"command",claims.sub,cmd);
+        return new Response(result.body,{status:result.status,headers:{"content-type":"application/json","cache-control":"no-store",...cors(req,env)}});
+      }
       const body = (await req.json().catch(() => ({}))) as Record<string, never>;
       if (path === "/welcome") return await welcome(req, env, claims, body);
       if (path === "/invite") return await invite(req, env, claims, body);

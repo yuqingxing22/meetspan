@@ -36,7 +36,8 @@ export async function deleteAccount(
   project: string,
   token: string,
   uid: string,
-  knownPollIds: string[]
+  knownPollIds: string[],
+  purgePrivate?: () => Promise<void>
 ): Promise<AccountDeletion> {
   let polls = 0;
   let replies = 0;
@@ -69,6 +70,7 @@ export async function deleteAccount(
   }
   await deleteDocPath(project, token, `schedules/${uid}`);
   await deleteDocPath(project, token, `prefs/${uid}`);
+  await purgePrivate?.();
   await deleteAuthUser(project, token, uid);
   return { polls, replies, complete: true };
 }

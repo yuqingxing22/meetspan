@@ -30,3 +30,12 @@ id = "462ffc98f2ad435f976c326fa84e00ad"
 # Secrets (never committed) are set with `wrangler secret put`:
 #   BREVO_API_KEY            Brevo API key (not the SMTP key)
 #   FIREBASE_SERVICE_ACCOUNT the service-account JSON, as one string
+
+# APNS_TEAM_ID, APNS_KEY_ID, APNS_PRIVATE_KEY and MODERATOR_UID are private Worker settings.
+[[durable_objects.bindings]]
+name = "COORDINATION"
+class_name = "CoordinationRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["CoordinationRoom"]

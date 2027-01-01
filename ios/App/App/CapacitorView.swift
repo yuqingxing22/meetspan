@@ -20,6 +20,7 @@ class MeetSpanViewController: CAPBridgeViewController {
         webView?.configuration.userContentController.add(FirstZoneKeyboard(), name: "firstZoneKeyboard")
         bridge?.registerPluginInstance(MeetSpanCalendarPlugin())
         bridge?.registerPluginInstance(MeetSpanAuthPlugin())
+        bridge?.registerPluginInstance(MeetSpanDevicePlugin())
     }
 }
 

@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { getLang, t } from "../lib/i18n";
 
-const UPDATED = "2026-10-02";
+const UPDATED = "2027-01-01";
 const CONTACT = "support@meetspan.app";
 
 interface Section {
@@ -21,20 +21,21 @@ const EN: Section[] = [
     h: "What you share",
     p: [
       "You’re responsible for what you put into MeetSpan: poll names, nicknames, availability and any email addresses. Don’t share anything that is unlawful, or that you don’t have the right to share.",
-      "Anyone with a poll’s invite link can see its replies, so don’t put sensitive information in a poll. You give us permission to store and display what you submit, only as needed to run the service.",
+      "Anyone with a link to a link-access poll can see its replies, so don’t put sensitive information in a poll. You give us permission to store and display what you submit, only as needed to run the service.",
     ],
   },
   {
     h: "Acceptable use",
     p: [
       "Please don’t use MeetSpan to harass anyone, send spam or unwanted messages, break the law, or interfere with the service, for example by overloading it, probing it for weaknesses or trying to access other people’s data.",
-      "We may remove polls that break these rules.",
+      "Only invite people who agree to connect. Use names, titles and meeting links for scheduling only. Only the organizer and invited accounts can open an invite-only poll. You can report or block a person in Contacts or in a private poll.",
+      "We may remove polls or suspend access to private invitations for violations.",
     ],
   },
   {
     h: "Your account",
     p: [
-      "If you sign in with Google, you’re responsible for activity under your account. You can sign out at any time, and you can ask us to delete your data (see the privacy policy).",
+      "If you sign in, you’re responsible for activity under your account. You can sign out at any time, and you can ask us to delete your data (see the privacy policy).",
     ],
   },
   {
@@ -68,19 +69,20 @@ const ZH_SECTIONS: Section[] = [
     h: "你提交的内容",
     p: [
       "你要对自己放进几时见的内容负责，包括排期名称、昵称、空闲时间和邮箱。请不要提交违法的内容，或你无权分享的内容。",
-      "任何拿到邀请链接的人都能看到排期里的回复，所以请不要在排期里放敏感信息。你授权我们仅为运行本服务的需要而保存和展示你提交的内容。",
+      "对于允许持链接者参与的排期，拿到链接的人都能查看回复，所以请不要在排期里放敏感信息。你授权我们仅为运行本服务的需要而保存和展示你提交的内容。",
     ],
   },
   {
     h: "使用规范",
     p: [
       "请不要用几时见骚扰他人、发送垃圾邮件或不受欢迎的消息、从事违法活动，或干扰服务的运行，比如使其过载、探测漏洞，或试图访问他人的数据。",
-      "对违反这些规则的排期，我们可能将其删除。",
+      "只邀请愿意与你建立联系的人。称呼、标题和会议链接仅限用于安排会议。受邀排期仅发起人和受邀账号可访问。你可以在联系人或受邀排期中举报或屏蔽对方。",
+      "如有违规，我们可能移除相关排期或暂停该账号的私密邀请权限。",
     ],
   },
   {
     h: "你的账号",
-    p: ["如果你用 Google 登录，你要对账号下的活动负责。你可以随时退出登录，也可以要求我们删除你的数据（见隐私政策）。"],
+    p: ["如果你登录，你要对账号下的活动负责。你可以随时退出登录，也可以要求我们删除你的数据（见隐私政策）。"],
   },
   {
     h: "服务按现状提供",

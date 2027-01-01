@@ -12,6 +12,8 @@ import "./styles.css";
 import "./styles/tokens.css";
 import "./styles/shell.css";
 import "./styles/motion.css";
+import "./styles/social.css";
+import { SocialProvider } from "./lib/social";
 
 installErrorReporting();
 
@@ -24,6 +26,9 @@ const Faq = React.lazy(() => import("./pages/Faq"));
 const Support = React.lazy(() => import("./pages/Support"));
 const About = React.lazy(() => import("./pages/About"));
 const Terms = React.lazy(() => import("./pages/Terms"));
+const Contacts = React.lazy(() => import("./pages/Contacts"));
+const Notifications = React.lazy(() => import("./pages/Notifications"));
+const PrivatePoll = React.lazy(() => import("./pages/PrivatePoll"));
 
 // Refresh localized elements without remounting the active page or losing drafts.
 function AppRoutes() {
@@ -34,6 +39,9 @@ function AppRoutes() {
       <Route element={<App />}>
         <Route index element={<Home />} />
         <Route path="new" element={<Create />} />
+        <Route path="contacts" element={<Contacts />} />
+        <Route path="notifications" element={<Notifications />} />
+        <Route path="private/:id" element={<PrivatePoll />} />
         <Route path="p/:pollId" element={<Participate />} />
         <Route path="o/:pollId" element={<Organizer />} />
         <Route path="settings" element={<Settings />} />
@@ -56,7 +64,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
       {/* HashRouter keeps deep links (#/p/<id>) working on GitHub Pages,
           which has no SPA server-side fallback. */}
       <HashRouter>
-        <AppRoutes />
+        <SocialProvider><AppRoutes /></SocialProvider>
       </HashRouter>
     </ErrorBoundary>
   </React.StrictMode>

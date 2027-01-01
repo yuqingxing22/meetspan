@@ -1,4 +1,5 @@
 import { App } from "@capacitor/app";
+import { device } from "./release";
 import { Keyboard } from "@capacitor/keyboard";
 import { SplashScreen } from "@capacitor/splash-screen";
 import { StatusBar, Style } from "@capacitor/status-bar";
@@ -26,6 +27,7 @@ export function startNative(go: (route: string) => void): () => void {
   media.addEventListener("change", paint);
 
   const handles: Promise<{ remove: () => Promise<void> }>[] = [
+    device.addListener("inbox",()=>go("/notifications")),
     App.addListener("appUrlOpen", ({ url }) => {
       const route = routeFromUrl(url);
       if (route) go(route);

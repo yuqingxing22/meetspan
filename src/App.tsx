@@ -11,6 +11,9 @@ import { startNative } from "./lib/nativeInit";
 import { isNative, tick } from "./lib/native";
 import { t, useLang } from "./lib/i18n";
 import markUrl from "./assets/meetspan-mark.svg";
+import { useSocial, say } from "./lib/social";
+import { Release } from "./components/Release";
+import { Inbox } from "./components/Inbox";
 
 /** Where the create form lives; the tutorial walks through it. */
 const CREATE_PATH = "/new";
@@ -24,6 +27,10 @@ export default function App() {
   const { theme } = usePrefs();
   const touring = pathname === CREATE_PATH && new URLSearchParams(search).get("tour") === "1";
   const dark = resolvedTheme() === "dark";
+  const { visible, data }=useSocial();
+  const unread=(data?.cards.filter(c=>c.changed>c.seen).length||0)+(data?.requests.filter(r=>r.incoming).length||0);
+  const alerts=say("通知","Alerts");
+  const contacts=say("联系人","Contacts");
 
   useEffect(() => startPrefsSync(), []);
   // Inside the iPhone / iPad app: status bar, keyboard, and links opened from outside.
@@ -52,6 +59,13 @@ export default function App() {
   }, [pathname]);
 
   const main = useRef<HTMLElement>(null);
+  useEffect(()=>{
+    const key=()=>main.current?.classList.add("keyboard-focus");
+    const pointer=()=>main.current?.classList.remove("keyboard-focus");
+    window.addEventListener("keydown",key);
+    window.addEventListener("pointerdown",pointer);
+    return ()=>{window.removeEventListener("keydown",key);window.removeEventListener("pointerdown",pointer);};
+  },[]);
   const previousPath = useRef(pathname);
   // Leave initial focus, dialogs and in-page settings changes alone.
   useEffect(() => {
@@ -73,7 +87,8 @@ export default function App() {
   }
 
   useEffect(() => {
-    const title = ({
+    const title = pathname.startsWith("/private/") ? say("受邀排期","Private poll") : ({
+      "/contacts":contacts, "/notifications":alerts,
       "/new": "New poll", "/settings": "Settings",
       "/faq": "FAQ", "/support": "Support", "/terms": "Terms of use", "/privacy": "Privacy policy",
     } as Record<string, string>)[pathname];
@@ -133,6 +148,8 @@ export default function App() {
             {t("Polls")}
           </NavLink>
           <NavLink to={CREATE_PATH}>{t("New poll")}</NavLink>
+          {visible && <><NavLink to="/contacts">{contacts}</NavLink>
+            <NavLink to="/notifications">{alerts}{unread>0?" · "+unread:""}</NavLink></>}
         </nav>
         <div className="topbar-right">
           <AccountMenu />
@@ -194,9 +211,11 @@ export default function App() {
       )}
 
       <main ref={main} className="content" tabIndex={-1}>
+        {isNative && <Release banner />}
         {/* Keep the first page visible as the public HTML gives way to React. */}
         <div className={pathname === "/" ? "page-home" : "page-enter"} key={account + ":" + pathname}>
           <Suspense fallback={<p className="muted" role="status">{t("Loading…")}</p>}>
+            {pathname==="/" && data?.me && <Inbox compact />}
             <Outlet />
             {touring && <Tour onClose={() => toggleTutorial(false)} />}
           </Suspense>
@@ -234,21 +253,27 @@ export default function App() {
         </footer>
       )}
 
-      {/* Phones and the app: the three places you go, under your thumb. */}
-      <nav className="tabbar" aria-label={t("Main")}>
+      <nav className={visible?"tabbar ms-tabs":"tabbar"} aria-label={t("Main")}>
         <NavLink to="/" end className="tab" data-tour="polls" onClick={tick}>
           <Icon name="layers" size={22} />
           <span>{t("Polls")}</span>
         </NavLink>
+        {visible && <NavLink to="/contacts" className="tab" onClick={tick}>
+          <Icon name="users" size={22} /><span>{contacts}</span>
+        </NavLink>}
         <NavLink to={CREATE_PATH} className="tab tab-new" onClick={tick} aria-label={t("New poll")}>
           <span className="tab-plus">
             <Icon name="plus" size={22} strokeWidth={2.4} />
           </span>
-          <span>{t("New poll")}</span>
+          <span>{visible?say("新建","New"):t("New poll")}</span>
         </NavLink>
+        {visible && <NavLink to="/notifications" className="tab" onClick={tick}>
+          <Icon name="bell" size={22} /><span>{alerts}</span>
+          {unread>0 && <b className="ms-dot">{unread>99?"99+":unread}</b>}
+        </NavLink>}
         <NavLink to="/settings" className="tab" data-tour="settings" onClick={tick}>
           <Icon name="settings" size={22} />
-          <span>{t("Settings")}</span>
+          <span>{visible?say("我的","Me"):t("Settings")}</span>
         </NavLink>
       </nav>
     </div>

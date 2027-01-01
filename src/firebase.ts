@@ -254,6 +254,7 @@ export async function deleteMyAccount(knownPollIds: string[]): Promise<void> {
   if (signInProvider(user) === "apple.com") await revokeApple(auth, user).catch(() => {});
   if (currentUid() !== user.uid) throw new Error("Session changed");
   await deleteAccountOnServer(knownPollIds);
+  if (isNative) await import("./lib/release").then(m=>m.device.disablePush()).catch(()=>{});
   clearAccountStorage(user.uid);
   if (currentUid() !== user.uid) return;
   await signOut(auth);
@@ -275,6 +276,9 @@ async function revokeApple(auth: Auth, user: User): Promise<void> {
 /** Sign out, then drop back to a fresh anonymous session so the app keeps working. */
 export async function signOutToAnonymous(): Promise<void> {
   if (!authInstance) return;
+  const uid=currentUid();
+  if (isNative && uid) await import("./lib/coordinationApi").then(m=>m.changePush(uid,false)).catch(()=>{});
+  if (uid!==currentUid()) return;
   await signOut(authInstance);
   await connect();
 }
