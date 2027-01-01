@@ -394,7 +394,7 @@ function Meeting({ m, reload }: { m: PrivateMeeting; reload: () => Promise<void>
                       void submit(
                         { op: "revoke", id, revision, peer: p.id },
                         say("已撤销", "Revoked"),
-                        say("撤销这位联系人的访问权限？", "Revoke access for this guest?"),
+                        say("撤销这位受邀人的访问权限？", "Revoke access for this guest?"),
                       )
                     }
                   >

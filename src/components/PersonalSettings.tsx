@@ -218,7 +218,7 @@ function Editor() {
       <TimezonePicker value={zone} onChange={setZone} label={say("免打扰时区", "Quiet hours time zone")} />
       <label className="ms-check">
         <input type="checkbox" checked={share} onChange={(e) => setShare(e.target.checked)} />
-        {say("向好友显示这个时区", "Share this time zone with contacts")}
+        {say("向好友显示这个时区", "Share this time zone with friends")}
       </label>
       <div className="ms-field">
         {say("常用会议时长", "Default meeting length")}

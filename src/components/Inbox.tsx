@@ -75,8 +75,8 @@ export function Inbox({ compact = false }: { compact?: boolean }) {
         {compact && <Link to="/notifications?filter=all">{say("查看全部", "View all")}</Link>}
       </div>
       {!!incoming && (
-        <Link to="/contacts" className="ms-hint">
-          {say("待确认的好友申请", "Contact requests")} · {incoming} ›
+        <Link to="/contacts?tab=friends&requests=1" className="ms-hint">
+          {say("待确认的好友申请", "Friend requests")} · {incoming} ›
         </Link>
       )}
       {!compact && <div className="ms-switch">

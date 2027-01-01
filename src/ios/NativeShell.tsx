@@ -34,7 +34,7 @@ function Welcome({ done }: { done: () => void }) {
         <p>{say("跨越时区，找到大家都有空的时间。", "Find a time that works across time zones.")}</p>
       </div>
       <div className="ios-access">
-        <p>{say("登录后可同步排期、邀请联系人，接收会议提醒。", "Sign in to sync polls, invite contacts and get meeting alerts.")}</p>
+        <p>{say("登录后可同步排期、邀请好友和小组，接收会议提醒。", "Sign in to sync polls, invite friends and groups, and get meeting alerts.")}</p>
         <SignInButtons onDone={done} />
         <button className="ios-skip" onClick={() => { tick(); done(); }}>
           {say("以访客身份继续", "Continue as guest")}

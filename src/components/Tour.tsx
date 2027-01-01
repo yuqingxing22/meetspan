@@ -107,9 +107,9 @@ export default function Tour({ onClose }: { onClose: () => void }) {
       { target: "polls", title: say("排期", "Polls"),
         body: say("在这里查看排期和回复。要整理旧排期，打开「我的」里的「管理排期」。",
           "See polls and replies here. To organize older polls, open Me and choose Manage polls.") },
-      { target: "contacts", title: say("联系人", "Contacts"),
-        body: say("登录后，用一次性邀请码添加联系人。双方确认后就能互发私密邀请。",
-          "Sign in and exchange a single-use code. Once you both agree, you can invite each other privately.") },
+      { target: "contacts", title: say("一起", "Together"),
+        body: say("登录后通过邀请码添加好友，或建立小组，一起选时间并用固定回复沟通。",
+          "Sign in to add friends by invitation code or create groups. Plan together and coordinate with preset replies.") },
       { target: "alerts", title: say("通知", "Alerts"),
         body: say("在这里回复邀请、查看改期和确认结果。想收到系统提醒，可以在「我的」中开启。",
           "Respond to invitations and check changes here. Turn on push alerts in Me if you want reminders.") },
@@ -123,7 +123,7 @@ export default function Tour({ onClose }: { onClose: () => void }) {
   const step = steps[i];
   const privateMode = !!document.querySelector('[data-private-poll="yes"]');
   const privateText: Record<string,string> = {
-    basics: say("选择已确认的联系人。对方会看到你的联系人名称和会议标题。","Choose your contacts. They will see your contact name and meeting title."),
+    basics: say("选择好友或小组成员。对方会看到你的显示名称和会议标题。","Choose friends or group members. They will see your display name and meeting title."),
     days: say("选择这次会议的候选日期。","Choose possible dates for this meeting."),
     create: say("核对受邀人数和时段后发送。对方将在通知中收到邀请。","Check guests and times, then send the invitation to their notifications."),
     polls: say("首页可以查看待处理、我发起的和已确认的排期。","Find pending, hosted and confirmed polls on the home page."),

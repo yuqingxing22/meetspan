@@ -12,10 +12,10 @@ export function reason(e: unknown) {
     groupFull: say("小组已满或加入的小组过多。", "This group or your group list is full."),
     groupOwner: say("组长可在小组设置中解散小组。", "The owner can dissolve the group in its settings."),
     code: say("邀请码无效、已使用或已过期。", "This code is invalid, used or expired."),
-    contact: say("好友已变化，请重新选择。", "Your contacts changed. Select them again."),
+    contact: say("邀请对象已变化，请重新选择。", "The people you can invite changed. Select them again."),
     pending: say("已有一条待确认的申请。", "A request is already pending."),
     denied: say("你没有访问权限，或邀请已撤销。", "Access denied or invitation revoked."),
-    profile: say("请先设置好友资料。", "Set up your profile first."),
+    profile: say("请先完善个人资料。", "Set up your profile first."),
     login: say("请重新登录。", "Sign in again."),
     times: say(
       "请选择未来的完整时段，最多 1500 个，限两年内。",

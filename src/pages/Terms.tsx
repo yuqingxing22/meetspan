@@ -28,7 +28,7 @@ const EN: Section[] = [
     h: "Acceptable use",
     p: [
       "Please don’t use MeetSpan to harass anyone, send spam or unwanted messages, break the law, or interfere with the service, for example by overloading it, probing it for weaknesses or trying to access other people’s data.",
-      "Only invite people who agree to connect. Use names, titles and meeting links for scheduling only. Only the organizer and invited accounts can open an invite-only poll. You can report or block a person in Contacts or in a private poll.",
+      "Only invite people who agree to connect. Use names, titles and meeting links for scheduling only. Only the organizer and invited accounts can open an invite-only poll. You can report or block a person in Together or in a private poll.",
       "We may remove polls or suspend access to private invitations for violations.",
     ],
   },
@@ -76,7 +76,7 @@ const ZH_SECTIONS: Section[] = [
     h: "使用规范",
     p: [
       "请不要用几时见骚扰他人、发送垃圾邮件或不受欢迎的消息、从事违法活动，或干扰服务的运行，比如使其过载、探测漏洞，或试图访问他人的数据。",
-      "只邀请愿意与你建立联系的人。称呼、标题和会议链接仅限用于安排会议。受邀排期仅发起人和受邀账号可访问。你可以在联系人或受邀排期中举报或屏蔽对方。",
+      "只邀请愿意与你建立联系的人。称呼、标题和会议链接仅限用于安排会议。受邀排期仅发起人和受邀账号可访问。你可以在好友或受邀排期中举报或屏蔽对方。",
       "如有违规，我们可能移除相关排期或暂停该账号的私密邀请权限。",
     ],
   },

@@ -201,7 +201,7 @@ function Directory() {
                         window.confirm(
                           say(
                             "移除好友？已有的排期邀请仍然有效。",
-                            "Remove contact? Existing invitations stay valid.",
+                            "Remove friend? Existing invitations stay valid.",
                           ),
                         )
                       )
@@ -217,7 +217,7 @@ function Directory() {
           ))}
       </section>
       <details ref={inviteForm} className="card ms-invite" open={inviteOpen} onToggle={e => setInviteOpen(e.currentTarget.open)}>
-        <summary>{say("通过邀请码添加好友", "Add a contact by code")}</summary>
+        <summary>{say("通过邀请码添加好友", "Add a friend by code")}</summary>
         <div className="ms-stack">
           <div className="ms-code">
             <input
