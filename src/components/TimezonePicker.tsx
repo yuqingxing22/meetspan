@@ -15,19 +15,21 @@ import {
 } from "../lib/slots";
 import { listRecentTzs, rememberTz } from "../lib/recentZones";
 import Icon from "./Icon";
-import { positionZoneMenu, zoneClock, zoneShortcuts } from "./zoneMenu";
+import { indexedTzInfo, positionZoneMenu, zoneClock, zoneShortcuts } from "./zoneMenu";
 import { getLang, t, uses24h } from "../lib/i18n";
 
 const FIRST_PAGE = 9;
 const BATCH = 40;
 const EMPTY: TzGroup[] = [];
-let lastIndex: { key: string; groups: TzGroup[] } | undefined;
+type ZoneIndex = { lang: string; minute: number; groups: TzGroup[] };
+let lastIndex: ZoneIndex | undefined;
 
 let cachedShortcuts: { key: string; zones: Map<string, TzInfo> } | undefined;
 
-function warmShortcuts(key: string) {
+function warmShortcuts(lang: string, minute: number) {
+  const key = `${lang}:${minute}`;
   if (cachedShortcuts?.key !== key) {
-    const ref = DateTime.now();
+    const ref = DateTime.fromMillis(minute * 60000);
     cachedShortcuts = { key, zones: new Map(COMMON_TZS.map((id) => [canonicalTz(id), tzInfo(id, ref)])) };
   }
   return cachedShortcuts.zones;
@@ -36,23 +38,22 @@ function warmShortcuts(key: string) {
 // Intl needs to resolve hundreds of time zones. Prepare a few milliseconds
 // at a time, never blocking the first render of a form or a keystroke.
 function useZoneIndex(lang: string, minute: number, open: boolean) {
-  const key = `${lang}:${minute}`;
-  const [index, setIndex] = useState(lastIndex);
+  const [index, setIndex] = useState<ZoneIndex>();
   useEffect(() => {
     if (!open) {
+      setIndex(undefined);
       // The first tap often comes before the full list can be built. Warm
       // only the shortcuts while idle, without loading all IANA zones.
-      const timer = window.setTimeout(() => warmShortcuts(key), 40);
+      const timer = window.setTimeout(() => warmShortcuts(lang, minute), 40);
       return () => window.clearTimeout(timer);
     }
-    if (lastIndex?.key === key) {
+    if (lastIndex?.lang === lang && lastIndex.minute === minute) {
       setIndex(lastIndex);
       return;
     }
-    const ref = DateTime.now();
     // Keep enumeration off the focus event.
     let names: string[] | undefined;
-    const ready = warmShortcuts(key);
+    const ready = warmShortcuts(lang, minute);
     const zones: TzInfo[] = [];
     // Yield to input and painting between short slices. Chaining timers adds
     // a minimum delay to every slice, especially on a cold offset search.
@@ -67,13 +68,13 @@ function useZoneIndex(lang: string, minute: number, open: boolean) {
       while (zones.length < names.length && performance.now() < end) {
         const id = names[zones.length];
         // Keep the runtime's spelling so legacy names remain searchable.
-        zones.push(ready.get(id) ?? tzInfo(id, ref));
+        zones.push(ready.get(id) ?? indexedTzInfo(id, minute));
       }
       if (zones.length < names.length) {
         channel.port2.postMessage(null);
       } else {
         close();
-        lastIndex = { key, groups: groupZoneInfo(zones) };
+        lastIndex = { lang, minute, groups: groupZoneInfo(zones) };
         setIndex(lastIndex);
       }
     }
@@ -84,8 +85,13 @@ function useZoneIndex(lang: string, minute: number, open: boolean) {
       window.clearTimeout(timer);
       close();
     };
-  }, [key, open]);
-  return open && index?.key === key ? index.groups : EMPTY;
+  }, [lang, minute, open]);
+
+  if (!open) return;
+  if (lastIndex?.lang === lang && lastIndex.minute === minute) return lastIndex;
+  // Keep the current menu intact during a minute rollover. Dropping to
+  // shortcuts would reset the scroll position and the keyboard selection.
+  if (index?.lang === lang && index.minute === minute - 1) return index;
 }
 
 interface Props {
@@ -158,8 +164,10 @@ export default function TimezonePicker({ value, onChange, label, placeholder, id
   const keyboardMove = useRef(false);
   const scrolled = useRef(false);
   const [limit, setLimit] = useState(FIRST_PAGE);
-  const minute = Math.floor(Date.now() / 60000);
-  const index = useZoneIndex(lang, minute, open);
+  const now = Math.floor(Date.now() / 60000);
+  const snapshot = useZoneIndex(lang, now, open);
+  const minute = snapshot?.minute ?? now;
+  const index = snapshot?.groups ?? EMPTY;
   useLayoutEffect(() => {
     if (open && inputRef.current && listRef.current) {
       return positionZoneMenu(inputRef.current, listRef.current);
@@ -174,14 +182,15 @@ export default function TimezonePicker({ value, onChange, label, placeholder, id
   }, [value, index]);
 
   const zones = useMemo(() => groups.flatMap((g) => g.zones), [groups]);
-  const selected = useMemo(() => (value ? tzInfo(value) : null), [value, lang, minute]);
+  const selected = useMemo(() => value ? tzInfo(value, DateTime.fromMillis(minute * 60000)) : null,
+    [value, lang, minute]);
   const shown = selected ? `${selected.city} (${selected.abbr})` : "";
 
   // Re-read the device and recent picks each time this picker opens.
   const shortcuts = useMemo(() => {
     if (!open) return null;
     const { sections, seen } = zoneShortcuts(detectTz(), listRecentTzs());
-    const ready = warmShortcuts(`${lang}:${minute}`);
+    const ready = warmShortcuts(lang, minute);
     const quick = new Map(ready);
     for (const { ids } of sections) {
       for (const id of ids) {

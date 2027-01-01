@@ -1,7 +1,8 @@
-import { useRef } from "react";
+import { memo, useRef } from "react";
 import { useGridModel } from "./useGridModel";
 import { t } from "../lib/i18n";
 import { useSlotNavigation } from "./useSlotNavigation";
+import { markSlots, strokeSlots, type Cell, type Mark } from "./slotStroke";
 import { tick } from "../lib/native";
 
 interface Props {
@@ -44,78 +45,53 @@ export default function AvailabilityGrid({
 }: Props) {
   const model = useGridModel(slots, tz, weekdayOnly, granularityMin);
   const nav = useSlotNavigation(model);
-  const dragging = useRef(false);
-  const mode = useRef<"add" | "remove">("add");
-  const working = useRef<Set<number>>(selected);
-  const workingMaybe = useRef<Set<number> | undefined>(maybe);
-  working.current = selected;
-  workingMaybe.current = maybe;
+  const drag = useRef<{ id: number; last: Cell; mark: Mark; model: typeof model } | null>(null);
+  const working = useRef({ selected, maybe });
+  working.current = { selected, maybe };
 
-  function apply(ms: number) {
-    const yes = working.current;
-    const may = workingMaybe.current;
-    if (!may) {
-      const next = new Set(yes);
-      if (mode.current === "add") next.add(ms);
-      else next.delete(ms);
-      if (next.size !== yes.size) {
-        working.current = next;
-        onChange(next);
-        tick();
-      }
-      return;
-    }
-    // Two marks: painting one removes the other from that slot.
-    const target = brush === "maybe" ? may : yes;
-    const other = brush === "maybe" ? yes : may;
-    const nextTarget = new Set(target);
-    const nextOther = new Set(other);
-    if (mode.current === "add") {
-      nextTarget.add(ms);
-      nextOther.delete(ms);
-    } else nextTarget.delete(ms);
-    if (nextTarget.size === target.size && nextOther.size === other.size) return;
-    const nextYes = brush === "maybe" ? nextOther : nextTarget;
-    const nextMaybe = brush === "maybe" ? nextTarget : nextOther;
-    working.current = nextYes;
-    workingMaybe.current = nextMaybe;
-    onChange(nextYes, nextMaybe);
+  function apply(list: number[], mark: Mark) {
+    const next = markSlots(working.current, list, mark);
+    if (!next) return;
+    working.current = next;
+    onChange(next.selected, next.maybe);
     tick();
   }
 
-  function slotAtPoint(x: number, y: number): number | null {
-    const el = document.elementFromPoint(x, y) as HTMLElement | null;
-    const cell = el?.closest("[data-slot]") as HTMLElement | null;
-    if (!cell) return null;
-    const ms = Number(cell.dataset.slot);
-    return Number.isFinite(ms) ? ms : null;
+  function markAt(ms: number): Mark {
+    if (maybe && brush === "maybe") return maybe.has(ms) ? "eraseMaybe" : "maybe";
+    return selected.has(ms) ? "eraseYes" : "yes";
   }
 
-  function toggle(ms: number) {
-    const target = maybe && brush === "maybe" ? maybe : selected;
-    mode.current = target.has(ms) ? "remove" : "add";
-    apply(ms);
-  }
-
-  function onPointerDown(e: React.PointerEvent) {
-    if (!e.isPrimary || e.button !== 0) return;
-    const ms = slotAtPoint(e.clientX, e.clientY);
-    if (ms === null) return;
-    dragging.current = true;
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  function onPointerDown(e: React.PointerEvent<HTMLDivElement>) {
+    if (!e.isPrimary || e.button !== 0 || drag.current) return;
+    const button = (e.target as Element).closest<HTMLElement>("button[data-slot]");
+    if (!button) return;
+    const ms = Number(button.dataset.slot);
+    const last = { row: Number(button.dataset.row), col: Number(button.dataset.col) };
+    const mark = markAt(ms);
+    drag.current = { id: e.pointerId, last, mark, model };
+    e.currentTarget.setPointerCapture(e.pointerId);
     nav.setCurrent(ms);
-    toggle(ms);
+    apply([ms], mark);
     e.preventDefault();
   }
 
-  function onPointerMove(e: React.PointerEvent) {
-    if (!dragging.current) return;
-    const ms = slotAtPoint(e.clientX, e.clientY);
-    if (ms !== null) apply(ms);
+  function onPointerMove(e: React.PointerEvent<HTMLDivElement>) {
+    const d = drag.current;
+    if (!d || d.id !== e.pointerId || d.model !== model) return;
+    const button = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>("button[data-slot]");
+    if (!button || !e.currentTarget.contains(button)) return;
+    const next = { row: Number(button.dataset.row), col: Number(button.dataset.col) };
+    if (next.row === d.last.row && next.col === d.last.col) return;
+    const slots = strokeSlots(model, d.last, next);
+    d.last = next;
+    apply(slots, d.mark);
   }
 
-  function endDrag() {
-    dragging.current = false;
+  function endDrag(e: React.PointerEvent<HTMLDivElement>) {
+    if (drag.current?.id !== e.pointerId) return;
+    if (e.type === "pointerup") onPointerMove(e);
+    drag.current = null;
   }
 
   const gridStyle = {
@@ -134,6 +110,17 @@ export default function AvailabilityGrid({
         onPointerMove={onPointerMove}
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
+        onLostPointerCapture={endDrag}
+        onFocus={(e) => {
+          const slot = e.target.dataset.slot;
+          if (slot !== undefined) nav.setCurrent(Number(slot));
+        }}
+        onClick={(e) => {
+          // Pointer presses already painted on pointerdown.
+          if (e.detail !== 0) return;
+          const slot = (e.target as HTMLElement).dataset.slot;
+          if (slot !== undefined) apply([Number(slot)], markAt(Number(slot)));
+        }}
       >
         <div className="grid-corner" />
         {model.columns.map((c) => (
@@ -149,8 +136,7 @@ export default function AvailabilityGrid({
             key={r.key}
             rowKey={r.key}
             rowIndex={i}
-            nav={nav}
-            toggle={toggle}
+            tabStop={nav.tabStop}
             rowLabel={r.label}
             onHour={r.onHour}
             first={i === 0}
@@ -174,8 +160,7 @@ export default function AvailabilityGrid({
 function RowFragment({
   rowKey,
   rowIndex,
-  nav,
-  toggle,
+  tabStop,
   rowLabel,
   onHour,
   first,
@@ -189,8 +174,7 @@ function RowFragment({
 }: {
   rowKey: number;
   rowIndex: number;
-  nav: ReturnType<typeof useSlotNavigation>;
-  toggle: (ms: number) => void;
+  tabStop?: number;
   rowLabel: string;
   onHour: boolean;
   first: boolean;
@@ -216,36 +200,51 @@ function RowFragment({
         if (ms === undefined) {
           return <div key={c.key} className={`cell empty${edge}`} />;
         }
-        const state = selected.has(ms) ? t("Free") : maybe?.has(ms) ? t("If needed") : busy?.has(ms) ? t("Busy on calendar") : t("Unmarked");
+        const state = selected.has(ms) ? "sel" : maybe?.has(ms) ? "maybe" : busy?.has(ms) ? "busy" : "";
         return (
-          <button
+          <GridCell
             key={c.key}
-            type="button"
-            data-slot={ms}
-            data-col={ci}
-            data-row={rowIndex}
-            tabIndex={nav.tabStop === ms ? 0 : -1}
-            aria-label={`${c.label.replace("\n", " ")} · ${rowLabel} · ${state}`}
-            aria-pressed={selected.has(ms) ? true : maybe?.has(ms) ? "mixed" : false}
-            onFocus={() => nav.setCurrent(ms)}
-            onClick={(e) => {
-              // Pointer presses were handled above, including the start of a drag.
-              if (e.detail === 0) toggle(ms);
-            }}
-            className={`cell${
-              selected.has(ms)
-                ? " sel"
-                : maybe?.has(ms)
-                ? " maybe"
-                : busy?.has(ms)
-                ? " busy"
-                : ghost
-                ? ` g${ghost.get(ms) ?? 0}`
-                : ""
-            }${edge}`}
+            ms={ms}
+            row={rowIndex}
+            col={ci}
+            tabStop={tabStop === ms}
+            day={c.label}
+            time={rowLabel}
+            state={state}
+            shade={!state && ghost ? ghost.get(ms) ?? 0 : undefined}
+            edge={edge}
           />
         );
       })}
     </>
   );
 }
+
+// During a drag most cells keep their appearance and accessibility state.
+const GridCell = memo(function GridCell({ ms, row, col, tabStop, day, time, state, shade, edge }: {
+  ms: number;
+  row: number;
+  col: number;
+  tabStop: boolean;
+  day: string;
+  time: string;
+  state: "sel" | "maybe" | "busy" | "";
+  shade?: number;
+  edge: string;
+}) {
+  const label = state === "sel" ? t("Free") : state === "maybe" ? t("If needed") :
+    state === "busy" ? t("Busy on calendar") : t("Unmarked");
+  const style = state || (shade === undefined ? "" : `g${shade}`);
+  return (
+    <button
+      type="button"
+      data-slot={ms}
+      data-col={col}
+      data-row={row}
+      tabIndex={tabStop ? 0 : -1}
+      aria-label={`${day.replace("\n", " ")} · ${time} · ${label}`}
+      aria-pressed={state === "sel" ? true : state === "maybe" ? "mixed" : false}
+      className={`cell${style ? " " + style : ""}${edge}`}
+    />
+  );
+});

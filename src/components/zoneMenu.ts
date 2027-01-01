@@ -1,5 +1,26 @@
+import { DateTime } from "luxon";
 import type { Lang } from "../lib/i18n";
-import { canonicalTz, COMMON_TZS } from "../lib/slots";
+import { canonicalTz, COMMON_TZS, tzInfo, zoneInfoAtOffset, type TzInfo } from "../lib/slots";
+
+/** Read the wall clock and abbreviation in one pass for the full picker
+ * index. Only used for current dates and runtime-supported IANA names. */
+export function indexedTzInfo(tz: string, minute: number): TzInfo {
+  const epoch = minute * 60000;
+  try {
+    const formatter = new Intl.DateTimeFormat("en-US", {
+      timeZone: tz, timeZoneName: "short", hourCycle: "h23",
+      year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
+    });
+    const parts = Object.fromEntries(formatter.formatToParts(epoch).map(({ type, value }) => [type, value]));
+    const wall = Date.UTC(+parts.year, +parts.month - 1, +parts.day, +parts.hour % 24, +parts.minute);
+    if (Number.isFinite(wall) && parts.timeZoneName && !parts.dayPeriod) {
+      return zoneInfoAtOffset(tz, (wall - epoch) / 60000, parts.timeZoneName);
+    }
+  } catch {
+    // An older runtime may reject an alias or lack formatToParts.
+  }
+  return tzInfo(tz, DateTime.fromMillis(epoch));
+}
 
 /** The offset has already been applied. Format a wall clock without
  * constructing a date and converting its zone again for each visible row. */

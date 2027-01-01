@@ -447,11 +447,14 @@ function zoneLabels(tz: string) {
 
 /** Build display + search metadata for one IANA zone (offset as of `ref`). */
 export function tzInfo(tz: string, ref?: DateTime): TzInfo {
+  const dt = (ref ?? DateTime.now()).setZone(tz);
+  return zoneInfoAtOffset(tz, dt.isValid ? dt.offset : 0, dt.isValid ? dt.toFormat("ZZZZ") : "");
+}
+
+/** Combine an already resolved offset and abbreviation with the city search terms. */
+export function zoneInfoAtOffset(tz: string, offsetMin: number, abbr: string): TzInfo {
   const { key, city, names, labels, popular } = zoneLabels(tz);
   const region = regionOf(key);
-  const dt = (ref ?? DateTime.now()).setZone(tz);
-  const offsetMin = dt.isValid ? dt.offset : 0;
-  const abbr = dt.isValid ? dt.toFormat("ZZZZ") : "";
   const offsetLabel = formatOffset(offsetMin);
   // Keep the raw ids too (old and new), so "calcutta" or "kolkata" both match.
   const abbrName = norm(abbr);

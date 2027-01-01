@@ -3,6 +3,7 @@ import { slotRange } from "../lib/slots";
 import Icon from "./Icon";
 import { useGridModel } from "./useGridModel";
 import { t } from "../lib/i18n";
+import { markSlots, type Mark } from "./slotStroke";
 import { tick } from "../lib/native";
 
 interface Props {
@@ -52,51 +53,30 @@ export default function DayList({
     tab?.focus({ preventScroll: true });
     tab?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }
-  const dayRanges = useMemo(() => model.rows.map((r) => {
-    const ms = col && model.cells.get(`${col.key}|${r.key}`);
-    return ms === undefined ? "" : slotRange(ms, tz, granularityMin);
-  }), [model, col, tz, granularityMin]);
+  const todays = useMemo(() => col ? model.rows
+    .map((r) => model.cells.get(`${col.key}|${r.key}`))
+    .filter((ms): ms is number => ms !== undefined) : [], [model, col]);
+  const dayRanges = useMemo(() => todays.map((ms) =>
+    slotRange(ms, tz, granularityMin)
+  ), [todays, tz, granularityMin]);
+
+  const working = useRef({ selected, maybe });
+  working.current = { selected, maybe };
+
+  function paint(list: number[], mark: Mark) {
+    const next = markSlots(working.current, list, mark);
+    if (!next) return;
+    working.current = next;
+    onChange(next.selected, next.maybe);
+    tick();
+  }
 
   function toggle(ms: number) {
-    const next = new Set(selected);
-    if (!maybe) {
-      if (next.has(ms)) next.delete(ms);
-      else next.add(ms);
-      onChange(next);
-      return;
-    }
-    const nextMaybe = new Set(maybe);
-    if (next.has(ms)) {
-      next.delete(ms);
-      nextMaybe.add(ms);
-    } else if (nextMaybe.has(ms)) {
-      nextMaybe.delete(ms);
-    } else {
-      next.add(ms);
-    }
-    onChange(next, nextMaybe);
+    if (selected.has(ms)) paint([ms], maybe ? "maybe" : "clear");
+    else paint([ms], maybe?.has(ms) ? "clear" : "yes");
   }
 
   const isLast = day >= model.columns.length - 1;
-
-  /** This day's slots, top to bottom. */
-  const daySlots = (c: typeof col) =>
-    model.rows
-      .map((r) => ({ key: r.key, ms: model.cells.get(`${c.key}|${r.key}`) }))
-      .filter((x): x is { key: number; ms: number } => x.ms !== undefined);
-
-  /** Mark (or clear) a set of slots as free in one go. */
-  function setMany(list: number[], on: boolean) {
-    const next = new Set(selected);
-    const nextMaybe = maybe ? new Set(maybe) : undefined;
-    for (const ms of list) {
-      if (on) next.add(ms);
-      else next.delete(ms);
-      nextMaybe?.delete(ms);
-    }
-    onChange(next, nextMaybe);
-    tick();
-  }
 
   /** Copy the previous day's marks onto this day, row for row. */
   function copyPrevious() {
@@ -118,60 +98,46 @@ export default function DayList({
   }
 
   // Drag down the checkboxes to mark several blocks in one stroke.
-  const drag = useRef<{ on: boolean; startMs: number; moved: boolean; last: number } | null>(null);
+  const drag = useRef<{
+    id: number; last: number; mark: Mark; x: number; list: HTMLElement; slots: number[];
+  } | null>(null);
   const suppressClick = useRef(false);
-  const working = useRef({ selected, maybe });
-  working.current = { selected, maybe };
 
-  function paint(ms: number, on: boolean) {
-    const cur = working.current;
-    if (on ? cur.selected.has(ms) : !cur.selected.has(ms) && !cur.maybe?.has(ms)) return;
-    const next = new Set(cur.selected);
-    const nextMaybe = cur.maybe ? new Set(cur.maybe) : undefined;
-    if (on) next.add(ms);
-    else next.delete(ms);
-    nextMaybe?.delete(ms);
-    working.current = { selected: next, maybe: nextMaybe };
-    onChange(next, nextMaybe);
-    tick();
+  function onHandleDown(e: React.PointerEvent<HTMLSpanElement>, index: number) {
+    if (!e.isPrimary || e.button !== 0 || drag.current) return;
+    const list = e.currentTarget.closest<HTMLElement>(".daylist-rows");
+    if (!list) return;
+    const ms = todays[index];
+    const marked = selected.has(ms) || maybe?.has(ms);
+    const rect = list.getBoundingClientRect();
+    drag.current = {
+      id: e.pointerId, last: index, mark: marked ? "clear" : "yes",
+      x: rect.left + rect.width / 2, list, slots: todays,
+    };
+    e.currentTarget.setPointerCapture(e.pointerId);
   }
 
-  function slotAt(x: number, y: number): number | null {
-    const el = (document.elementFromPoint(x, y) as HTMLElement | null)?.closest("[data-slot]") as HTMLElement | null;
-    const ms = el ? Number(el.dataset.slot) : NaN;
-    return Number.isFinite(ms) ? ms : null;
-  }
-
-  function onHandleDown(e: React.PointerEvent, ms: number) {
-    const marked = selected.has(ms) || !!maybe?.has(ms);
-    drag.current = { on: !marked, startMs: ms, moved: false, last: ms };
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-  }
   function onHandleMove(e: React.PointerEvent) {
     const d = drag.current;
-    if (!d) return;
-    // Sample along the row's middle, so a slightly crooked stroke still counts.
-    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    const ms = slotAt(rect.left + rect.width + 24, e.clientY);
-    if (ms === null || ms === d.last) return;
-    if (!d.moved) {
-      d.moved = true;
-      paint(d.startMs, d.on);
-    }
-    d.last = ms;
-    paint(ms, d.on);
+    if (!d || d.id !== e.pointerId || d.slots !== todays) return;
+    // Sample down the middle of this list even if the finger drifts sideways.
+    const row = document.elementFromPoint(d.x, e.clientY)?.closest<HTMLElement>(".slot-row");
+    if (!row || !d.list.contains(row)) return;
+    const index = Number(row.dataset.index);
+    if (index === d.last) return;
+    suppressClick.current = true;
+    const start = d.last;
+    d.last = index;
+    paint(todays.slice(Math.min(start, index), Math.max(start, index) + 1), d.mark);
   }
-  function onHandleUp() {
-    // A stroke already did the work: don't let the click that follows toggle the first row back.
-    if (drag.current?.moved) {
-      suppressClick.current = true;
-      window.setTimeout(() => (suppressClick.current = false), 0);
-    }
+
+  function onHandleUp(e: React.PointerEvent) {
+    if (drag.current?.id !== e.pointerId) return;
+    if (e.type === "pointerup") onHandleMove(e);
     drag.current = null;
   }
 
   if (!col) return null;
-  const todays = daySlots(col).map((x) => x.ms);
   const anyToday = todays.some((ms) => selected.has(ms) || maybe?.has(ms));
   const allToday = todays.length > 0 && todays.every((ms) => selected.has(ms));
 
@@ -202,7 +168,7 @@ export default function DayList({
       </div>
 
       <div className="day-quick">
-        <button type="button" className="chip" disabled={allToday} onClick={() => setMany(todays, true)}>
+        <button type="button" className="chip" disabled={allToday} onClick={() => paint(todays, "yes")}>
           {t("Select all times")}
         </button>
         {day > 0 && (
@@ -210,7 +176,7 @@ export default function DayList({
             <Icon name="copy" size={13} /> {t("Copy previous day")}
           </button>
         )}
-        <button type="button" className="chip" disabled={!anyToday} onClick={() => setMany(todays, false)}>
+        <button type="button" className="chip" disabled={!anyToday} onClick={() => paint(todays, "clear")}>
           {t("Clear")}
         </button>
       </div>
@@ -222,10 +188,11 @@ export default function DayList({
         </span>
         {othersTotal > 0 && <span>{t("Others free")}</span>}
       </div>
-      <div className="daylist-rows">
-        {model.rows.map((r, i) => {
-          const ms = model.cells.get(`${col.key}|${r.key}`);
-          if (ms === undefined) return null;
+      <div className="daylist-rows" onPointerDownCapture={(e) => {
+        // A delayed touch click belongs to the preceding stroke until the next press.
+        if (e.isPrimary && !drag.current) suppressClick.current = false;
+      }}>
+        {todays.map((ms, i) => {
           const mine = selected.has(ms);
           const ifNeeded = !mine && !!maybe?.has(ms);
           const taken = !mine && !ifNeeded && !!busy?.has(ms);
@@ -233,22 +200,23 @@ export default function DayList({
           return (
             <button
               type="button"
-              key={r.key}
+              key={ms}
               className={`slot-row${mine ? " on" : ifNeeded ? " maybe" : taken ? " busy" : ""}`}
               data-slot={ms}
+              data-index={i}
               aria-pressed={mine ? true : ifNeeded ? "mixed" : false}
-              onClick={() => {
-                if (suppressClick.current) return;
+              onClick={(e) => {
+                if (e.detail && suppressClick.current) return;
                 toggle(ms);
-                tick();
               }}
             >
               <span
                 className="slot-check"
-                onPointerDown={(e) => onHandleDown(e, ms)}
+                onPointerDown={(e) => onHandleDown(e, i)}
                 onPointerMove={onHandleMove}
                 onPointerUp={onHandleUp}
                 onPointerCancel={onHandleUp}
+                onLostPointerCapture={onHandleUp}
               >
                 <Icon name="check" size={14} strokeWidth={3} />
               </span>
