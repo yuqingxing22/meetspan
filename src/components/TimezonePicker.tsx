@@ -421,6 +421,7 @@ export default function TimezonePicker({ value, onChange, label, placeholder, id
           }}
           onKeyDown={onKeyDown}
         />
+        {selected && <span className="tz-value" aria-hidden>{shown}</span>}
         <span className="tz-caret" aria-hidden>
           <Icon name="chevronDown" />
         </span>

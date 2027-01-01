@@ -8,6 +8,7 @@ import DateField from "../components/DateField";
 import RepeatEndField from "../components/RepeatEndField";
 import { repeatEndError, repeatEndLabel } from "../lib/repeat";
 import Icon from "../components/Icon";
+import Instruction from "../components/Instruction";
 import InviteQR from "../components/InviteQR";
 import TitleInput from "../components/TitleInput";
 import MeetingLinkField from "../components/MeetingLinkField";
@@ -565,7 +566,9 @@ export default function Create() {
     <div>
       <div className="page-head create-head">
         <h1 className="page-title">{t("New poll")}</h1>
-        <p className="page-sub">{t("Choose when you could meet, then share the poll with your guests.")}</p>
+        <p className="page-sub">
+          <Instruction>{t("Choose when you could meet, then share the poll with your guests.")}</Instruction>
+        </p>
       </div>
 
       {isFirebaseConfigured && auth === "error" && <ConnectionNotice draft />}

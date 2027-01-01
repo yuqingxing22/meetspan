@@ -4,6 +4,7 @@ import { DateTime } from "luxon";
 import DayBand from "../components/DayBand";
 import HeroBand from "../components/HeroBand";
 import Icon from "../components/Icon";
+import Instruction from "../components/Instruction";
 import { avatarColor, initial } from "../lib/avatar";
 import { sessionInFirstWeek } from "../lib/repeat";
 import { finalizedSessions } from "../lib/finalized";
@@ -52,7 +53,7 @@ function Landing() {
             ))}
           </div>
           <h2><span className="step-kicker">1</span>{t("Pick the days")}</h2>
-          <p>{t("Choose dates and hours for a one-time meeting or a weekly series.")}</p>
+          <p><Instruction>{t("Choose dates and hours for a one-time meeting or a weekly series.")}</Instruction></p>
         </article>
         <article className="step-card">
           <div className="step-art art-link" aria-hidden="true">
@@ -64,7 +65,7 @@ function Landing() {
             <span className="art-link-ava a3">P</span>
           </div>
           <h2><span className="step-kicker">2</span>{t("Share the invite link")}</h2>
-          <p>{t("Guests mark when they’re free in their own time zone. No account needed.")}</p>
+          <p><Instruction>{t("Guests mark when they’re free in their own time zone. No account needed.")}</Instruction></p>
         </article>
         <article className="step-card">
           <div className="step-art art-heat" aria-hidden="true">
@@ -73,7 +74,7 @@ function Landing() {
             ))}
           </div>
           <h2><span className="step-kicker">3</span>{t("Choose a time")}</h2>
-          <p>{t("Compare the suggested times, then confirm one and send a calendar invite.")}</p>
+          <p><Instruction>{t("Compare the suggested times, then confirm one and send a calendar invite.")}</Instruction></p>
         </article>
       </section>
 

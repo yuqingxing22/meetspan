@@ -287,12 +287,12 @@ html[data-theme="dark"] body {
   line-height: 1.6;
   text-wrap: balance;
 }
-/* These short instructions have two clauses. Prefer the comma to a
-   mid-word break, but let either clause wrap on very narrow screens. */
-.create-head .page-sub:lang(zh),
-.step-card p:lang(zh) {
-  word-break: keep-all;
-  overflow-wrap: anywhere;
+/* Keep each clause intact unless it is wider than the available space. */
+.instruction-clause {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: top;
+  text-wrap: balance;
 }
 .display em {
   font-style: normal;
@@ -351,6 +351,35 @@ input[type="email"],
 select,
 textarea {
   transition: border-color var(--dur-1) ease, box-shadow var(--dur-2) var(--ease-out), background var(--dur-1) ease;
+}
+/* The input retains its accessible value. Let the visible label wrap and
+   reserve the same height while searching so the menu doesn't jump. */
+.tz-combo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.tz-input, .tz-value {
+  grid-area: 1 / 1;
+}
+.tz-input {
+  min-height: 100%;
+}
+.tz-value {
+  z-index: 1;
+  align-self: center;
+  padding: 7px 40px 7px 15px;
+  font-size: 15px;
+  line-height: 1.35;
+  color: var(--text);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+.tz-input[aria-expanded="false"]:not(.tz-input-empty) {
+  color: transparent;
+}
+.tz-input[aria-expanded="true"] + .tz-value {
+  visibility: hidden;
 }
 .avatar {
   color: #fff;
@@ -1860,6 +1889,9 @@ html {
     background: var(--surface);
     box-shadow: var(--shadow);
   }
+  @media (min-width: 640px) {
+    .settings-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  }
   .setting-control .seg button { padding-inline: 9px; }
   .setting-control:has(> .seg) { container-type: inline-size; }
   @container (max-width: 290px) {
@@ -1873,7 +1905,7 @@ html {
   }
   .setting-control .seg button, .setting-control .swatch-btn { min-height: 40px; }
   .setting-control .btn { white-space: normal; height: auto; min-height: 44px; }
-  input[type="text"], input[type="email"], input[type="url"], select, textarea { font-size: 16px; }
+  input[type="text"], input[type="email"], input[type="url"], select, textarea, .tz-value { font-size: 16px; }
 }
 @media (max-width: 370px) {
   .brand { font-size: 15px; gap: 6px; }
