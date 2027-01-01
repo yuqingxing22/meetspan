@@ -15,6 +15,8 @@ const config: CapacitorConfig = {
   ios: {
     // Native sign-in and APNs return credentials through the bridge.
     loggingBehavior: "none",
+    // AppDelegate owns foreground presentation and navigation on notification taps.
+    handleApplicationNotifications: false,
     // The page draws under the status bar and home indicator and pads itself
     // with safe-area insets (see styles/shell.css).
     contentInset: "never",
