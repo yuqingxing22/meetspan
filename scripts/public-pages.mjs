@@ -66,6 +66,7 @@ try {
         ...(name ? {} : {alternateName:brand(!zh),operatingSystem:"Web",applicationCategory:"BusinessApplication"})};
       const meta = [
         '<title>'+title+'</title>',
+        ...(route === "/" ? ['<meta name="shenma-site-verification" content="d57fa4a23c01a99fa967b9665ce8df89_1798772709">'] : []),
         '<meta name="apple-mobile-web-app-title" content="'+brand(zh)+'">',
         '<meta property="og:site_name" content="'+brand(zh)+'">',
         '<meta name="description" content="'+description+'">',
