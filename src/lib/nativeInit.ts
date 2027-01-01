@@ -3,6 +3,7 @@ import { Keyboard } from "@capacitor/keyboard";
 import { SplashScreen } from "@capacitor/splash-screen";
 import { StatusBar, Style } from "@capacitor/status-bar";
 import { isNative, routeFromUrl } from "./native";
+import { setKeyboardHeight } from "./nativeKeyboard";
 import { resolvedTheme, subscribePrefs } from "./prefs";
 
 /**
@@ -29,8 +30,14 @@ export function startNative(go: (route: string) => void): () => void {
       if (route) go(route);
     }),
     // The tab bar would otherwise ride up on top of the keyboard.
-    Keyboard.addListener("keyboardWillShow", () => root.classList.add("kb-open")),
-    Keyboard.addListener("keyboardWillHide", () => root.classList.remove("kb-open")),
+    Keyboard.addListener("keyboardWillShow", ({ keyboardHeight }) => {
+      root.classList.add("kb-open");
+      setKeyboardHeight(keyboardHeight);
+    }),
+    Keyboard.addListener("keyboardWillHide", () => {
+      root.classList.remove("kb-open");
+      setKeyboardHeight(0);
+    }),
   ];
 
   // The app was opened by tapping a link while it was closed.

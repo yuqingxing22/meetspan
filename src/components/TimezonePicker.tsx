@@ -14,6 +14,7 @@ import {
   type TzInfo,
 } from "../lib/slots";
 import { listRecentTzs, rememberTz } from "../lib/recentZones";
+import { prepareZoneKeyboard } from "../lib/nativeKeyboard";
 import Icon from "./Icon";
 import { indexedTzInfo, positionZoneMenu, zoneClock, zoneShortcuts } from "./zoneMenu";
 import { getLang, t, uses24h } from "../lib/i18n";
@@ -160,6 +161,7 @@ export default function TimezonePicker({ value, onChange, label, placeholder, id
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
+  const pendingTouch = useRef<number | null>(null);
 
   const keyboardMove = useRef(false);
   const scrolled = useRef(false);
@@ -318,6 +320,26 @@ export default function TimezonePicker({ value, onChange, label, placeholder, id
     inputRef.current?.blur();
   }, [onChange]);
 
+  // Give iOS the duration of the tap to paint the list. Wait for release
+  // before requesting focus so a swipe can still scroll the page.
+  function startTouch(e: React.PointerEvent<HTMLInputElement>) {
+    if (open || !e.isPrimary || e.pointerType !== "touch" || !document.documentElement.classList.contains("native")) return;
+    pendingTouch.current = e.pointerId;
+    setOpen(true);
+  }
+
+  function endTouch(e: React.PointerEvent<HTMLInputElement>) {
+    if (pendingTouch.current !== e.pointerId) return;
+    pendingTouch.current = null;
+    const input = e.currentTarget;
+    if (e.type === "pointerup" && document.elementFromPoint(e.clientX, e.clientY) === input) {
+      // WebKit can skip its default focus when the menu appears during a tap.
+      input.focus();
+    } else if (document.activeElement !== input) {
+      setOpen(false);
+    }
+  }
+
   function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
     if (e.nativeEvent.isComposing) return;
     keyboardMove.current = e.key === "ArrowDown" || e.key === "ArrowUp";
@@ -372,11 +394,17 @@ export default function TimezonePicker({ value, onChange, label, placeholder, id
           className={`tz-input${selected ? "" : " tz-input-empty"}`}
           value={open ? query : shown}
           placeholder={open ? t("City or UTC offset") : shown || placeholder || t("Choose a time zone")}
+          onPointerDown={startTouch}
+          onPointerUp={endTouch}
+          onPointerCancel={endTouch}
           onClick={() => setOpen(true)}
-          onFocus={() => {
+          onFocus={(e) => {
+            if (open) return;
+            // A label tap or keyboard navigation can focus the field directly.
+            prepareZoneKeyboard(e.currentTarget);
             // Commit the input's empty search value, ARIA target and menu
             // placement before the browser handles typing or a paste.
-            if (!open) flushSync(() => setOpen(true));
+            flushSync(() => setOpen(true));
           }}
           onChange={(e) => {
             keyboardMove.current = false;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { canonicalTz, earlyCityMatches, tzInfo } from "../lib/slots";
-import { menuPosition, zoneClock, zoneShortcuts } from "./zoneMenu";
+import { menuPosition, menuRevealDelta, zoneClock, zoneShortcuts } from "./zoneMenu";
 
 describe("time zone shortcuts", () => {
   it("finds cities and bilingual aliases before the offset index is ready", () => {
@@ -32,6 +32,17 @@ describe("time zone shortcuts", () => {
 });
 
 describe("time zone menu placement", () => {
+  it("moves a field covered by the keyboard just far enough to show it", () => {
+    const delta = menuRevealDelta({ top: 517, bottom: 563 }, 125, 537);
+    expect(delta).toBe(50);
+    expect(menuPosition({ top: 517 - delta, bottom: 563 - delta }, 125, 537))
+      .toEqual({ up: true, height: 300 });
+  });
+  it("keeps visible fields in place and handles the sticky header and short viewports", () => {
+    expect(menuRevealDelta({ top: 414, bottom: 460 }, 125, 537)).toBe(0);
+    expect(menuRevealDelta({ top: 92, bottom: 138 }, 125, 537)).toBe(-57);
+    expect(menuRevealDelta({ top: 160, bottom: 206 }, 125, 155)).toBe(0);
+  });
   it("prefers the bottom if the entire menu fits", () => {
     expect(menuPosition({ top: 505, bottom: 550 }, 60, 900)).toEqual({ up: false, height: 300 });
   });

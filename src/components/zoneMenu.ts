@@ -1,5 +1,6 @@
 import { DateTime } from "luxon";
 import type { Lang } from "../lib/i18n";
+import { keyboardTop, watchKeyboard } from "../lib/nativeKeyboard";
 import { canonicalTz, COMMON_TZS, tzInfo, zoneInfoAtOffset, type TzInfo } from "../lib/slots";
 
 /** Read the wall clock and abbreviation in one pass for the full picker
@@ -64,6 +65,18 @@ export function menuPosition(field: { top: number; bottom: number }, top: number
   return { up, height: Math.max(0, Math.min(maxHeight, up ? above : below)) };
 }
 
+/** Keep an obscured field on the nearest edge rather than moving it across
+ * the whole screen when switching inputs with the keyboard already open. */
+export function menuRevealDelta(field: { top: number; bottom: number }, top: number, bottom: number) {
+  const spare = bottom - top - (field.bottom - field.top);
+  if (spare <= 0) return 0;
+  const margin = Math.min(24, spare / 5);
+  if (field.bottom > bottom) return field.bottom - bottom + margin;
+  if (field.top < top || Math.max(field.top - top, bottom - field.bottom) < 135)
+    return field.top - top - margin;
+  return 0;
+}
+
 /** Account for the iOS keyboard, browser zoom, sticky chrome and the edit dialog. */
 export function positionZoneMenu(input: HTMLInputElement, list: HTMLUListElement) {
   const viewport = window.visualViewport;
@@ -80,16 +93,16 @@ export function positionZoneMenu(input: HTMLInputElement, list: HTMLUListElement
     const tab = tabs?.getBoundingClientRect();
     const bottom = Math.min(
       viewTop + (viewport?.height ?? innerHeight),
+      viewTop + keyboardTop() / (viewport?.scale || 1),
       modal?.getBoundingClientRect().bottom ?? Infinity,
       tab?.height ? tab.top : Infinity,
     ) - 8;
     let box = input.getBoundingClientRect();
     // Reveal the field on focus or keyboard resize only. Don't pull the page
     // back when someone deliberately scrolls it with the list open.
-    if (reveal && bottom > top + box.height) {
-      const room = Math.max(box.top - top, bottom - box.bottom);
-      if (box.top < top || box.bottom > bottom || room < 135) {
-        const delta = box.top - top - Math.min(24, (bottom - top - box.height) / 5);
+    if (reveal) {
+      const delta = menuRevealDelta(box, top, bottom);
+      if (delta) {
         (modal ?? window).scrollBy({ top: delta, behavior: "instant" });
         box = input.getBoundingClientRect();
       }
@@ -110,15 +123,20 @@ export function positionZoneMenu(input: HTMLInputElement, list: HTMLUListElement
   // Measure the anchor before laying out any options. The first paint then
   // uses the final side and max height even when we reveal a scrolled field.
   list.hidden = true;
-  reveal = true;
+  // Don't move a field under a finger before the tap completes.
+  reveal = document.activeElement === input;
   place();
   list.hidden = false;
+  // iOS pans the field into view itself as the keyboard opens. Reposition
+  // the menu without fighting that pan or scrolling the form a second time.
+  const stopWatching = watchKeyboard(scroll);
   window.addEventListener("resize", resize);
   window.addEventListener("scroll", scroll);
   modal?.addEventListener("scroll", scroll);
   viewport?.addEventListener("resize", resize);
   viewport?.addEventListener("scroll", scroll);
   return () => {
+    stopWatching();
     cancelAnimationFrame(frame);
     window.removeEventListener("resize", resize);
     window.removeEventListener("scroll", scroll);
