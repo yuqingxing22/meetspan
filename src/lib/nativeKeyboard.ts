@@ -93,16 +93,33 @@ export function prepareZoneKeyboard(input: HTMLInputElement) {
   if (!cold || !document.documentElement.classList.contains("native")) return;
   cold = false;
   input.inputMode = "none";
-  let frame = requestAnimationFrame(() => {
-    frame = requestAnimationFrame(restore);
-  });
-  // Frames can be paused during app transitions.
-  const timeout = window.setTimeout(restore, 80);
+  // A paste or hardware keystroke can land in the same frame that starts
+  // the keyboard. Give the latest result its own paint before handing off.
+  let task = 0;
+  // Start from the first menu frame, or the most recent edit if later.
+  let frame = requestAnimationFrame(scheduleAfterEdit);
+  function scheduleAfterEdit() {
+    window.clearTimeout(task);
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        // Later callbacks in this same frame may still deliver input.
+        task = window.setTimeout(restore, 0);
+      });
+    });
+  }
+  // On a busy first focus, WebKit can deliver the next frame and its
+  // input after 80 ms. Use a single deadline for stalled frames. Typing
+  // reschedules the paint but must never extend this fallback.
+  const timeout = window.setTimeout(restore, 160);
+  input.addEventListener("input", scheduleAfterEdit);
   input.addEventListener("blur", restore, { once: true });
   function restore() {
     window.clearTimeout(timeout);
+    window.clearTimeout(task);
     cancelAnimationFrame(frame);
     input.removeEventListener("blur", restore);
+    input.removeEventListener("input", scheduleAfterEdit);
     input.inputMode = "text";
   }
 }

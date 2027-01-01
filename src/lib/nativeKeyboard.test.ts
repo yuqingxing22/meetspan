@@ -32,9 +32,83 @@ describe("native time zone input", () => {
     prepareZoneKeyboard(input);
     vi.advanceTimersByTime(16);
     expect(input.inputMode).toBe("none");
-    vi.advanceTimersByTime(16);
+    vi.advanceTimersByTime(32);
+    // Allow input from later callbacks in the final frame.
+    expect(input.inputMode).toBe("none");
+    vi.advanceTimersToNextTimer();
     expect(input.inputMode).toBe("text");
     prepareZoneKeyboard(input);
+    expect(input.inputMode).toBe("text");
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("paints a query received on the keyboard handoff frame before enabling keys", async () => {
+    const { prepareZoneKeyboard } = await import("./nativeKeyboard");
+    const input = field();
+    prepareZoneKeyboard(input);
+    vi.advanceTimersByTime(48);
+    input.dispatchEvent(new Event("input"));
+    vi.advanceTimersByTime(32);
+    expect(input.inputMode).toBe("none");
+    vi.advanceTimersToNextTimer();
+    expect(input.inputMode).toBe("text");
+    input.dispatchEvent(new Event("input"));
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("uses the latest input when the search changes between frames", async () => {
+    const { prepareZoneKeyboard } = await import("./nativeKeyboard");
+    const input = field();
+    prepareZoneKeyboard(input);
+    input.dispatchEvent(new Event("input"));
+    vi.advanceTimersByTime(16);
+    input.dispatchEvent(new Event("input"));
+    vi.advanceTimersByTime(31);
+    expect(input.inputMode).toBe("none");
+    vi.advanceTimersByTime(2);
+    expect(input.inputMode).toBe("text");
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("lets an early edit render when two frames take longer than 80 ms", async () => {
+    const { prepareZoneKeyboard } = await import("./nativeKeyboard");
+    const input = field();
+    vi.stubGlobal("requestAnimationFrame", (fn: () => void) => setTimeout(fn, 48));
+    prepareZoneKeyboard(input);
+    input.dispatchEvent(new Event("input"));
+    vi.advanceTimersByTime(96);
+    expect(input.inputMode).toBe("none");
+    vi.advanceTimersToNextTimer();
+    expect(input.inputMode).toBe("text");
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("does not start the keyboard before WebKit delivers a delayed second frame", async () => {
+    const { prepareZoneKeyboard } = await import("./nativeKeyboard");
+    const input = field();
+    const delays = [8, 84];
+    vi.stubGlobal("requestAnimationFrame", (fn: () => void) => setTimeout(fn, delays.shift() ?? 16));
+    prepareZoneKeyboard(input);
+    vi.advanceTimersByTime(92);
+    expect(input.inputMode).toBe("none");
+    input.dispatchEvent(new Event("input"));
+    vi.advanceTimersByTime(32);
+    expect(input.inputMode).toBe("none");
+    vi.advanceTimersToNextTimer();
+    expect(input.inputMode).toBe("text");
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("bounds the wait when frames stop and the user keeps typing", async () => {
+    vi.stubGlobal("requestAnimationFrame", () => 42);
+    const { prepareZoneKeyboard } = await import("./nativeKeyboard");
+    const input = field();
+    prepareZoneKeyboard(input);
+    for (let i = 0; i < 8; i++) {
+      expect(input.inputMode).toBe("none");
+      input.dispatchEvent(new Event("input"));
+      vi.advanceTimersByTime(20);
+    }
     expect(input.inputMode).toBe("text");
     expect(vi.getTimerCount()).toBe(0);
   });
@@ -43,6 +117,8 @@ describe("native time zone input", () => {
     const { prepareZoneKeyboard } = await import("./nativeKeyboard");
     const input = field();
     prepareZoneKeyboard(input);
+    input.dispatchEvent(new Event("input"));
+    vi.advanceTimersByTime(32);
     input.dispatchEvent(new Event("blur"));
     expect(input.inputMode).toBe("text");
     expect(vi.getTimerCount()).toBe(0);
@@ -53,7 +129,7 @@ describe("native time zone input", () => {
     const { prepareZoneKeyboard } = await import("./nativeKeyboard");
     const input = field();
     prepareZoneKeyboard(input);
-    vi.advanceTimersByTime(80);
+    vi.advanceTimersByTime(160);
     expect(input.inputMode).toBe("text");
   });
 
