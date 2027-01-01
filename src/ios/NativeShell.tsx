@@ -51,19 +51,12 @@ function Welcome({ done }: { done: () => void }) {
 
 function EmptyPolls() {
   const { data } = useSocial();
-  if (data?.cards.length) return (
-    <Link className="ios-row ios-all" to="/new">
-      <Icon name="plus" />{t("New poll")}<Icon name="chevronRight" size={16} />
-    </Link>
-  );
+  if (data?.cards.length) return null;
   return (
     <section className="ios-empty">
       <Sky small />
       <h2>{say("还没有排期", "No polls yet")}</h2>
       <p>{say("选几个合适的日期，让大家在各自的时区里选时间。", "Pick a few dates. Everyone can reply in their own time zone.")}</p>
-      <Link className="btn btn-primary" to="/new" onClick={tap}>
-        <Icon name="plus" size={19} />{t("New poll")}
-      </Link>
       <Link className="ios-tutorial" to="/new?tour=1">
         <Icon name="help" size={17} />{say("看看怎么用", "Take a quick tour")}
       </Link>
@@ -86,22 +79,24 @@ function Today() {
   }, []);
   const date = DateTime.fromJSDate(now).setZone(tz || "local").setLocale(lang === "zh" ? "zh-CN" : "en-US");
   const label = (date.isValid ? date : DateTime.fromJSDate(now)).toFormat(lang === "zh" ? "M月d日 cccc" : "cccc, LLLL d");
-  return <header className="ios-today"><span>{label}</span><h1>{say("我的排期", "My polls")}</h1></header>;
+  return <header className="ios-today">
+    <div><span>{label}</span><h1>{say("我的排期", "My polls")}</h1></div>
+    <Link className="btn btn-primary" to="/new" onClick={tap}><Icon name="plus" size={18} />{t("New poll")}</Link>
+  </header>;
 }
 
 function TabBar({ unread }: { unread: number }) {
   const tabs = [
     ["/", "calendar", say("排期", "Polls"), "polls"],
     ["/contacts", "users", say("联系人", "Contacts"), "contacts"],
-    ["/new", "plus", say("新建", "New"), undefined],
     ["/notifications", "bell", say("通知", "Alerts"), "alerts"],
     ["/settings", "user", say("我的", "Me"), "settings"],
   ] as const;
   return (
     <nav className="tabbar ios-dock" aria-label={t("Main")}>
       {tabs.map(([to, icon, label, target]) => (
-        <NavLink key={to} to={to} end data-tour={target} data-action={icon} onClick={tick} aria-label={to === "/new" ? t("New poll") : undefined}>
-          <span><Icon name={icon} size={23} strokeWidth={icon === "plus" ? 2.4 : 1.85} /></span>
+        <NavLink key={to} to={to} end data-tour={target} data-action={icon} onClick={tick}>
+          <span><Icon name={icon} size={23} strokeWidth={1.85} /></span>
           {label}
           {icon === "bell" && unread > 0 && <b className="ms-dot">{unread > 99 ? "99+" : unread}</b>}
         </NavLink>
@@ -145,12 +140,12 @@ export default function NativeShell({ pageKey, unread, touring, toggleTour }: Pr
 
   const details = legal || ["/faq", "/support", "/about"].includes(pathname);
   const invited = pathname.startsWith("/private/");
-  const back = fromWelcome ? "/" : details ? "/settings?tab=about" : invited ? "/notifications" : null;
+  const back = fromWelcome ? "/" : details ? "/settings?tab=about" : invited ? "/notifications" : pathname === "/new" ? "/" : null;
   const showInbox = home && data?.me && (data.cards.length > 0 || data.requests.some(r => r.incoming));
   return (
     <>
       {!fromWelcome && <Release banner />}
-      {back && <Link className="ios-back" to={back} replace><Icon name="chevronLeft" />{say("返回", "Back")}</Link>}
+      {back && <Link className="ios-back" to={back} replace><Icon name="chevronLeft" />{pathname === "/new" ? say("排期", "Polls") : say("返回", "Back")}</Link>}
       <div key={pageKey} className="page-enter ios-page" data-screen={pathname.split("/")[1] || "home"}>
         {home && <Today />}
         {showInbox && <Inbox compact />}

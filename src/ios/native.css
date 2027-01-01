@@ -75,7 +75,7 @@ html.native body { background: var(--bg); }
   inset-inline: calc(12px + var(--safe-left)) calc(12px + var(--safe-right));
   margin-inline: auto;
   max-width: 540px;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   height: 68px;
   z-index: 30;
   padding: 5px;
@@ -104,14 +104,6 @@ html.native body { background: var(--bg); }
 }
 .ios-dock a > span { display: grid; place-items: center; height: 26px; }
 .ios-dock a.active { background: var(--brand-soft); color: var(--brand-ink); font-weight: 700; }
-.ios-dock a[data-action="plus"] { gap: 1px; }
-.ios-dock a[data-action="plus"] > span {
-  color: var(--on-brand);
-  width: 38px;
-  height: 31px;
-  border-radius: 16px;
-  background: var(--brand);
-}
 .ios-dock .ms-dot { background: var(--danger); border: 1px solid var(--surface); color: white; }
 .ios-dock a:active, .ios-identity:active, .ios-row:active { background: var(--surface-3); }
 .ios-app .content:has(.ios-welcome) {
@@ -308,3 +300,28 @@ html.native body { background: var(--bg); }
 @media (prefers-reduced-motion: reduce) {
   .ios-app .ios-dock { transition: none; }
 }
+
+.ios-today { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.ios-today .btn { white-space: normal; }
+.ios-empty p { margin-bottom: 6px; }
+.ios-settings-section h2 { font-size: .94rem; font-weight: 600; color: var(--text-dim); margin: 22px 14px 8px; }
+.ios-app .ios-page[data-screen="new"] { max-width: 760px; }
+.ios-page[data-screen="new"] .create-layout { display: grid; grid-template-columns: minmax(0, 1fr); }
+.ios-page[data-screen="new"] .create-aside { position: static; }
+.ios-page[data-screen="new"] .create-main > .card { padding: clamp(16px, 4vw, 26px); }
+:lang(zh) .ios-page :is(.page-title,.ios-today h1) { letter-spacing: 0; }
+
+.ios-app .ms-empty.card {
+  align-items: flex-start;
+  text-align: start;
+  justify-content: flex-start;
+  min-height: auto;
+  padding: clamp(24px, 6vh, 56px) 0;
+}
+.ios-app .ms-empty .ms-symbol { width: 56px; height: 56px; border-radius: 18px; }
+.ios-app .ms-empty .ms-symbol svg { width: 26px; height: 26px; }
+.ios-app .ms-empty p { text-wrap: pretty; }
+.ios-app .ms-empty .signin-buttons { margin-inline: 0; }
+.ios-app .ms-empty > a.btn { padding-inline: 0; }
+.ios-app .ms-inbox .ms-switch button { min-height: 44px; }
+.ios-app .ios-identity { background: var(--brand-soft); border-color: transparent; }

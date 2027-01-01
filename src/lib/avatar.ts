@@ -9,5 +9,5 @@ export function avatarColor(id: string): string {
 }
 
 export function initial(name: string): string {
-  return (name.trim().charAt(0) || "?").toUpperCase();
+  return (name.match(/[\p{L}\p{N}]/u)?.[0] || "?").toUpperCase();
 }

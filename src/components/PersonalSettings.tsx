@@ -10,11 +10,11 @@ import TimezonePicker from "./TimezonePicker";
 import SignInButtons from "./SignInButtons";
 import Icon from "./Icon";
 
-const avatars = ["🌿", "🌙", "🌊", "☀️", "🪐", "🦊", "🐼", "🌻"];
+import { avatarColor, initial } from "../lib/avatar";
 export function Identity({ person, sub }: { person: Person; sub?: string }) {
   return (
     <div className="ms-identity">
-      <span aria-hidden="true">{avatars[person.avatar]}</span>
+      <span aria-hidden="true" style={{ backgroundColor: avatarColor(person.id), color: "white" }}>{initial(person.name)}</span>
       <div>
         <strong>{person.name}</strong>
         {sub && <small>{sub}</small>}
@@ -46,14 +46,7 @@ export function Gate({
         : "";
   return (
     <div className="ms-page ms-stack">
-      <div className="ms-between">
-        <h1 className="page-title">{title}</h1>
-        {uid && (
-          <button className="btn btn-sm" onClick={() => void refresh()}>
-            {say("刷新", "Refresh")}
-          </button>
-        )}
-      </div>
+      <h1 className="page-title">{title}</h1>
       {mobileWeb && deepLink && (
         <a className="btn" href={deepLink}>
           {say("在几时见 App 中打开", "Open in MeetSpan")}
@@ -102,9 +95,10 @@ export function Gate({
       ) : (
         <>
           {failed && (
-            <p className="notice notice-warn" role="status">
-              {say("暂时无法同步，请稍后刷新。", "Unable to sync. Refresh to retry.")}
-            </p>
+            <div className="notice notice-warn ms-between">
+              <span role="status">{say("暂时无法同步", "Unable to sync")}</span>
+              <button className="btn btn-sm" onClick={() => void refresh()}>{say("重试", "Try again")}</button>
+            </div>
           )}
           {!data ? (
             !failed && <p role="status">{say("正在同步…", "Syncing…")}</p>
@@ -188,8 +182,7 @@ function Editor() {
   const { data, run } = useSocial(),
     prefs = usePrefs(),
     me = data?.me;
-  const [name, setName] = useState(me?.name ?? prefs.name.slice(0, 32)),
-    [avatar, setAvatar] = useState(me?.avatar ?? 0);
+  const [name, setName] = useState(me?.name ?? prefs.name.slice(0, 32));
   const [zone, setZone] = useState(me?.zone || prefs.tz || detectTz()),
     [share, setShare] = useState(!!me?.shareZone);
   const [duration, setDuration] = useState(me?.duration ?? 60),
@@ -205,7 +198,7 @@ function Editor() {
         op: "profile",
         name,
         zone,
-        avatar,
+        avatar: me?.avatar ?? 0,
         shareZone: share,
         duration,
         quietStart: start,
@@ -245,17 +238,10 @@ function Editor() {
     <div className="ms-stack">
       <p className="ms-hint">
         {say(
-          "先选一个头像和称呼，对方在确认申请前就能看到。",
-          "Choose an avatar and a name people will recognize before accepting.",
+          "填写对方能认出的称呼。对方在确认申请前就能看到。",
+          "Use a name people will recognize when they receive your request.",
         )}
       </p>
-      <div className="ms-avatars">
-        {avatars.map((a, i) => (
-          <button key={a} aria-pressed={avatar === i} onClick={() => setAvatar(i)}>
-            {a}
-          </button>
-        ))}
-      </div>
       <label className="ms-field">
         {say("显示名称", "Display name")}
         <input maxLength={32} value={name} onChange={(e) => setName(e.target.value)} />

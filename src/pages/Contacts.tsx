@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
 import { Gate, Identity } from "../components/PersonalSettings";
@@ -20,6 +20,17 @@ function Directory() {
     { node, show } = useToast();
   const [params, setParams] = useSearchParams();
   const [code, setCode] = useState(params.get("code") || "");
+  const incomingCode = params.get("code") || "";
+  const [inviteOpen, setInviteOpen] = useState(!!incomingCode);
+  const inviteForm = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    if (incomingCode) {
+      setCode(incomingCode);
+      setPeer(undefined);
+      setInviteOpen(true);
+      inviteForm.current?.scrollIntoView({ block: "start" });
+    }
+  }, [incomingCode]);
   const [busy, setBusy] = useState(false),
     [peer, setPeer] = useState<Person>();
   const [group, setGroup] = useState("");
@@ -42,6 +53,7 @@ function Directory() {
         setPeer(undefined);
         setCode("");
         setParams({}, { replace: true });
+        setInviteOpen(false);
       }
       if (message) show(message);
     } catch (e) {
@@ -83,86 +95,6 @@ function Directory() {
   }
   return (
     <fieldset className="ms-stack ms-body" disabled={busy}>
-      <section className="card ms-stack">
-        <h2>{say("通过邀请码添加", "Connect by code")}</h2>
-        <div className="ms-code">
-          <input
-            value={code}
-            aria-label={say("邀请码", "Invitation code")}
-            maxLength={14}
-            placeholder={say("输入 10 位邀请码", "10-character code")}
-            autoCorrect="off"
-            autoCapitalize="characters"
-            onChange={(e) => {
-              setCode(e.target.value.toUpperCase().replace(/[\s-]/g, ""));
-              setPeer(undefined);
-            }}
-          />
-          <button
-            className="btn btn-primary"
-            disabled={code.length !== 10}
-            onClick={() => void act({ op: "lookup", code })}
-          >
-            {say("查看", "Look up")}
-          </button>
-        </div>
-        {peer && (
-          <div className="ms-between">
-            <Identity person={peer} />
-            <button
-              className="btn"
-              onClick={() => void act({ op: "request", code }, say("已发送申请，等待对方确认", "Request sent"))}
-            >
-              {say("发送申请", "Send request")}
-            </button>
-          </div>
-        )}
-        <p className="ms-hint">
-          {say(
-            "邀请码 24 小时内有效，限用一次。双方确认后才能互发排期。",
-            "Codes expire in 24 hours and work once. Both people must agree before sharing polls.",
-          )}
-        </p>
-        {!own ? (
-          <button className="btn" onClick={() => void act({ op: "issue" })}>
-            {say("生成我的邀请码", "Create my code")}
-          </button>
-        ) : (
-          <div className="ms-stack ms-qr">
-            <QRCodeSVG size={148} value={url} marginSize={3} title={say("扫描邀请码", "Scan invitation")} />
-            <strong>{own.code.slice(0, 5) + " " + own.code.slice(5)}</strong>
-            <small>
-              {say("有效至 ", "Expires ")}
-              {new Date(own.expires).toLocaleString(getLang()==="zh"?"zh-CN":"en", {hour12:!uses24h()})}
-            </small>
-            <div className="ms-actions">
-              <button
-                className="btn btn-sm"
-                onClick={async () =>
-                  show(
-                    (await copyText(own.code))
-                      ? say("已复制", "Copied")
-                      : say("请长按复制", "Touch and hold to copy"),
-                  )
-                }
-              >
-                {say("复制", "Copy")}
-              </button>
-              {canShare && (
-                <button
-                  className="btn btn-sm"
-                  onClick={() => void shareLink({ title: "MeetSpan", text: own.code, url })}
-                >
-                  {say("分享", "Share")}
-                </button>
-              )}
-              <button className="btn btn-sm" onClick={() => void act({ op: "expire" })}>
-                {say("撤销", "Revoke")}
-              </button>
-            </div>
-          </div>
-        )}
-      </section>
       {data!.requests.length > 0 && (
         <section className="card ms-stack">
           <h2>{say("联系人申请", "Requests")}</h2>
@@ -186,7 +118,10 @@ function Directory() {
                 <button className="btn btn-sm" onClick={() => void act({ op: "reject", peer: p.id })}>
                   {p.incoming ? say("拒绝", "Decline") : say("撤回", "Withdraw")}
                 </button>
-                {safety(p)}
+                <details className="ms-safety">
+                  <summary>{say("更多操作", "More options")}</summary>
+                  <div className="ms-actions">{safety(p)}</div>
+                </details>
               </div>
             </div>
           ))}
@@ -197,15 +132,22 @@ function Directory() {
           <h2>
             {say("我的联系人", "My contacts")} · {contacts.length}
           </h2>
-          {groups.length > 0 && (
+          <button className="btn btn-sm" onClick={() => {
+            setInviteOpen(true);
+            requestAnimationFrame(() => {
+              inviteForm.current?.querySelector("summary")?.focus({ preventScroll: true });
+              inviteForm.current?.scrollIntoView({ block: "start" });
+            });
+          }}>{say("添加联系人", "Add contact")}</button>
+        </div>
+        {groups.length > 0 && (
             <select aria-label={say("分组", "Group")} value={group} onChange={(e) => setGroup(e.target.value)}>
               <option value="">{say("所有分组", "All groups")}</option>
               {groups.map((g) => (
                 <option key={g}>{g}</option>
               ))}
             </select>
-          )}
-        </div>
+        )}
         {!contacts.length && (
           <p className="ms-hint">
             {say(
@@ -265,6 +207,88 @@ function Directory() {
             </div>
           ))}
       </section>
+      <details ref={inviteForm} className="card ms-invite" open={inviteOpen} onToggle={e => setInviteOpen(e.currentTarget.open)}>
+        <summary>{say("通过邀请码添加联系人", "Add a contact by code")}</summary>
+        <div className="ms-stack">
+          <div className="ms-code">
+            <input
+              value={code}
+              aria-label={say("邀请码", "Invitation code")}
+              maxLength={14}
+              placeholder={say("输入 10 位邀请码", "10-character code")}
+              autoCorrect="off"
+              autoCapitalize="characters"
+              onChange={(e) => {
+                setCode(e.target.value.toUpperCase().replace(/[\s-]/g, ""));
+                setPeer(undefined);
+              }}
+            />
+            <button
+              className="btn btn-primary"
+              disabled={code.length !== 10}
+              onClick={() => void act({ op: "lookup", code })}
+            >
+              {say("查看", "Look up")}
+            </button>
+          </div>
+          {peer && (
+            <div className="ms-between">
+              <Identity person={peer} />
+              <button
+                className="btn"
+                onClick={() => void act({ op: "request", code }, say("已发送申请，等待对方确认", "Request sent"))}
+              >
+                {say("发送申请", "Send request")}
+              </button>
+            </div>
+          )}
+          <p className="ms-hint">
+            {say(
+              "邀请码 24 小时内有效，限用一次。双方确认后才能互发排期。",
+              "Codes expire in 24 hours and work once. Both people must agree before sharing polls.",
+            )}
+          </p>
+          {!own ? (
+            <button className="btn" onClick={() => void act({ op: "issue" })}>
+              {say("生成我的邀请码", "Create my code")}
+            </button>
+          ) : (
+            <div className="ms-stack ms-qr">
+              <QRCodeSVG size={148} value={url} marginSize={3} title={say("扫描邀请码", "Scan invitation")} />
+              <strong>{own.code.slice(0, 5) + " " + own.code.slice(5)}</strong>
+              <small>
+                {say("有效至 ", "Expires ")}
+                {new Date(own.expires).toLocaleString(getLang()==="zh"?"zh-CN":"en", {hour12:!uses24h()})}
+              </small>
+              <div className="ms-actions">
+                <button
+                  className="btn btn-sm"
+                  onClick={async () =>
+                    show(
+                      (await copyText(own.code))
+                        ? say("已复制", "Copied")
+                        : say("请长按复制", "Touch and hold to copy"),
+                    )
+                  }
+                >
+                  {say("复制", "Copy")}
+                </button>
+                {canShare && (
+                  <button
+                    className="btn btn-sm"
+                    onClick={() => void shareLink({ title: "MeetSpan", text: own.code, url })}
+                  >
+                    {say("分享", "Share")}
+                  </button>
+                )}
+                <button className="btn btn-sm" onClick={() => void act({ op: "expire" })}>
+                  {say("撤销", "Revoke")}
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </details>
       {data!.blocked.length > 0 && (
         <section className="card ms-stack">
           <h2>{say("已屏蔽", "Blocked")}</h2>

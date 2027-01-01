@@ -19,7 +19,7 @@ const EN: Section[] = [
   {
     h: "Contacts and private polls",
     p: [
-      "Where available, you can sign in and set a name, preset avatar, time zone, meeting length and quiet hours. People exchanging a code see your name and avatar. Only confirmed contacts see a time zone you choose to share. We do not upload your address book.",
+      "Where available, you can sign in and set a name, time zone, meeting length and quiet hours. People exchanging a code see your name and an avatar based on it. Only confirmed contacts see a time zone you choose to share. We do not upload your address book.",
       "Cloudflare stores your account ID, profile, one-use codes, requests, contact lists, private labels, blocks, reports, invitations, meeting links, times and preset replies. Forwarding an invitation gives no access. The organizer sees individual responses. Guests see their own selections and group counts. Only invited accounts and the organizer can open the poll.",
       "Codes and requests expire after 24 hours. Reports are cleared after review or after 90 days. Inactive private polls are removed after 365 days. You can remove contacts, block or report accounts, and delete your account in Settings. Unsent drafts and reminders are stored locally on this device.",
       "If you enable notifications, we store the device token and language and use Apple Push Notification service to deliver generic alerts. Meeting titles, links and individual replies stay out of alerts. You can turn off push in Settings.",
@@ -80,7 +80,7 @@ const ZH_SECTIONS: Section[] = [
   {
     h: "联系人与受邀排期",
     p: [
-      "在支持此功能的平台上，登录后可设置称呼、预设头像、时区、会议时长和免打扰时段。交换邀请码时，对方会看到你的称呼和头像。你选择共享的时区只向已确认的联系人显示。我们不上传你的通讯录。",
+      "在支持此功能的平台上，登录后可设置称呼、时区、会议时长和免打扰时段。交换邀请码时，对方会看到你的称呼和由称呼生成的头像。你选择共享的时区只向已确认的联系人显示。我们不上传你的通讯录。",
       "Cloudflare 保存账号标识、资料、一次性邀请码、联系人申请和列表、私人备注、屏蔽和举报记录，以及邀请、会议链接、时间和固定回复。只有发起人和受邀账号可以打开受邀排期。转发链接不会授予权限。发起人可以查看每个人的回复，受邀人只能查看自己的选择和汇总人数。",
       "邀请码和申请在 24 小时后失效。举报记录在处理后或满 90 天后清除。连续 365 天没有活动的受邀排期会被清理。你可以移除联系人、屏蔽或举报账号，也可以在设置中删除账号。未发送的草稿和稍后处理的提醒保存在当前设备。",
       "启用系统通知后，我们会保存设备令牌和语言，通过 Apple 推送通知服务发送简短提示。推送不含会议标题、链接和个人回复。你可以随时在设置里关闭推送。",

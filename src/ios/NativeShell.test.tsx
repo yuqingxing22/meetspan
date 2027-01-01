@@ -35,6 +35,9 @@ describe("iOS navigation", () => {
     expect(html).toContain('href="/new?tour=1"');
     expect(html).not.toMatch(/landing-hero|topbar|lang-toggle|theme-toggle/);
     expect(html.match(/<nav\b/g)).toHaveLength(1);
+    const dock = html.match(/<nav\b[^>]*class="tabbar ios-dock"[\s\S]*?<\/nav>/)?.[0];
+    expect(dock?.match(/<a /g)).toHaveLength(4);
+    expect(dock).not.toContain('href="/new"');
     for (const path of ["/", "/contacts", "/new", "/notifications", "/settings"]) {
       expect(html).toContain('href="' + path + '"');
     }

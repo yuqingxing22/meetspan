@@ -5,6 +5,7 @@ import { useAuthState } from "../lib/useAuthState";
 import Icon, { type IconName } from "../components/Icon";
 import { t, useLang } from "../lib/i18n";
 import { tick } from "../lib/native";
+import { avatarColor, initial } from "../lib/avatar";
 import { usePrefs } from "../lib/prefs";
 import { say, useSocial } from "../lib/social";
 import { useUser } from "../lib/useUser";
@@ -81,7 +82,7 @@ export default function Me() {
     <div className="ios-me">
       <h1 className="page-title" ref={header} tabIndex={-1}>{title}</h1>
       <Link to="/settings?tab=account" className="ios-identity" onClick={tick}>
-        <span className="ios-portrait">{signedIn ? Array.from(name)[0]?.toUpperCase() : <Icon name="user" size={29} />}</span>
+        <span className="ios-portrait" aria-hidden="true" style={signedIn ? { backgroundColor: avatarColor(data?.me?.id || user.uid), color: "white" } : undefined}>{signedIn ? initial(name) : <Icon name="user" size={29} />}</span>
         <span>
           <strong>{signedIn ? name : say("登录几时见", "Sign in to MeetSpan")}</strong>
           <small>{signedIn ? say("账号、联系人资料与通知", "Account, profile & alerts") :
@@ -89,8 +90,10 @@ export default function Me() {
         </span>
         <Icon name="chevronRight" size={19} />
       </Link>
-      {groups.map(group => (
-        <div className="ios-group" key={group[0].id}>
+      {groups.map((group, index) => (
+        <section className="ios-settings-section" key={group[0].id}>
+          <h2>{[say("显示与地区", "Display & region"), say("排期偏好", "Scheduling"), say("帮助", "Help")][index]}</h2>
+          <div className="ios-group">
           {group.map(({ id, icon, label, value, color }) => (
             <Link className="ios-row" key={id} onClick={tick}
               to={id === "tour" ? "/new?tour=1" : "/settings?tab=" + id}>
@@ -100,7 +103,8 @@ export default function Me() {
               <Icon name="chevronRight" size={16} />
             </Link>
           ))}
-        </div>
+          </div>
+        </section>
       ))}
     </div>
   );

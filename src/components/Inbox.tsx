@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { say, useSocial } from "../lib/social";
 import { getLang, uses24h } from "../lib/i18n";
 import { getPrefs } from "../lib/prefs";
@@ -46,7 +46,8 @@ function postponed(c: Card) {
 }
 export function Inbox({ compact = false }: { compact?: boolean }) {
   const { data } = useSocial();
-  const [filter, setFilter] = useState(compact ? 0 : 3);
+  const [params] = useSearchParams();
+  const [filter, setFilter] = useState(params.get("filter") === "all" ? 3 : 0);
   if (!data) return null;
   const incoming = data.requests.filter((p) => p.incoming).length;
   const groups = [
@@ -56,6 +57,7 @@ export function Inbox({ compact = false }: { compact?: boolean }) {
     say("全部", "All"),
   ];
   const selected = data.cards.filter((c) => {
+    if (compact) return true;
     if (filter === 1) return c.status === "host";
     if (filter === 2) return c.state === "confirmed" && c.status !== "declined";
     if (filter === 3) return true;
@@ -69,22 +71,22 @@ export function Inbox({ compact = false }: { compact?: boolean }) {
   return (
     <section className={"card ms-stack ms-inbox" + (compact ? " ms-banner" : "")}>
       <div className="ms-between">
-        <h2>{say("受邀排期", "Private polls")}</h2>
-        {compact && <Link to="/notifications">{say("查看全部", "View all")}</Link>}
+        <h2>{compact ? say("受邀排期", "Private polls") : say("排期动态", "Poll activity")}</h2>
+        {compact && <Link to="/notifications?filter=all">{say("查看全部", "View all")}</Link>}
       </div>
       {!!incoming && (
         <Link to="/contacts" className="ms-hint">
           {say("待确认的联系人申请", "Contact requests")} · {incoming} ›
         </Link>
       )}
-      <div className="ms-switch">
-        {groups.slice(0, compact ? 3 : 4).map((g, i) => (
+      {!compact && <div className="ms-switch">
+        {groups.map((g, i) => (
           <button key={g} aria-pressed={i === filter} onClick={() => setFilter(i)}>
             {g}
           </button>
         ))}
-      </div>
-      {!selected.length && (
+      </div>}
+      {!compact && !selected.length && (
         <p className="ms-hint">
           {filter === 0
             ? say("暂时没有待处理的邀请", "You’re all caught up.")
