@@ -1,5 +1,6 @@
 import SwiftUI
 import Capacitor
+import WebKit
 import EventKit
 import EventKitUI
 import AuthenticationServices
@@ -16,8 +17,46 @@ public struct CapacitorView: UIViewControllerRepresentable {
 /// The web view's controller, plus MeetSpan's own native plugin.
 class MeetSpanViewController: CAPBridgeViewController {
     override open func capacitorDidLoad() {
+        webView?.configuration.userContentController.add(FirstZoneKeyboard(), name: "firstZoneKeyboard")
         bridge?.registerPluginInstance(MeetSpanCalendarPlugin())
         bridge?.registerPluginInstance(MeetSpanAuthPlugin())
+    }
+}
+
+/// WebKit starts the keyboard transition when the focused field changes
+/// from inputmode=none to text. Skip the slide only on the first direct tap.
+@MainActor
+private final class FirstZoneKeyboard: NSObject, WKScriptMessageHandler {
+    private var used = false
+    private var paused = false
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard !used, message.frameInfo.isMainFrame,
+              message.frameInfo.securityOrigin.protocol == "capacitor",
+              let window = message.webView?.window, window.isKeyWindow,
+              window.windowScene?.activationState == .foregroundActive,
+              UIView.areAnimationsEnabled else { return }
+        used = true
+
+        // UIKit's animation switch is app-wide. Restore it as soon as the
+        // transition starts, including cancellation and app switching.
+        let center = NotificationCenter.default
+        for event in [UIResponder.keyboardWillShowNotification, UIResponder.keyboardWillHideNotification,
+                      UIWindow.didResignKeyNotification, UIScene.willDeactivateNotification] {
+            center.addObserver(self, selector: #selector(restore), name: event, object: nil)
+        }
+        paused = true
+        UIView.setAnimationsEnabled(false)
+        // Limit the change to the WebKit handoff (about two 60 Hz frames).
+        // An external keyboard may never produce a show notification.
+        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(32)) { self.restore() }
+    }
+
+    @objc private func restore() {
+        guard paused else { return }
+        paused = false
+        NotificationCenter.default.removeObserver(self)
+        UIView.setAnimationsEnabled(true)
     }
 }
 

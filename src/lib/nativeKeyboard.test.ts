@@ -70,6 +70,20 @@ describe("native time zone input", () => {
     expect(input.inputMode).toBe("text");
   });
 
+  it("coalesces repeated iOS show events without losing a height change", async () => {
+    const { setKeyboardHeight, watchKeyboard, keyboardTop } = await import("./nativeKeyboard");
+    const changed = vi.fn();
+    const stop = watchKeyboard(changed);
+    setKeyboardHeight(329);
+    vi.stubGlobal("innerHeight", 545);
+    setKeyboardHeight(329);
+    expect(changed).toHaveBeenCalledTimes(1);
+    setKeyboardHeight(345);
+    expect(keyboardTop()).toBe(529);
+    expect(changed).toHaveBeenCalledTimes(2);
+    stop();
+  });
+
   it("handles an unchanged viewport, a native resize, rotation and dismissal", async () => {
     const { keyboardTop, setKeyboardHeight, watchKeyboard } = await import("./nativeKeyboard");
     const changed = vi.fn();
@@ -158,6 +172,37 @@ describe("direct presses on a cold iOS picker", () => {
     expect(input.inputMode).toBe("text");
     expect(document.activeElement).toBe(input);
     expect(input.focus).toHaveBeenCalledOnce();
+  });
+
+  it("only signals iOS on release of a confirmed cold tap, before enabling text", async () => {
+    const { beginZonePress, setKeyboardHeight } = await import("./nativeKeyboard");
+    const input = picker();
+    const postMessage = vi.fn(() => input.inputMode);
+    Object.assign(window, { webkit: { messageHandlers: { firstZoneKeyboard: { postMessage } } } });
+    beginZonePress(input)?.(false);
+    const interrupted = beginZonePress(input);
+    input.blur();
+    interrupted?.(true);
+    const tap = beginZonePress(input);
+    expect(postMessage).not.toHaveBeenCalled();
+    tap?.(true);
+    expect(postMessage).toHaveReturnedWith("none");
+    expect(input.inputMode).toBe("text");
+    setKeyboardHeight(329);
+    input.blur();
+    setKeyboardHeight(0);
+    expect(beginZonePress(input)).toBeUndefined();
+    expect(postMessage).toHaveBeenCalledOnce();
+  });
+
+  it("enables typing even if the native bridge has gone away", async () => {
+    const { beginZonePress } = await import("./nativeKeyboard");
+    const input = picker();
+    const postMessage = () => { throw new Error("Detached web view"); };
+    Object.assign(window, { webkit: { messageHandlers: { firstZoneKeyboard: { postMessage } } } });
+    beginZonePress(input)?.(true);
+    expect(input.inputMode).toBe("text");
+    expect(document.activeElement).toBe(input);
   });
 
   it("blurs before enabling software input on a swipe and allows the next tap", async () => {

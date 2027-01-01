@@ -11,7 +11,9 @@ export function setKeyboardHeight(height: number) {
     // Multiple notifications can arrive as the suggestion bar changes size.
     // Don't subtract the keyboard from an already resized web view twice.
     const full = Math.max(innerHeight, keyboard?.width === innerWidth ? keyboard.height : 0);
-    keyboard = { width: innerWidth, height: full, top: full - height };
+    const top = full - height;
+    if (keyboard?.width === innerWidth && keyboard.height === full && keyboard.top === top) return;
+    keyboard = { width: innerWidth, height: full, top };
   } else {
     keyboard = undefined;
   }
@@ -67,8 +69,21 @@ export function beginZonePress(input: HTMLInputElement) {
   return (commit: boolean) => {
     // A blur has already restored this field if another control took focus.
     if (document.activeElement !== input) return;
-    if (commit) restore();
-    else input.blur();
+    if (!commit) {
+      input.blur();
+      return;
+    }
+    // Signal the native host before WebKit processes the inputMode change.
+    // Older versions have no handler and keep the standard keyboard slide.
+    const host = window as Window & {
+      webkit?: { messageHandlers?: { firstZoneKeyboard?: { postMessage(value: null): void } } };
+    };
+    try {
+      if (cold) host.webkit?.messageHandlers?.firstZoneKeyboard?.postMessage(null);
+    } catch {
+      // A detached bridge must not leave software input disabled.
+    }
+    restore();
   };
 }
 
