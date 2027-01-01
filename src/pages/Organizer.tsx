@@ -1,6 +1,6 @@
 import Dialog from "../components/Dialog";
 import ConfirmTime from "../components/ConfirmTime";
-import { sessionInFirstWeek } from "../lib/repeat";
+import { firstWeekStarts, schedulableSlots, sessionsInFirstWeek } from "../lib/repeat";
 import ConnectionNotice from "../components/ConnectionNotice";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
@@ -28,7 +28,7 @@ import {
   subscribeEmails,
   subscribeParticipants,
   subscribePoll,
-  restoreReply,
+  replyId,
   saveReply, type ReplyDraft,
   verifyAdmin,
 } from "../lib/poll";
@@ -40,7 +40,7 @@ import {
   saveAdminToken,
   saveSeenReplies,
 } from "../lib/adminStore";
-import { newParticipantId } from "../lib/ids";
+import { useReplySync } from "../lib/useReplySync";
 import { computeSchedule, type Session } from "../lib/overlap";
 import { formatRange, formatSlot, tzInfo } from "../lib/slots";
 import { commonWindows } from "../lib/best";
@@ -177,7 +177,6 @@ function Organizer() {
   const [availDirty, setAvailDirty] = useState(false);
   const [savingAvail, setSavingAvail] = useState(false);
   const [availError, setAvailError] = useState(false);
-  const availInited = useRef(false);
 
   useEffect(() => {
     // Wait for anonymous sign-in — Firestore rules require an authed user.
@@ -236,10 +235,10 @@ function Organizer() {
 
   const replyKey = draftKey(uid, "reply." + pollId);
   useFlushOnLeave(replyKey);
-  useEffect(() => {
-    if (availInited.current || !participantsLoaded || !uid || !meta || !isAdmin) return;
-    availInited.current = true;
-    const { pending, answer } = restoreReply(participants, uid, myId, replyKey, meta.status === "open");
+  useReplySync(participants, {
+    uid, id: myId, key: replyKey, ready: participantsLoaded && !!meta && !!isAdmin,
+    open: meta?.status === "open", editing: availDirty || savingAvail || availError,
+  }, ({ pending, answer }) => {
     setMyId(answer?.id ?? "");
     if (!answer) return;
     setMySelected(new Set(answer.selectedSlots));
@@ -248,7 +247,7 @@ function Organizer() {
       setAvailError(pending.failed);
       setAvailDirty(!pending.failed);
     }
-  }, [participants, myId, uid, participantsLoaded, meta, isAdmin, replyKey]);
+  });
 
   // Remember how many replies the organizer has now seen (the home page counts from here).
   useEffect(() => {
@@ -257,12 +256,12 @@ function Organizer() {
 
   useEffect(() => {
     if (!availDirty || !meta || !uid || !isAdmin || meta.status !== "open") return;
-    const id = myId || newParticipantId();
+    const id = replyId(participants, uid, myId);
     setMyId(id);
     setSavingAvail(true);
     setAvailDirty(false);
     setAvailError(false);
-    const codename = stored?.codename || meta.organizerName || t("Organizer");
+    const codename = participants.find(p => p.id === id)?.codename || stored?.codename || meta.organizerName || t("Organizer");
     queueSave<ReplyDraft>(replyKey, {
       id, codename, tz: meta.organizerTz, ownerUid: uid,
       selectedSlots: [...mySelected], maybeSlots: [...myMaybe], updatedAt: Date.now(),
@@ -270,7 +269,7 @@ function Organizer() {
       setAvailError(!ok);
       setSavingAvail(false);
     });
-  }, [availDirty, mySelected, myMaybe, myId, uid, isAdmin, meta, stored, replyKey, pollId]);
+  }, [availDirty, mySelected, myMaybe, myId, uid, isAdmin, meta, stored, replyKey, pollId, participants]);
 
   const nameById = useMemo(() => {
     const m = new Map<string, string>();
@@ -288,10 +287,14 @@ function Organizer() {
 
   // Best times update live as people respond.
   const lang = getLang();
+  const eligible = useMemo(() => meta ? schedulableSlots(meta) : [], [meta]);
+  const movedStarts = useMemo(() => meta ? firstWeekStarts(meta, eligible) : undefined, [meta, eligible]);
   const result = useMemo(() => {
     if (!meta || participants.length === 0) return null;
     return computeSchedule({
-      slots: meta.slots,
+      slots: eligible,
+      firstWeekStarts: movedStarts,
+      organizerTz: meta.organizerTz,
       granularityMin: meta.granularityMin,
       participants: participants.map((p) => ({
         id: p.id,
@@ -303,19 +306,20 @@ function Organizer() {
       sessionsPerWeek,
       required: meta.requiredIds,
     });
-  }, [meta, participants, durationMin, sessionsPerWeek, lang]);
+  }, [meta, eligible, movedStarts, participants, durationMin, sessionsPerWeek, lang]);
 
   // Every window (at this meeting length) where all respondents are free.
   const common = useMemo(() => {
     if (!meta || participants.length === 0) return [];
     const k = Math.max(1, Math.ceil(durationMin / meta.granularityMin));
     return commonWindows(
-      meta.slots,
+      eligible,
       meta.granularityMin,
       participants.map((p) => ({ id: p.id, slots: new Set(p.selectedSlots) })),
-      k
+      k,
+      durationMin
     );
-  }, [meta, participants, durationMin]);
+  }, [meta, eligible, participants, durationMin]);
 
   // Clear suggestions and selections together when their inputs change.
   useEffect(() => {
@@ -353,7 +357,7 @@ function Organizer() {
 
   const lockedSessions = finalizedSessions(meta, participants);
   const lockedDuration = meta.finalized?.durationMin ?? durationMin;
-  const displaySessions = lockedSessions.map((s) => sessionInFirstWeek(meta, s));
+  const displaySessions = sessionsInFirstWeek(meta, lockedSessions);
 
   const pickedSessions = picks
     .filter((ms) => common.some((w) => w.startMs === ms))
@@ -822,7 +826,7 @@ function Organizer() {
               </div>
               <div className="stat-sub">
                 {topStat && topStat.count > 0
-                  ? formatSlot(topStat.ms, meta.organizerTz, meta.dateMode === "weekly")
+                  ? formatSlot(movedStarts?.get(topStat.ms) ?? topStat.ms, meta.organizerTz, meta.dateMode === "weekly")
                   : t("No overlap yet")}
               </div>
             </div>
@@ -862,7 +866,7 @@ function Organizer() {
                     id: p.id,
                     name: p.codename,
                     tz: p.tz,
-                    away: lockedSessions[0].missing.includes(p.id),
+                    away: displaySessions[0].missing.includes(p.id),
                   }))}
                 />
               )}
@@ -987,6 +991,7 @@ function Organizer() {
                 {(common.length > 0 || result.kind === "ok") && (
                   <CommonTimes
                     meta={meta}
+                    firstWeekStarts={movedStarts}
                     participants={participants}
                     common={common}
                     durationMin={durationMin}
@@ -1113,7 +1118,7 @@ function Organizer() {
             setDeleteError(null);
             try {
               await deletePoll(pollId, token);
-              removeMyPoll(pollId);
+              if (currentUid() === uid) removeMyPoll(pollId);
               setDeleteOpen(false);
               setDeleted(true);
             } catch (e) {
@@ -1141,6 +1146,7 @@ function Organizer() {
       )}
       {showEmail && lockedSessions.length > 0 && (
         <EmailModal
+          pollId={pollId}
           meta={meta}
           meetingName={meta.finalized?.meetingName || meta.title || t("Our meeting")}
           durationMin={lockedDuration}
@@ -1156,6 +1162,7 @@ function Organizer() {
       )}
       {optionSessions && (
         <EmailModal
+          pollId={pollId}
           meta={meta}
           meetingName={meetingName || meta.title || t("Our meeting")}
           durationMin={durationMin}

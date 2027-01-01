@@ -7,6 +7,7 @@ import { t } from "../lib/i18n";
 type Kind = "never" | "count" | "until";
 
 interface Props {
+  tz: string;
   value: RepeatEnd | undefined;
   onChange: (end: RepeatEnd | undefined) => void;
   /** First meeting day (ISO), to check an end date against. */
@@ -14,7 +15,7 @@ interface Props {
 }
 
 /** "Ends": no end date / after N weeks / on a date, for weekly meetings. */
-export default function RepeatEndField({ value, onChange, firstDate }: Props) {
+export default function RepeatEndField({ tz, value, onChange, firstDate }: Props) {
   const kind: Kind = !value ? "never" : "count" in value ? "count" : "until";
   // Keep what was typed while switching kinds back and forth.
   const [count, setCount] = useState(value && "count" in value ? String(value.count) : "10");
@@ -57,6 +58,7 @@ export default function RepeatEndField({ value, onChange, firstDate }: Props) {
         )}
         {kind === "until" && (
           <DateField
+            tz={tz}
             value={until}
             placeholder={t("Last day")}
             clearable={false}

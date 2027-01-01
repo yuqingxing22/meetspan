@@ -193,7 +193,9 @@ export function formatRange(startMs: number, endMs: number, tz: string, weekly =
     : weekly
     ? `${weeklyDay(e)} · ${e.toFormat("h:mm a")}`
     : e.toFormat("ccc, LLL d · h:mm a");
-  return `${left} – ${right} ${s.toFormat("ZZZZ")}`;
+  const startZone = s.toFormat("ZZZZ");
+  if (s.offset !== e.offset) return `${left} ${startZone} – ${right} ${e.toFormat("ZZZZ")}`;
+  return `${left} – ${right} ${startZone}`;
 }
 
 export function detectTz(): string {

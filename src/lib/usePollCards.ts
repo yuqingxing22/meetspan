@@ -1,8 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
-import { forgetParticipant, listAnsweredPolls, loadSeenReplies, removeMyPoll } from "./adminStore";
-import { useMyPolls, type MyPollEntry } from "./useMyPolls";
-import { useAuthState } from "./useAuthState";
-import { isFirebaseConfigured } from "../firebase";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { listAnsweredPolls, loadSeenReplies, removeMyPoll } from "./adminStore";
+import { useMyPolls } from "./useMyPolls";
+import { currentUid, isFirebaseConfigured } from "../firebase";
 import type { Participant, PollMeta } from "./types";
 
 /** Everything a poll card on the home page shows. */
@@ -13,7 +12,6 @@ export interface PollCard {
   role: "organizer" | "guest";
   title: string;
   createdAt: number;
-  /** Unknown until the poll has been read (the card shows a skeleton). */
   meta?: PollMeta;
   failed?: boolean;
   participants?: Participant[];
@@ -21,87 +19,92 @@ export interface PollCard {
   fresh: number;
 }
 
-/** How many cards read their poll and replies; older polls stay in Settings → Your polls. */
 export const CARD_LIMIT = 12;
 
-/**
- * The home page's polls: the ones this visitor organizes and the ones they
- * answered as a guest, each with its details and replies (read once per
- * visit, newest first).
- */
-export function usePollCards(): { cards: PollCard[]; loading: boolean; total: number } {
-  const auth = useAuthState();
-  const uid = auth !== "loading" && auth !== "error" ? auth : null;
-  // These cards already read the full poll, including status.
-  const { polls } = useMyPolls({ readLocalStatus: false });
-  const [details, setDetails] = useState<Record<string, { meta: PollMeta; participants: Participant[] } | null>>({});
-  const [failed, setFailed] = useState<Set<string>>(() => new Set());
-  const answered = useMemo(() => listAnsweredPolls(), [polls]);
+type Detail = Pick<PollCard, "meta" | "participants" | "failed">;
 
-  const base = useMemo(() => {
-    const mine: Pick<PollCard, "pollId" | "token" | "role" | "title" | "createdAt">[] = polls.map((p: MyPollEntry) => ({
-      pollId: p.pollId,
-      token: p.token,
-      role: "organizer" as const,
-      title: p.title,
-      createdAt: p.createdAt,
-    }));
-    const mineIds = new Set(mine.map((p) => p.pollId));
-    const guest = answered
-      .filter((a) => !mineIds.has(a.pollId))
-      .map((a) => ({ pollId: a.pollId, token: "", role: "guest" as const, title: "", createdAt: 0 }));
-    return [...mine.slice(0, CARD_LIMIT), ...guest.slice(0, CARD_LIMIT)];
-  }, [polls, answered]);
+async function loadCard(pollId: string, meta?: PollMeta): Promise<Detail | null> {
+  try {
+    const { getPoll, getParticipants } = await import("./poll");
+    const poll = meta ?? await getPoll(pollId);
+    if (!poll) return null;
+    meta = poll;
+    return { meta, participants: await getParticipants(pollId) };
+  } catch {
+    return { meta, failed: true };
+  }
+}
 
-  const key = base.map((p) => p.pollId).join(",");
-  useEffect(() => {
-    if (!isFirebaseConfigured || !uid) return;
-    let alive = true;
-    setFailed(new Set());
-    for (const p of base) {
-      import("./poll")
-        .then(({ getPoll, getParticipants }) => Promise.all([getPoll(p.pollId), getParticipants(p.pollId)]))
-        .then(([meta, participants]) => {
-          if (!alive) return;
-          if (meta === null) {
-            // Deleted since: stop listing it.
-            if (p.role === "guest") forgetParticipant(p.pollId);
-            else removeMyPoll(p.pollId);
-          }
-          setDetails((d) => ({ ...d, [p.pollId]: meta ? { meta, participants } : null }));
-        })
-        .catch(() => {
-          if (alive) setFailed((prev) => new Set(prev).add(p.pollId));
-        });
-    }
-    return () => {
-      alive = false;
+/** Keep each request within this account and visit. Expanding invitations or
+ * pruning deleted links should not restart the reads for the other cards. */
+export function usePollCards() {
+  const { polls, uid, failed, loading, refresh, version } = useMyPolls({ readLocalStatus: false });
+  const [limit, setLimit] = useState(CARD_LIMIT);
+  const [details, setDetails] = useState<Map<string, Detail | null>>(() => new Map());
+  const requests = useMemo(() => new Map<string, ReturnType<typeof loadCard>>(), [uid, version]);
+  const [attempt, setAttempt] = useState(0);
+  const { base, more } = useMemo(() => {
+    const mine = new Set(polls.map(p => p.pollId));
+    const guests = listAnsweredPolls().filter(p => !mine.has(p.pollId));
+    return {
+      base: [
+        ...polls.slice(0, CARD_LIMIT).map(p => ({ ...p, role: "organizer" as const })),
+        ...guests.slice(0, limit).map(({ pollId }) => ({
+          pollId, role: "guest" as const, token: "", title: "", createdAt: 0, meta: undefined,
+        })),
+      ],
+      more: guests.length > limit,
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, uid]);
+  }, [polls, limit]);
 
-  const cards = useMemo(
-    () =>
-      base
-        .filter((p) => details[p.pollId] !== null)
-        .map((p): PollCard => {
-          const d = details[p.pollId];
-          const seen = loadSeenReplies(p.pollId);
-          const count = d?.participants.length ?? 0;
-          return {
-            ...p,
-            title: d?.meta.title ?? p.title,
-            createdAt: d?.meta.createdAt ?? p.createdAt,
-            meta: d?.meta,
-            failed: !d && (auth === "error" || !isFirebaseConfigured || failed.has(p.pollId)),
-            participants: d?.participants,
-            fresh: p.role === "organizer" && d && seen >= 0 ? Math.max(0, count - seen) : 0,
-          };
-        })
-        .sort((a, b) => b.createdAt - a.createdAt),
-    [base, details, failed, auth]
-  );
+  useEffect(() => {
+    if (!uid || loading) return;
+    let alive = true;
+    for (const p of base) {
+      const id = p.pollId;
+      const request = requests.get(id) ?? loadCard(id, p.meta);
+      requests.set(id, request);
+      request.then(detail => {
+        if (!alive || currentUid() !== uid) return;
+        if (detail === null) removeMyPoll(id);
+        setDetails(prev => prev.get(id) === detail ? prev : new Map(prev).set(id, detail));
+      });
+    }
+    return () => { alive = false; };
+  }, [base, uid, loading, requests, attempt]);
 
-  const loading = cards.some((p) => !p.meta && !p.failed);
-  return { cards, loading, total: polls.length };
+  const cards = useMemo(() => base
+    .filter(p => details.get(p.pollId) !== null)
+    .map((p): PollCard => {
+      const d = details.get(p.pollId);
+      const meta = p.meta ?? d?.meta;
+      const seen = loadSeenReplies(p.pollId);
+      return {
+        ...p, meta, participants: d?.participants,
+        title: meta?.title ?? p.title,
+        createdAt: meta?.createdAt ?? p.createdAt,
+        failed: d?.failed || !isFirebaseConfigured || (failed && !uid),
+        fresh: p.role === "organizer" && seen >= 0 && d?.participants
+          ? Math.max(0, d.participants.length - seen) : 0,
+      };
+    })
+    .sort((a, b) => b.createdAt - a.createdAt), [base, details, uid, failed]);
+
+  const retry = useCallback(() => {
+    if (failed) return refresh();
+    for (const [id, detail] of details) if (detail?.failed) requests.delete(id);
+    setAttempt(n => n + 1);
+  }, [details, failed, requests, refresh]);
+  const cardError = cards.some(card => card.failed);
+  useEffect(() => {
+    if (failed || !cardError) return;
+    window.addEventListener("online", retry);
+    return () => window.removeEventListener("online", retry);
+  }, [failed, cardError, retry]);
+
+  return {
+    cards, total: polls.length, more, showMore: () => setLimit(n => n + CARD_LIMIT),
+    loading: loading || cards.some(c => !c.participants && !c.failed),
+    failed: failed || cardError, retry,
+  };
 }

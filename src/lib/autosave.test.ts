@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { clearAccountStorage, migrateLegacyStorage, selectAccount } from "./accountStorage";
-import { addMyPoll, listMyPolls, loadAdminToken, saveAdminToken, saveParticipant, listAnsweredPolls } from "./adminStore";
+import {
+  addMyPoll, isPollStorageKey, listAnsweredPolls, listMyPolls, loadAdminToken, loadSeenReplies,
+  mergeMyPolls, removeMyPoll, saveAdminToken, saveParticipant, saveSeenReplies,
+} from "./adminStore";
+import type { PollMeta } from "./types";
 import { draftKey, flush, queueSave, readDraft } from "./autosave";
 import { getPrefs, setPrefs } from "./prefs";
 
@@ -21,6 +25,63 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+});
+
+it("uses current poll metadata without losing local organizer links", () => {
+  const local = [
+    { pollId: "a", token: "private", createdAt: 1, title: "Old title" },
+    { pollId: "c", token: "guest", createdAt: 3, title: "Local only" },
+  ];
+  const updated = { createdAt: 2, title: "Edited", status: "closed" } as PollMeta;
+  const other = { createdAt: 4, title: "New", status: "open" } as PollMeta;
+  const polls = mergeMyPolls(local, new Map([["a", updated], ["b", other]]));
+  expect(polls.map(p => p.pollId)).toEqual(["b", "c", "a"]);
+  expect(polls[0]).toMatchObject({ token: "", meta: other });
+  expect(polls[1]).toEqual(local[1]);
+  expect(polls[2]).toMatchObject({ token: "private", meta: updated, title: "Edited", status: "closed" });
+});
+
+it("lists recent replies first and tolerates legacy or damaged invitation records", () => {
+  selectAccount("u");
+  const person = { id: "1", codename: "Jo", tz: "UTC" };
+  saveParticipant("legacy", person);
+  localStorage.setItem("meetspan.user.u/meetspan.participant.bad", "{");
+  for (let i = 0; i < 14; i++) saveParticipant("g" + i, { ...person, updatedAt: i + 1 });
+  const invites = listAnsweredPolls().map(p => p.pollId);
+  expect(invites).toHaveLength(15);
+  expect(invites.slice(0, 3)).toEqual(["g13", "g12", "g11"]);
+  expect(invites.slice(12)).toEqual(["g1", "g0", "legacy"]);
+});
+
+it("only listens for this account's poll and reply storage changes", () => {
+  selectAccount("u");
+  expect(isPollStorageKey("meetspan.user.u/meetspan.mypolls")).toBe(true);
+  expect(isPollStorageKey("meetspan.user.u/meetspan.participant.abc")).toBe(true);
+  expect(isPollStorageKey("meetspan.user.other/meetspan.mypolls")).toBe(false);
+  expect(isPollStorageKey(draftKey("u", "reply.abc"))).toBe(false);
+});
+
+it("clears private local data only for the deleted poll on the active account", () => {
+  for (const uid of ["first", "second"]) {
+    selectAccount(uid);
+    saveAdminToken("p", uid);
+    addMyPoll({ pollId: "p", token: uid, createdAt: 1, title: "Private" });
+    saveParticipant("p", { id: uid, codename: "Jo", tz: "UTC" });
+    saveSeenReplies("p", 2);
+    localStorage.setItem(draftKey(uid, "reply.p"), "pending");
+  }
+  saveAdminToken("q", "other");
+  removeMyPoll("p");
+  expect(listMyPolls()).toEqual([]);
+  expect(listAnsweredPolls()).toEqual([]);
+  expect(loadAdminToken("p")).toBeNull();
+  expect(loadAdminToken("q")).toBe("other");
+  expect(loadSeenReplies("p")).toBe(-1);
+  expect(localStorage.getItem(draftKey("second", "reply.p"))).toBeNull();
+  selectAccount("first");
+  expect(loadAdminToken("p")).toBe("first");
+  expect(listAnsweredPolls()).toHaveLength(1);
+  expect(localStorage.getItem(draftKey("first", "reply.p"))).toBe("pending");
 });
 
 it("does not hand unscoped browser credentials to a newly created session", () => {

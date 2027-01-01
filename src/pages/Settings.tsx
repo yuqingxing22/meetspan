@@ -383,18 +383,28 @@ function Preferences({ panel }: { panel?: PreferencePanel }) {
 }
 
 function AllPolls() {
-  const { polls, refresh } = useMyPolls();
+  const { polls, refresh, loading, failed } = useMyPolls();
   const { show, node } = useToast();
   const nav = useNavigate();
   return (
     <section className="card">
       <div className="settings-section-head">
         <h2>{t("Your polls")}</h2>
-        <span className="muted small">{t(polls.length === 1 ? "1 poll" : "{n} polls", { n: polls.length })}</span>
+        {loading ? <span className="muted small" role="status">{t("Loading…")}</span>
+          : (!failed || polls.length > 0) && (
+            <span className="muted small">{t(polls.length === 1 ? "1 poll" : "{n} polls", { n: polls.length })}</span>
+          )}
       </div>
-      {polls.length === 0 ? (
+      {failed && (
+        <div className="notice notice-warn connection-notice">
+          <span role="alert">{t("Couldn’t refresh your polls.")}</span>
+          <button type="button" className="btn btn-sm" onClick={refresh}>{t("Try again")}</button>
+        </div>
+      )}
+      {!failed && !loading && polls.length === 0 && (
         <div className="empty-box">{t("No polls yet. Polls you create show up here.")}</div>
-      ) : (
+      )}
+      {polls.length > 0 && (
         <PollList
           polls={polls}
           selecting

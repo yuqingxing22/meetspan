@@ -1,5 +1,8 @@
 import { afterEach, expect, it, vi } from "vitest";
 
+// Resetting the auth module between web tests must not re-register iOS plugins.
+vi.mock("./lib/native", () => ({ isNative: false }));
+
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.resetModules();

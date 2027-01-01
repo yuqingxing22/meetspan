@@ -20,13 +20,14 @@ export function hourComfort(minuteOfDay: number): Comfort {
   return "day";
 }
 
-/** The worst comfort across a window [startMs, endMs) in `tz`, checked every 30 min. */
+/** Include the last partial half-hour, but never the first instant after the meeting. */
 export function windowComfort(startMs: number, endMs: number, tz: string): Comfort {
   let worst: Comfort = "day";
-  for (let t = startMs; t < endMs; t += 30 * 60_000) {
+  for (let t = startMs; t < endMs; t = Math.min(t + 30 * 60_000, endMs - 1)) {
     const dt = DateTime.fromMillis(t, { zone: tz });
     const c = hourComfort(dt.hour * 60 + dt.minute);
     if (RANK[c] > RANK[worst]) worst = c;
+    if (worst === "night" || t >= endMs - 1) break;
   }
   return worst;
 }
@@ -49,10 +50,16 @@ export function windowPenalty(
   tzs: (string | undefined)[]
 ): number {
   let p = 0;
+  const costs = new Map<string, number>();
   for (const tz of tzs) {
     if (!tz) continue;
-    const c = windowComfort(startMs, endMs, tz);
-    p += c === "night" ? 3 : c === "edge" ? 1 : 0;
+    let cost = costs.get(tz);
+    if (cost === undefined) {
+      const c = windowComfort(startMs, endMs, tz);
+      cost = c === "night" ? 3 : c === "edge" ? 1 : 0;
+      costs.set(tz, cost);
+    }
+    p += cost;
   }
   return p;
 }

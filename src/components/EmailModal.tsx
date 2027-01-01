@@ -2,7 +2,8 @@ import Icon from "./Icon";
 import Dialog from "./Dialog";
 import { useMemo, useState } from "react";
 import { generateEmail, gmailLink, mailtoLink, outlookLink, templateTextFor } from "../lib/email";
-import { buildICS, downloadICS } from "../lib/ics";
+import { invitationError, sessionsInFirstWeek } from "../lib/repeat";
+import { downloadICS } from "../lib/ics";
 import { copyText, useToast } from "../lib/useToast";
 import { MEETING_TYPES } from "../lib/types";
 import type { Session } from "../lib/overlap";
@@ -15,6 +16,7 @@ import GoogleMeetBox from "./GoogleMeetBox";
 import { addSessionsToCalendar } from "../lib/nativeCalendar";
 
 interface Props {
+  pollId: string;
   meta: PollMeta;
   meetingName: string;
   durationMin: number;
@@ -49,6 +51,7 @@ function defaultMailTip(): string {
 }
 
 export default function EmailModal({
+  pollId,
   meta,
   meetingName,
   durationMin,
@@ -113,23 +116,21 @@ export default function EmailModal({
   );
   const to = emails.join(",");
 
-  function saveIcs() {
-    const ics = buildICS(
-      {
-        meta,
-        meetingName,
-        sessions,
-        participants,
-        recurring: meta.dateMode === "weekly",
-      },
-      Date.now()
-    );
-    const base = (meetingName || meta.title || "meeting")
-      .replace(/[^\w-]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .toLowerCase();
-    downloadICS(`${base || "meeting"}.ics`, ics);
-    show(tr("Calendar file downloaded"));
+  const error = invitationError(meta, sessionsInFirstWeek(meta, sessions), options);
+  if (error) return (
+    <Dialog title={tr("Draft email")} onClose={onClose} className="modal-narrow">
+      <p role="alert" className="error-text">{error}</p>
+      <button type="button" className="btn btn-ghost" onClick={onClose}>{tr("Back")}</button>
+    </Dialog>
+  );
+
+  async function saveIcs() {
+    try {
+      await downloadICS(pollId, meta, meetingName, sessions, participants);
+      show(tr("Calendar file downloaded"));
+    } catch {
+      show(tr("Couldn’t download the calendar file. Try again."));
+    }
   }
 
   return (

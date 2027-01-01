@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DateTime } from "luxon";
-import { allTzNames, buildSlots, editWeeklyDates, slotRange, buildGridModel, tzInfo, groupTimeZones, searchTimeZones } from "./slots";
+import { allTzNames, buildSlots, editWeeklyDates, formatRange, slotRange, buildGridModel, tzInfo, groupTimeZones, searchTimeZones } from "./slots";
 
 const S30 = 30 * 60_000;
 
@@ -59,6 +59,11 @@ describe("buildSlots", () => {
 });
 
 describe("buildGridModel", () => {
+  it("labels both ends when the clocks roll back during the meeting", () => {
+    const ms = Date.UTC(2027, 10, 7, 5, 30);
+    expect(formatRange(ms, ms + 3600000, "America/New_York")).toMatch(/1:30 AM EDT – 1:30 AM EST/);
+  });
+
   it("uses the actual granularity across midnight even for isolated rows", () => {
     const ms = Date.parse("2027-01-04T18:00:00Z");
     const tz = "Asia/Kolkata";

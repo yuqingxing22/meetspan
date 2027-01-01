@@ -18,6 +18,23 @@ function windows(day: string, from: number, to: number, lenMin = 60) {
 const hourIn = (ms: number, tz: string) => DateTime.fromMillis(ms, { zone: tz }).hour;
 
 describe("recommend", () => {
+  it("keeps the two outside starts when the middle start would block both", () => {
+    const all = windows("2026-10-21", 8.5, 9.5);
+    const picks = recommend(all, [{ tz: NY }], { stepMs: 30 * M, count: 3, dayTz: NY });
+    expect(picks.map(p => p.startMs).sort()).toEqual([all[0].startMs, all[2].startMs]);
+  });
+
+  it("rejects overlapping starts even when midnight separates their dates", () => {
+    const all = [...windows("2026-10-21", 23.5, 23.5), ...windows("2026-10-22", 0, 0)];
+    expect(recommend(all, [], { stepMs: 30 * M, count: 2, dayTz: NY })).toHaveLength(1);
+  });
+
+  it("counts every person sharing a time zone in the score", () => {
+    const [pick] = recommend(windows("2026-10-21", 10, 10), [{ tz: NY }, { tz: NY }, { tz: SH }, {}],
+      { stepMs: 30 * M, count: 1, dayTz: NY });
+    expect(pick).toMatchObject({ core: 2, people: 3, score: 9 });
+  });
+
   it("prefers the middle of the day over early or late times", () => {
     // Wed Oct 21 2026, free 7 AM – 9 PM in New York, everyone in New York.
     const recs = recommend(windows("2026-10-21", 7, 20), [{ tz: NY }, { tz: NY }], {

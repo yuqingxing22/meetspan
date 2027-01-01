@@ -3,7 +3,7 @@ import { formatRange } from "./slots";
 import { getLang, withLang, type Lang } from "./i18n";
 import type { Session } from "./overlap";
 import type { MeetingType, Participant, PollMeta } from "./types";
-import { repeatEndLabel, sessionInFirstWeek } from "./repeat";
+import { MAX_REPEAT_WEEKS, repeatEndLabel, sessionsInFirstWeek } from "./repeat";
 import { mergeSessions } from "./ranges";
 import type { EmailTemplate, TemplateText } from "./prefs";
 
@@ -44,6 +44,14 @@ function optionBlocks(input: EmailInput) {
   return mergeSessions(input.sessions);
 }
 
+function optionLabel(index: number): string {
+  let label = "";
+  for (let n = index + 1; n > 0; n = Math.floor((n - 1) / 26)) {
+    label = String.fromCharCode(65 + (n - 1) % 26) + label;
+  }
+  return label;
+}
+
 /** Sessions listed in the organizer's timezone, with each attendee's local time. */
 function sessionBlock(input: EmailInput, lang: Lang): string {
   const { meta, sessions, participants } = input;
@@ -51,7 +59,7 @@ function sessionBlock(input: EmailInput, lang: Lang): string {
   const lines: string[] = [];
   if (input.options) {
     optionBlocks(input).forEach((b, i) => {
-      const letter = String.fromCharCode(65 + i);
+      const letter = optionLabel(i);
       const range = b.sessions.length > 1;
       const any = range
         ? lang === "zh"
@@ -101,26 +109,41 @@ function startLine(input: EmailInput, lang: Lang): string {
     : `Starting the week of ${monday}${end ? `, ${end}` : ""}.`;
 }
 
-/**
- * Weekly times stay fixed in the organizer's timezone, so a daylight-saving
- * change on either side moves everyone else's local time by an hour. Note it
- * when that happens within the next six months.
- */
+/** Check actual weekly occurrences in the organizer's zone, including the end day.
+ * Limit open-ended series to one year and long dated ones to two years. */
 function dstLine(input: EmailInput, lang: Lang): string {
   const { meta, sessions, participants } = input;
-  if (meta.dateMode !== "weekly" || sessions.length === 0) return "";
-  const first = Math.min(...sessions.map((s) => s.startMs));
-  const gap = (ms: number, tz: string) =>
-    DateTime.fromMillis(ms, { zone: tz }).offset - DateTime.fromMillis(ms, { zone: meta.organizerTz }).offset;
-  const week = 7 * 86_400_000;
-  const shifts = participants.some(
-    (p) => p.tz !== meta.organizerTz && [...Array(26).keys()].some((k) => gap(first + k * week, p.tz) !== gap(first, p.tz))
-  );
+  if (meta.dateMode !== "weekly" || !sessions.length) return "";
+  const { repeatEnd: end, organizerTz: zone } = meta;
+  const count = !end ? 53 : "count" in end ? Math.min(end.count, MAX_REPEAT_WEEKS) : MAX_REPEAT_WEEKS;
+  if (count <= 1 || participants.every(p => p.tz === zone)) return "";
+  const until = end && "until" in end ? DateTime.fromISO(end.until, { zone }).endOf("day").toMillis() : Infinity;
+  const shifts = sessions.some(s => {
+    const attending = new Set([...s.freeIds, ...(s.flexibleIds ?? [])]);
+    const zones = new Set(participants.filter(p => attending.has(p.id)).map(p => p.tz));
+    zones.delete(zone);
+    if (!zones.size) return false;
+    const first = DateTime.fromMillis(s.startMs, { zone });
+    const gap = (time: DateTime, tz: string) => time.setZone(tz).offset - time.offset;
+    const initial = [...zones].map(tz => ({ tz, offset: gap(first, tz) }));
+    for (let week = 1; week < count; week++) {
+      const next = first.plus({ weeks: week });
+      if (next.toMillis() > until) break;
+      if (initial.some(({ tz, offset }) => gap(next, tz) !== offset)) return true;
+    }
+    return false;
+  });
   if (!shifts) return "";
-  const zone = DateTime.fromMillis(first, { zone: meta.organizerTz }).toFormat("ZZZZ");
   return lang === "zh"
-    ? `时间以 ${zone} 为准。夏令时切换后，部分时区的本地时间会相差一小时，日历邀请会自动调整。`
-    : `Times are anchored to ${zone}. After a daylight-saving change, some local times above will shift by an hour; the calendar invite adjusts automatically.`;
+    ? `会议时间以 ${zone} 为准。夏令时切换后，部分地区的当地时间会变化，请以日历邀请为准。`
+    : `Meetings follow ${zone} time. Some local times change after a daylight-saving transition. Check the calendar invite for each date.`;
+}
+
+function seriesLines(input: EmailInput, lang: Lang): string[] {
+  const start = startLine(input, lang);
+  if (!start) return [];
+  const dst = dstLine(input, lang);
+  return dst ? ["", start, dst] : ["", start];
 }
 
 interface Flavor {
@@ -205,7 +228,7 @@ export function generateEmail(input: EmailInput): GeneratedEmail {
   const lang = input.lang ?? getLang();
   // Weekly meetings start in the chosen week, which can differ from the poll's own week.
   if (input.meta.dateMode === "weekly")
-    input = { ...input, sessions: input.sessions.map((s) => sessionInFirstWeek(input.meta, s)) };
+    input = { ...input, sessions: sessionsInFirstWeek(input.meta, input.sessions) };
   // Dates in the email follow the email's language, not the interface's.
   const text = input.template && templateTextFor(input.template, lang);
   const email = text
@@ -288,7 +311,9 @@ function fromTemplate(input: EmailInput, tpl: TemplateText, lang: Lang): Generat
   const values = templateValues(input, lang);
   const body = input.options && tpl.optionsBody.trim() ? tpl.optionsBody : tpl.body;
   // A customized built-in template may still share its original confirmation subject.
-  const subject = input.options && tpl.subject === builtinTemplate(input.type, lang).subject
+  const confirmation = tpl.subject === builtinTemplate(input.type, lang).subject
+    || tpl.subject === starterTemplate(lang).subject;
+  const subject = input.options && confirmation
     ? (lang === "zh" ? "{会议}：请选择时间" : "{meeting} — choose a time")
     : tpl.subject;
   return {
@@ -439,7 +464,7 @@ function generateEn(input: EmailInput): GeneratedEmail {
   if (input.options) return optionsEn(input, f);
   const cadence =
     sessions.length > 1
-      ? `${durationMin} min each, ${freqLabel(sessionsPerWeek, "en")}`
+      ? `${durationMin} min each` + (meta.dateMode === "weekly" ? `, ${freqLabel(sessionsPerWeek, "en")}` : "")
       : `${durationMin} min`;
 
   const subject = `${meetingName} — time confirmed`;
@@ -453,8 +478,7 @@ function generateEn(input: EmailInput): GeneratedEmail {
     `Duration: ${cadence}`,
     "",
     sessionBlock(input, "en"),
-    ...(startLine(input, "en") ? ["", startLine(input, "en")] : []),
-    ...(dstLine(input, "en") ? [dstLine(input, "en")] : []),
+    ...seriesLines(input, "en"),
     "",
     f.extra,
     "",
@@ -473,7 +497,7 @@ function generateZh(input: EmailInput): GeneratedEmail {
   if (input.options) return optionsZh(input, f);
   const cadence =
     sessions.length > 1
-      ? `每次 ${durationMin} 分钟，${freqLabel(sessionsPerWeek, "zh")}`
+      ? `每次 ${durationMin} 分钟` + (meta.dateMode === "weekly" ? `，${freqLabel(sessionsPerWeek, "zh")}` : "")
       : `${durationMin} 分钟`;
 
   const subject = `${meetingName}：时间已确定`;
@@ -487,8 +511,7 @@ function generateZh(input: EmailInput): GeneratedEmail {
     `时长：${cadence}`,
     "",
     sessionBlock(input, "zh"),
-    ...(startLine(input, "zh") ? ["", startLine(input, "zh")] : []),
-    ...(dstLine(input, "zh") ? [dstLine(input, "zh")] : []),
+    ...seriesLines(input, "zh"),
     "",
     f.extra,
     "",
@@ -547,8 +570,7 @@ function optionsEn(input: EmailInput, f: Flavor): GeneratedEmail {
     ...(weekly ? [] : [`Duration: ${durationMin} min`]),
     "",
     sessionBlock(input, "en"),
-    ...(startLine(input, "en") ? ["", startLine(input, "en")] : []),
-    ...(dstLine(input, "en") ? [dstLine(input, "en")] : []),
+    ...seriesLines(input, "en"),
     "",
     next,
     "",
@@ -598,8 +620,7 @@ function optionsZh(input: EmailInput, f: Flavor): GeneratedEmail {
     ...(weekly ? [] : [`时长：${durationMin} 分钟`]),
     "",
     sessionBlock(input, "zh"),
-    ...(startLine(input, "zh") ? ["", startLine(input, "zh")] : []),
-    ...(dstLine(input, "zh") ? [dstLine(input, "zh")] : []),
+    ...seriesLines(input, "zh"),
     "",
     next,
     "",

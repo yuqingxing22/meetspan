@@ -1,7 +1,7 @@
 import { useState } from "react";
 import Icon from "./Icon";
 import { createGoogleCalendarEvents, type CreatedMeeting } from "../lib/gcal";
-import { toFirstWeek, weeklyRRule } from "../lib/repeat";
+import { sessionsInFirstWeek, weeklyRRule } from "../lib/repeat";
 import { meetingService } from "../lib/meetingLink";
 import { success } from "../lib/native";
 import { t } from "../lib/i18n";
@@ -44,12 +44,11 @@ export default function GoogleMeetBox({ meta, meetingName, sessions, emails, onM
         .filter(Boolean)
         .join("\n");
       const made = await createGoogleCalendarEvents(
-        sessions.map((s) => ({
+        sessionsInFirstWeek(meta, sessions).map(({ startMs, endMs }) => ({
           title: meetingName,
           description,
           tz: meta.organizerTz,
-          startMs: toFirstWeek(meta, s.startMs),
-          endMs: toFirstWeek(meta, s.endMs),
+          startMs, endMs,
           attendees: emails,
           ...(weekly ? { recur: weeklyRRule(meta) } : {}),
           ...(!withMeet && ownLink ? { location: ownLink } : {}),

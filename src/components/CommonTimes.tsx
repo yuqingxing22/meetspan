@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { DateTime } from "luxon";
 import Icon from "./Icon";
 import { mergeWindows, type TimeWindow, type WindowRange } from "../lib/ranges";
+import { slotRange } from "../lib/slots";
 import { recommend, type Recommendation } from "../lib/recommend";
 import { sessionAt } from "../lib/finalized";
 import { windowComfort } from "../lib/comfort";
@@ -14,6 +15,7 @@ interface Props {
   participants: Participant[];
   /** Every window of the meeting's length where everyone is free, earliest first. */
   common: TimeWindow[];
+  firstWeekStarts?: ReadonlyMap<number, number>;
   durationMin: number;
   /** "1 hr", "30 min"… */
   durationLabel: string;
@@ -35,13 +37,14 @@ interface Props {
 export default function CommonTimes({
   meta,
   participants,
-  common,
+  common: original,
+  firstWeekStarts,
   durationMin,
   durationLabel,
   sessionsPerWeek,
-  picks,
-  onPicks,
-  lockedStarts,
+  picks: picked,
+  onPicks: onChange,
+  lockedStarts: locked,
   onHover,
   footer,
 }: Props) {
@@ -49,38 +52,71 @@ export default function CommonTimes({
   const lang = getLang();
   const weekly = meta.dateMode === "weekly";
   const stepMs = meta.granularityMin * 60_000;
+  // Rank and group actual calendar windows. Only the original poll instants
+  // leave this component, so highlights and saved availability stay aligned.
+  const { common, source } = useMemo(() => {
+    const source = new Map<number, number>();
+    if (!firstWeekStarts) return { common: original, source };
+    const common: TimeWindow[] = [];
+    for (const w of original) {
+      const startMs = firstWeekStarts.get(w.startMs) ?? w.startMs;
+      if (source.has(startMs)) continue;
+      source.set(startMs, w.startMs);
+      common.push({ startMs, endMs: startMs + (w.endMs - w.startMs) });
+    }
+    return { common: common.sort((a, b) => a.startMs - b.startMs), source };
+  }, [original, firstWeekStarts]);
+  const actualStart = (ms: number) => firstWeekStarts?.get(ms) ?? ms;
+  const originalStart = (ms: number) => source.get(ms) ?? ms;
+  const picks = picked.map(actualStart);
+  const lockedStarts = new Set([...locked].map(actualStart));
+  const onPicks = (times: number[]) => onChange(times.map(originalStart));
   const [open, setOpen] = useState<Set<number>>(new Set());
   const [recs, setRecs] = useState<Recommendation[] | null>(null);
   useEffect(() => {
     setRecs(null);
     setOpen(new Set());
   }, [common, durationMin, sessionsPerWeek, participants, tz]);
-  // The meeting length rounded up to whole slots, as the windows were built.
-  const windowMs = common[0] ? common[0].endMs - common[0].startMs : durationMin * 60_000;
+  const windowMs = durationMin * 60_000;
 
   // Ranges grouped by day, in the organizer's timezone.
   const days = useMemo(() => {
-    const out: { day: string; ranges: WindowRange[] }[] = [];
-    for (const r of mergeWindows(common, stepMs)) {
-      const day = DateTime.fromMillis(r.startMs, { zone: tz }).toFormat(weekly ? "cccc" : "ccc, LLL d");
-      const last = out[out.length - 1];
-      if (last && last.day === day) last.ranges.push(r);
-      else out.push({ day, ranges: [r] });
+    const groups = new Map<string, TimeWindow[]>();
+    for (const w of common) {
+      const key = DateTime.fromMillis(w.startMs, { zone: tz }).toISODate()!;
+      const group = groups.get(key);
+      if (group) group.push(w);
+      else groups.set(key, [w]);
     }
-    return out;
+    return Array.from(groups, ([key, group]) => ({
+      key,
+      day: DateTime.fromMillis(group[0].startMs, { zone: tz }).toFormat(weekly ? "cccc" : "ccc, LLL d"),
+      ranges: mergeWindows(group, stepMs),
+    }));
   }, [common, stepMs, tz, weekly, lang]);
   const rangeCount = days.reduce((n, d) => n + d.ranges.length, 0);
 
   const shortRange = (w: TimeWindow) => {
     const a = DateTime.fromMillis(w.startMs, { zone: tz });
     const b = DateTime.fromMillis(w.endMs, { zone: tz });
+    if (a.offset !== b.offset || a.getPossibleOffsets().length > 1 || b.getPossibleOffsets().length > 1) {
+      return slotRange(w.startMs, tz, (w.endMs - w.startMs) / 60000);
+    }
+    if (!a.hasSame(b, "day")) {
+      return `${a.toFormat("h:mm a")} – ${b.toFormat("ccc")} ${b.toFormat("h:mm a")}`;
+    }
     return `${a.toFormat(a.toFormat("a") === b.toFormat("a") ? "h:mm" : "h:mm a")} – ${b.toFormat("h:mm a")}`;
   };
   const dayLabel = (ms: number) => DateTime.fromMillis(ms, { zone: tz }).toFormat(weekly ? "cccc" : "ccc, LLL d");
-  const nightFor = (w: TimeWindow) =>
-    participants.filter((p) => windowComfort(w.startMs, w.endMs, p.tz) === "night").map((p) => p.codename);
+  const nightFor = (w: TimeWindow) => {
+    const night = new Map<string, boolean>();
+    return participants.filter(({ tz }) => {
+      if (!night.has(tz)) night.set(tz, windowComfort(w.startMs, w.endMs, tz) === "night");
+      return night.get(tz);
+    }).map(p => p.codename);
+  };
   const hoverWindow = (w: TimeWindow) =>
-    onHover([sessionAt(w.startMs, (w.endMs - w.startMs) / 60_000, meta, participants)]);
+    onHover([sessionAt(originalStart(w.startMs), (w.endMs - w.startMs) / 60_000, meta, participants)]);
 
   function toggle(start: number) {
     onPicks(picks.includes(start) ? picks.filter((x) => x !== start) : [...picks, start]);
@@ -206,7 +242,7 @@ export default function CommonTimes({
       )}
 
       {days.map((g) => (
-        <div key={g.day} className="common-day">
+        <div key={g.key} className="common-day">
           <div className="common-day-label">{g.day}</div>
           <div className="range-list">
             {g.ranges.map((r) => {

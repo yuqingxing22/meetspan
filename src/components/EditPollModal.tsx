@@ -6,7 +6,8 @@ import Calendar from "./Calendar";
 import { useHourOptions } from "./useHourOptions";
 import DateField from "./DateField";
 import RepeatEndField from "./RepeatEndField";
-import { firstWeekMonday, repeatEndError } from "../lib/repeat";
+import { finalizedSessions } from "../lib/finalized";
+import { firstWeekMonday, repeatEndError, sessionsInFirstWeek, invitationError } from "../lib/repeat";
 import Icon from "./Icon";
 import TimezonePicker from "./TimezonePicker";
 import MeetingLinkField from "./MeetingLinkField";
@@ -68,14 +69,16 @@ export default function EditPollModal({ pollId, managementToken, meta, responses
     endHour !== meta.dailyWindow.endHour ||
     resolvedDates.join() !== [...meta.dates].sort().join();
   const badRange = endHour <= startHour;
-  // The first meeting day in the (possibly moved) start week, to check the end against.
-  const firstCandidate = DateTime.fromISO(resolvedDates[0] ?? firstWeek, { zone: tz });
-  const firstMeetingDay = weekly && resolvedDates.length
-    ? DateTime.fromISO(firstWeek, { zone: tz }).startOf("week")
-        .plus({ days: firstCandidate.weekday - 1 }).toISODate()!
-    : undefined;
+  const monday = DateTime.fromISO(firstWeek, { zone: tz }).startOf("week").toISODate()!;
+  const movedWeek = monday !== initialFirstWeek ? monday : meta.firstWeek;
+  const firstMeetingDay = weekly && weekdays.length && movedWeek
+    ? DateTime.fromISO(movedWeek, { zone: tz }).plus({ days: Math.min(...weekdays) - 1 }).toISODate()!
+    : resolvedDates[0];
   const endError = weekly ? repeatEndError(repeatEnd, firstMeetingDay) : "";
-  const canSave = !busy && !!tz && !badRange && !endError && linkOk && resolvedDates.length > 0;
+  const proposed = { ...meta, organizerTz: tz, firstWeek: movedWeek, repeatEnd };
+  const scheduleError = weekly && !endError && meta.finalized
+    ? invitationError(proposed, sessionsInFirstWeek(proposed, finalizedSessions(proposed, []))) : "";
+  const canSave = !busy && !!tz && !badRange && !endError && !scheduleError && linkOk && resolvedDates.length > 0;
 
   function pickDay(iso: string, shift: boolean) {
     if (shift && lastPick && lastPick !== iso) {
@@ -104,7 +107,6 @@ export default function EditPollModal({ pollId, managementToken, meta, responses
           .filter(Boolean),
       };
       if (weekly) {
-        const monday = DateTime.fromISO(firstWeek, { zone: tz }).startOf("week").toISODate()!;
         if (monday !== initialFirstWeek) patch.firstWeek = monday;
         patch.repeatEnd = repeatEnd ?? null;
       }
@@ -223,9 +225,10 @@ export default function EditPollModal({ pollId, managementToken, meta, responses
                 }
               />
             </div>
-            <RepeatEndField value={repeatEnd} onChange={setRepeatEnd} firstDate={firstMeetingDay} />
+            <RepeatEndField tz={tz} value={repeatEnd} onChange={setRepeatEnd} firstDate={firstMeetingDay} />
           </div>
         )}
+        {scheduleError && <p role="alert" className="error-text">{scheduleError}</p>}
         {weekly ? null : (
           <div className="daypick">
             <Calendar selectedDates={new Set(dates)} onDayClick={pickDay} tz={tz} initialMonth={[...dates].sort()[0]} />

@@ -38,6 +38,11 @@ describe("bestWindow", () => {
 });
 
 describe("commonWindows", () => {
+  it("requires both half hours for a 45-minute window and displays its precise end", () => {
+    const people = [{ id: "a", slots: new Set(day1.slice(0, 2)) }];
+    expect(commonWindows(day1, 30, people, 2, 45)).toEqual([{ startMs: t0, endMs: t0 + 45 * M }]);
+  });
+
   it("lists every window where everyone is free, earliest first", () => {
     const people = [
       { id: "a", slots: new Set([day1[0], day1[1], day1[2], day2[0], day2[1]]) },

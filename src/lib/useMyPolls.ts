@@ -1,91 +1,98 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { MYPOLLS_EVENT, listMyPolls, removeMyPoll, type MyPoll } from "./adminStore";
+import {
+  isPollStorageKey, listMyPolls, mergeMyPolls, MYPOLLS_EVENT, removeMyPoll, type MyPollEntry,
+} from "./adminStore";
 import { deletePoll } from "./mailer";
-import { isFirebaseConfigured } from "../firebase";
+import { connect, currentUid, isFirebaseConfigured } from "../firebase";
 import { useAuthState } from "./useAuthState";
+import type { PollMeta } from "./types";
 
-export interface MyPollEntry extends MyPoll {
-  /** Unknown until the poll has been read. */
-  status?: "open" | "closed";
+export type { MyPollEntry } from "./adminStore";
+
+interface Snapshot {
+  uid: string;
+  version: number;
+  polls: Map<string, PollMeta>;
+  failed: boolean;
 }
 
-/**
- * Polls created in this browser (which carry the admin token) merged with
- * polls tied to this account on the server (any device where the same Google
- * account is signed in), newest first, with each poll's open/closed status.
- */
-export function useMyPolls({ readLocalStatus = true } = {}): { polls: MyPollEntry[]; refresh: () => void } {
+const empty = new Map<string, PollMeta>();
+
+/** Query once per visit. Local-only links may belong to an earlier guest
+ * session, so absence from the account query is not evidence of deletion. */
+export function useMyPolls({ readLocalStatus = true } = {}) {
   const auth = useAuthState();
-  const uid = typeof auth === "string" && auth !== "loading" && auth !== "error" ? auth : null;
-  const [local, setLocal] = useState<MyPoll[]>(() => listMyPolls());
-  const [cloud, setCloud] = useState<MyPollEntry[]>([]);
-  const [status, setStatus] = useState<Record<string, "open" | "closed">>({});
-  const [tick, setTick] = useState(0);
-  const refresh = useCallback(() => setTick((n) => n + 1), []);
+  const uid = auth !== "loading" && auth !== "error" ? auth : null;
+  const [local, setLocal] = useState(listMyPolls);
+  const [snapshot, setSnapshot] = useState<Snapshot>();
+  const [version, setVersion] = useState(0);
+  const refresh = useCallback(() => {
+    if (auth === "error") void connect();
+    setVersion(n => n + 1);
+  }, [auth]);
 
   useEffect(() => {
     const onChange = () => setLocal(listMyPolls());
+    const onStorage = (event: StorageEvent) => {
+      if (!isPollStorageKey(event.key)) return;
+      onChange();
+      refresh();
+    };
     window.addEventListener(MYPOLLS_EVENT, onChange);
-    return () => window.removeEventListener(MYPOLLS_EVENT, onChange);
-  }, []);
-
-  useEffect(() => {
-    setLocal(listMyPolls());
-    if (!isFirebaseConfigured || !uid) return;
-    let alive = true;
-    import("./poll").then(({ listPollsByOrganizer }) => listPollsByOrganizer(uid))
-      .then((list) => {
-        if (!alive) return;
-        setCloud(
-          list.map(({ pollId, meta }) => ({
-            pollId,
-            token: "",
-            title: meta.title,
-            createdAt: meta.createdAt,
-            status: meta.status,
-          }))
-        );
-      })
-      .catch((e) => console.error("Couldn't load your polls", e));
+    window.addEventListener("storage", onStorage);
     return () => {
-      alive = false;
+      window.removeEventListener(MYPOLLS_EVENT, onChange);
+      window.removeEventListener("storage", onStorage);
     };
-  }, [uid, tick]);
+  }, [refresh]);
 
-  // Read the status of polls that only this browser knows about. A poll
-  // deleted elsewhere is dropped from the list.
   useEffect(() => {
-    if (!isFirebaseConfigured || !uid) return;
+    if (!uid) return;
     let alive = true;
-    if (!readLocalStatus) return;
-    const cloudIds = new Set(cloud.map((p) => p.pollId));
-    for (const p of local) {
-      if (cloudIds.has(p.pollId)) continue;
-      import("./poll").then(({ getPoll }) => getPoll(p.pollId))
-        .then((meta) => {
-          if (!alive) return;
-          if (meta === null) removeMyPoll(p.pollId);
-          else setStatus((s) => ({ ...s, [p.pollId]: meta.status }));
-        })
-        .catch(() => {
-          /* offline: show it without a status */
-        });
+    const active = () => alive && currentUid() === uid;
+    async function load(owner: string) {
+      const { listPollsByOrganizer, getPoll } = await import("./poll");
+      if (!active()) return;
+      const { polls, fromCache } = await listPollsByOrganizer(owner);
+      if (!active()) return;
+      let failed = fromCache;
+      if (readLocalStatus && !fromCache) {
+        const extra = listMyPolls().filter(p => !polls.has(p.pollId));
+        await Promise.all(extra.map(async ({ pollId }) => {
+          try {
+            const meta = await getPoll(pollId);
+            if (!active()) return;
+            if (meta) polls.set(pollId, meta);
+            else removeMyPoll(pollId);
+          } catch { failed = true; }
+        }));
+      }
+      if (!active()) return;
+      setSnapshot(prev => ({
+        uid: owner, version, failed,
+        polls: fromCache && prev?.uid === owner ? new Map([...prev.polls, ...polls]) : polls,
+      }));
     }
-    return () => {
-      alive = false;
-    };
-  }, [uid, local, cloud, tick, readLocalStatus]);
+    load(uid).catch(() => {
+      if (active()) setSnapshot(prev => ({
+        uid, version, failed: true, polls: prev?.uid === uid ? prev.polls : empty,
+      }));
+    });
+    return () => { alive = false; };
+  }, [uid, version, readLocalStatus]);
 
-  const polls = useMemo(() => {
-    const byId = new Map<string, MyPollEntry>();
-    cloud.forEach((p) => byId.set(p.pollId, p));
-    local.forEach((p) =>
-      byId.set(p.pollId, { ...p, status: byId.get(p.pollId)?.status ?? status[p.pollId] })
-    );
-    return [...byId.values()].sort((a, b) => b.createdAt - a.createdAt);
-  }, [cloud, local, status]);
+  const current = snapshot?.uid === uid ? snapshot : undefined;
+  const remote = current?.polls ?? empty;
+  const polls = useMemo(() => mergeMyPolls(local, remote), [local, remote]);
+  const loading = auth === "loading" || (!!uid && current?.version !== version);
+  const failed = isFirebaseConfigured && !loading && (auth === "error" || !!current?.failed);
+  useEffect(() => {
+    if (!failed) return;
+    window.addEventListener("online", refresh);
+    return () => window.removeEventListener("online", refresh);
+  }, [failed, refresh]);
 
-  return { polls, refresh };
+  return { polls, refresh, uid, loading, failed, version };
 }
 
 export interface BatchResult {
@@ -115,8 +122,9 @@ export function closePolls(polls: MyPollEntry[]): Promise<BatchResult> {
 
 /** Delete several polls with their replies and emails, and forget them here. */
 export function deletePolls(polls: MyPollEntry[]): Promise<BatchResult> {
+  const uid = currentUid();
   return each(polls, async (p) => {
     await deletePoll(p.pollId, p.token || null);
-    removeMyPoll(p.pollId);
+    if (currentUid() === uid) removeMyPoll(p.pollId);
   });
 }

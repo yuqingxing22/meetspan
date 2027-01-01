@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { DateTime } from "luxon";
 import { buildICS } from "./ics";
 import { generateEmail } from "./email";
-import { firstWeekMonday, repeatEndError, toFirstWeek, weeklyRRule } from "./repeat";
+import { firstWeekMonday, repeatEndError, schedulableSlots, sessionInFirstWeek, sessionsInFirstWeek, invitationError, toFirstWeek, weeklyRRule } from "./repeat";
 import type { PollMeta } from "./types";
 
 const LA = "America/Los_Angeles";
@@ -27,6 +27,17 @@ const nineAm = DateTime.fromISO("2026-10-12T09:00", { zone: LA }).toMillis();
 const session = { startMs: nineAm, endMs: nineAm + 3600_000, slotCount: 2, count: 1, freeIds: [], missing: [], blockId: 0 };
 
 describe("weekly repeat", () => {
+  it.each([
+    ["2027-03-07", "2027-03-08", "03:30"],
+    ["2027-10-31", "2027-11-01", "01:30"],
+  ])("preserves elapsed duration when moving %s onto a clock change", (date, firstWeek, endTime) => {
+    const m = meta({ dates: [date], firstWeek });
+    const startMs = DateTime.fromISO(date + "T01:30", { zone: LA }).toMillis();
+    const moved = sessionInFirstWeek(m, { startMs, endMs: startMs + 3600000 });
+    expect(moved.endMs - moved.startMs).toBe(3600000);
+    expect(DateTime.fromMillis(moved.endMs, { zone: LA }).toFormat("HH:mm")).toBe(endTime);
+  });
+
   it("writes COUNT or an end-of-day UNTIL into the RRULE", () => {
     expect(weeklyRRule(meta())).toBe("RRULE:FREQ=WEEKLY");
     expect(weeklyRRule(meta({ repeatEnd: { count: 10 } }))).toBe("RRULE:FREQ=WEEKLY;COUNT=10");
@@ -42,10 +53,49 @@ describe("weekly repeat", () => {
     expect(toFirstWeek(meta(), nineAm)).toBe(nineAm); // no start week set: unchanged
   });
 
+  it("puts both sides of a rolling week in the requested week, in local order", () => {
+    const dates = ["2027-01-01", "2027-01-04"];
+    const original = dates.map((date, i) => {
+      const startMs = DateTime.fromISO(date + "T21:00", { zone: LA }).toMillis();
+      return { ...session, startMs, endMs: startMs + 3600000, freeIds: [String(i)] };
+    });
+    expect(sessionsInFirstWeek(meta({ dates }), original)).toEqual(original);
+    const m = meta({ dates, firstWeek: "2027-03-15" });
+    const times = sessionsInFirstWeek(m, original);
+    expect(times.map(s => DateTime.fromMillis(s.startMs, { zone: LA }).toFormat("yyyy-MM-dd HH:mm")))
+      .toEqual(["2027-03-15 21:00", "2027-03-19 21:00"]);
+    expect(times.map(s => s.freeIds)).toEqual([["1"], ["0"]]);
+    const slots = original.map(s => s.startMs);
+    expect(schedulableSlots({ ...m, slots, repeatEnd: { until: "2027-03-15" } })).toEqual([slots[1]]);
+    expect(schedulableSlots({ ...m, slots, firstWeek: undefined, repeatEnd: { until: dates[0] } })).toEqual([slots[0]]);
+    expect(original[0].freeIds).toEqual(["0"]);
+    const ics = buildICS({ calendarId: "unique", meta: m, meetingName: "Sync", sessions: original, participants: [], recurring: true }, 0);
+    expect(ics.match(/^DTSTART;TZID=.*$/gm)).toEqual([
+      "DTSTART;TZID=America/Los_Angeles:20270315T210000",
+      "DTSTART;TZID=America/Los_Angeles:20270319T210000",
+    ]);
+  });
+
+  it("requires every weekly series to start by the inclusive local end date", () => {
+    const times = [session, { ...session, startMs: nineAm + 4 * 86400000, endMs: nineAm + 4 * 86400000 + 3600000 }];
+    const m = meta({ repeatEnd: { until: "2026-10-14" } });
+    expect(invitationError(m, times)).not.toBe("");
+    expect(invitationError(m, [session])).toBe("");
+    expect(invitationError({ ...m, repeatEnd: { until: "2026-10-16" } }, times)).toBe("");
+    expect(invitationError({ ...m, dateMode: "specific" }, times)).toBe("");
+  });
+
+  it("allows overlapping options but blocks an overlapping final invitation", () => {
+    const times = [session, { ...session, startMs: nineAm + 1800000, endMs: nineAm + 5400000 }];
+    expect(invitationError(meta(), times)).not.toBe("");
+    expect(invitationError(meta(), times, true)).toBe("");
+  });
+
   it("checks the end setting", () => {
     expect(repeatEndError(undefined, "2026-10-12")).toBe("");
     expect(repeatEndError({ count: 0 }, "2026-10-12")).not.toBe("");
     expect(repeatEndError({ count: 200 }, "2026-10-12")).not.toBe("");
+    expect(repeatEndError({ until: "2027-02-29" }, "2026-10-12")).not.toBe("");
     expect(repeatEndError({ until: "" }, "2026-10-12")).not.toBe("");
     expect(repeatEndError({ until: "2026-10-01" }, "2026-10-12")).not.toBe("");
     expect(repeatEndError({ until: "2026-12-18" }, "2026-10-12")).toBe("");
@@ -53,7 +103,7 @@ describe("weekly repeat", () => {
 
   it("carries the start week and end into the .ics and the email", () => {
     const m = meta({ firstWeek: "2027-01-11", repeatEnd: { count: 10 } });
-    const ics = buildICS({ meta: m, meetingName: "Lab sync", sessions: [session], participants: [], recurring: true }, 0);
+    const ics = buildICS({ calendarId: "unique", meta: m, meetingName: "Lab sync", sessions: [session], participants: [], recurring: true }, 0);
     expect(ics).toContain("DTSTART;TZID=America/Los_Angeles:20270111T090000"); // 9 AM PST
     expect(ics).toContain("RRULE:FREQ=WEEKLY;COUNT=10");
     const input = { meta: m, meetingName: "Lab sync", durationMin: 60, sessionsPerWeek: 1, type: "team" as const, sessions: [session], participants: [] };

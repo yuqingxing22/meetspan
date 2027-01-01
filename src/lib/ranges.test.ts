@@ -6,6 +6,10 @@ const H = 60 * M;
 const w = (startH: number, lenH = 1) => ({ startMs: startH * H, endMs: (startH + lenH) * H });
 
 describe("mergeWindows", () => {
+  it("keeps the gap when the meeting is shorter than the start interval", () => {
+    expect(mergeWindows([w(9, 0.5), w(10, 0.5)], H)).toHaveLength(2);
+  });
+
   it("folds back-to-back start times into one range", () => {
     // 1-hour windows starting 9:00, 9:30, 10:00, 10:30, 11:00 → any hour in 9–12.
     const windows = [9, 9.5, 10, 10.5, 11].map((h) => w(h));

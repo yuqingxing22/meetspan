@@ -7,6 +7,7 @@ import type { PollMeta, RepeatEnd } from "./types";
 
 /** Longest "after N weeks" we accept (two years). */
 export const MAX_REPEAT_WEEKS = 104;
+type WeekSettings = Pick<PollMeta, "dates" | "organizerTz" | "firstWeek" | "dateMode">;
 
 /** Monday of the week the poll's slots were built in (organizer tz). */
 export function dataWeekMonday(meta: Pick<PollMeta, "dates" | "organizerTz">): DateTime {
@@ -24,18 +25,71 @@ export function firstWeekMonday(meta: Pick<PollMeta, "dates" | "organizerTz" | "
  * Move a time from the poll's own week to the start week, keeping the
  * organizer's local clock time (so 9 AM stays 9 AM across a DST change).
  */
-export function toFirstWeek(meta: Pick<PollMeta, "dates" | "organizerTz" | "firstWeek" | "dateMode">, ms: number): number {
+export function toFirstWeek(meta: WeekSettings, ms: number): number {
   if (meta.dateMode !== "weekly" || !meta.firstWeek) return ms;
-  const weeks = Math.round(firstWeekMonday(meta).diff(dataWeekMonday(meta), "weeks").weeks);
-  return weeks ? DateTime.fromMillis(ms, { zone: meta.organizerTz }).plus({ weeks }).toMillis() : ms;
+  return moveToWeek(ms, firstWeekMonday(meta));
 }
 
-/** Shift a session ({startMs, endMs, …}) to the start week. */
+// A rolling week can straddle Monday. Set the ISO week while retaining each
+// slot's own weekday, wall time and preferred offset during a repeated hour.
+function moveToWeek(ms: number, monday: DateTime): number {
+  return DateTime.fromMillis(ms, { zone: monday.zone })
+    .set({ weekYear: monday.weekYear, weekNumber: monday.weekNumber }).toMillis();
+}
+
+/** Resolve once per slot for all lengths and fallback plans on the dashboard. */
+export function firstWeekStarts(meta: WeekSettings, slots: number[]) {
+  if (meta.dateMode !== "weekly" || !meta.firstWeek) return undefined;
+  const monday = firstWeekMonday(meta);
+  return new Map(slots.map(ms => [ms, moveToWeek(ms, monday)]));
+}
+
+/** Shift the local start and keep elapsed time, even across a clock change. */
 export function sessionInFirstWeek<S extends { startMs: number; endMs: number }>(
-  meta: Pick<PollMeta, "dates" | "organizerTz" | "firstWeek" | "dateMode">,
+  meta: WeekSettings,
   s: S
 ): S {
-  return { ...s, startMs: toFirstWeek(meta, s.startMs), endMs: toFirstWeek(meta, s.endMs) };
+  const startMs = toFirstWeek(meta, s.startMs);
+  return { ...s, startMs, endMs: startMs + (s.endMs - s.startMs) };
+}
+
+/** Keep the original slots for attendance. Order invitations by the dates people will see. */
+export function sessionsInFirstWeek<S extends { startMs: number; endMs: number }>(
+  meta: WeekSettings, sessions: readonly S[]
+): S[] {
+  return sessions.map(s => sessionInFirstWeek(meta, s)).sort((a, b) => a.startMs - b.startMs);
+}
+
+/** Exclude days that cannot occur even once. Keep the original instants for matching replies. */
+export function schedulableSlots(meta: PollMeta): number[] {
+  const { slots, repeatEnd, organizerTz: zone } = meta;
+  if (meta.dateMode !== "weekly" || !repeatEnd || !("until" in repeatEnd)) return slots;
+  const last = DateTime.fromISO(repeatEnd.until, { zone }).endOf("day");
+  if (!meta.firstWeek) return slots.filter(ms => ms <= last.toMillis());
+  const monday = firstWeekMonday(meta);
+  if (last >= monday.plus({ days: 6 })) return slots;
+  if (last < monday) return [];
+  return slots.filter(ms => DateTime.fromMillis(ms, { zone }).weekday <= last.weekday);
+}
+
+/** Validate the displayed, sorted times before confirming or sharing.
+ * Alternatives may overlap. Each series must start by the inclusive end day. */
+export function invitationError(
+  meta: Pick<PollMeta, "dateMode" | "organizerTz" | "repeatEnd">,
+  times: readonly { startMs: number; endMs: number }[],
+  options = false
+): string {
+  if (!times.length) return "";
+  if (!options && times.some((s, i) => i > 0 && times[i - 1].endMs > s.startMs))
+    return t("These times overlap. Go back and select separate times.");
+  const end = meta.repeatEnd;
+  if (meta.dateMode !== "weekly" || !end) return "";
+  const error = repeatEndError(end, undefined);
+  if (error || "count" in end) return error;
+  const last = DateTime.fromISO(end.until, { zone: meta.organizerTz }).endOf("day").toMillis();
+  return times.some(s => s.startMs > last)
+    ? t("A meeting starts after the end date. Choose an earlier time or extend the series.")
+    : "";
 }
 
 /** The last instant of `iso` in `tz`, as an iCalendar UTC stamp (20261218T075959Z). */
@@ -66,7 +120,7 @@ export function repeatEndError(end: RepeatEnd | undefined, firstDate: string | u
       return t("Enter a number of weeks from 1 to {max}.", { max: MAX_REPEAT_WEEKS });
     return "";
   }
-  if (!end.until) return t("Pick the last day it can happen.");
+  if (!end.until || !DateTime.fromISO(end.until, { zone: "UTC" }).isValid) return t("Pick the last day it can happen.");
   if (firstDate && end.until < firstDate) return t("The end date is before the first meeting.");
   return "";
 }

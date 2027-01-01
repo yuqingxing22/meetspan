@@ -114,6 +114,44 @@ describe("generateEmail options", () => {
   ];
   const base = { meta, meetingName: "Sync", durationMin: 60, sessionsPerWeek: 1, type: "team" as const, sessions, participants, options: true };
 
+  it("uses a choice subject for both starter languages and keeps custom subjects", async () => {
+    const { generateEmail, starterTemplate } = await import("./email");
+    const template = { id: "sample", name: "Lab", en: starterTemplate("en"), zh: starterTemplate("zh") };
+    expect(generateEmail({ ...base, template, lang: "en" }).subject).toBe("Sync — choose a time");
+    expect(generateEmail({ ...base, template, lang: "zh" }).subject).toBe("Sync：请选择时间");
+    template.en.subject = "Pick a slot for {meeting}";
+    expect(generateEmail({ ...base, template, lang: "en" }).subject).toBe("Pick a slot for Sync");
+  });
+
+  it("labels options after Z without punctuation", async () => {
+    const { generateEmail } = await import("./email");
+    const options = Array.from({ length: 28 }, (_, i) => s(start + i * 86400000));
+    const body = generateEmail({ ...base, meta: { ...meta, dateMode: "specific" }, sessions: options, lang: "en" }).body;
+    expect(body).toContain("Option Z:");
+    expect(body).toContain("Option AA:");
+    expect(body).toContain("Option AB:");
+  });
+
+  it("does not describe multiple one-off meetings as a weekly series", async () => {
+    const { generateEmail } = await import("./email");
+    const input = { ...base, options: false, meta: { ...meta, dateMode: "specific" as const } };
+    expect(generateEmail({ ...input, lang: "en" }).body).not.toContain("a week");
+    expect(generateEmail({ ...input, lang: "zh" }).body).not.toContain("每周");
+  });
+
+  it("mentions DST only when a listed session actually shifts before the series ends", async () => {
+    const { generateEmail } = await import("./email");
+    const body = (repeatEnd: import("./types").RepeatEnd) => generateEmail({
+      ...base, options: false, sessions: [s(start)], lang: "en", meta: { ...meta, repeatEnd },
+      participants: [{ ...participants[0], tz: "Asia/Shanghai" }],
+    }).body;
+    expect(body({ count: 1 })).not.toContain("daylight-saving");
+    expect(body({ count: 3 })).not.toContain("daylight-saving");
+    expect(body({ until: "2026-11-03" })).not.toContain("daylight-saving");
+    expect(body({ until: "2026-11-04" })).toContain("daylight-saving");
+    expect(body({ count: 4 })).toContain("America/Los_Angeles");
+  });
+
   it("lists times as choices, not as several meetings", async () => {
     const { generateEmail } = await import("./email");
     const en = generateEmail({ ...base, lang: "en" });

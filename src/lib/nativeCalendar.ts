@@ -1,5 +1,5 @@
 import { DateTime } from "luxon";
-import { toFirstWeek } from "./repeat";
+import { sessionsInFirstWeek } from "./repeat";
 import { addToCalendar } from "./native";
 import { t } from "./i18n";
 import type { PollMeta } from "./types";
@@ -20,12 +20,11 @@ export function addSessionsToCalendar(
     ? t("Scheduled with MeetSpan by {name}.", { name: meta.organizerName })
     : t("Scheduled with MeetSpan.");
   return addToCalendar(
-    sessions.map((s) => ({
+    sessionsInFirstWeek(meta, sessions).map(({ startMs, endMs }) => ({
       title,
       notes: meta.meetingLink ? `${notes}\n${meta.meetingLink}` : notes,
       ...(meta.meetingLink ? { location: meta.meetingLink } : {}),
-      startMs: toFirstWeek(meta, s.startMs),
-      endMs: toFirstWeek(meta, s.endMs),
+      startMs, endMs,
       weekly,
       ...(end && "count" in end ? { count: end.count } : {}),
       ...(end && "until" in end

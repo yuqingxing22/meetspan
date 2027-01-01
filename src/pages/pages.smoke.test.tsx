@@ -1,8 +1,9 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { withLang } from "../lib/i18n";
 import { getPrefs, setPrefs } from "../lib/prefs";
 import { renderToString } from "react-dom/server";
-import { MemoryRouter } from "react-router-dom";
+import { Route, Routes } from "react-router-dom";
+import { StaticRouter } from "react-router-dom/server";
 import LandingCopy from "../components/LandingCopy";
 import InviteQR from "../components/InviteQR";
 import Home from "./Home";
@@ -10,9 +11,13 @@ import Create from "./Create";
 import Participate from "./Participate";
 import Organizer from "./Organizer";
 
-// Render smoke tests: mount each page (no Firebase env configured) and assert
-// it renders without throwing. Effects don't run under renderToString, so no
-// network calls happen — this just catches render-time crashes.
+// Firebase starts authentication on module import, before React effects run.
+// Keep these server-render tests independent of a developer's local .env.
+vi.hoisted(() => {
+  vi.stubEnv("VITE_FIREBASE_API_KEY", "");
+});
+afterAll(() => { vi.unstubAllEnvs(); });
+
 describe("page render smoke tests", () => {
   it.each([["en", "Create a poll"], ["zh", "新建排期"]] as const)(
     "keeps the %s new-poll link usable before React mounts",
@@ -38,18 +43,18 @@ describe("page render smoke tests", () => {
 
   it("Create renders the create form", () => {
     const html = renderToString(
-      <MemoryRouter initialEntries={["/new"]}>
+      <StaticRouter location="/new">
         <Create />
-      </MemoryRouter>
+      </StaticRouter>
     );
     expect(html).toContain("Which days?");
   });
 
   it("Home renders the landing page for a first-time visitor", () => {
     const html = renderToString(
-      <MemoryRouter>
+      <StaticRouter location="/">
         <Home />
-      </MemoryRouter>
+      </StaticRouter>
     );
     expect(html.replace(/<[^>]*>/g, "")).toContain("Find a time that works for everyone");
   });
@@ -61,9 +66,9 @@ describe("page render smoke tests", () => {
       vi.setSystemTime(new Date("2026-12-31T18:00:00Z"));
       setPrefs({ tz: "America/Los_Angeles", clock: "auto" });
       const html = withLang("zh", () => renderToString(
-        <MemoryRouter>
+        <StaticRouter location="/">
           <Home />
-        </MemoryRouter>
+        </StaticRouter>
       ));
       expect(html).toContain('aria-label="提前 30 分钟"');
       expect(html).toContain('aria-valuetext="10:00"');
@@ -75,23 +80,21 @@ describe("page render smoke tests", () => {
     }
   });
 
-  it("Participate mounts (loading or not-configured state)", () => {
+  it("Participate shows the setup notice without Firebase", () => {
     const html = renderToString(
-      <MemoryRouter initialEntries={["/p/abc"]}>
-        <Participate />
-      </MemoryRouter>
+      <StaticRouter location="/p/abc">
+        <Routes><Route path="/p/:pollId" element={<Participate />} /></Routes>
+      </StaticRouter>
     );
-    // Depending on whether a local .env configures Firebase, it shows the
-    // not-configured notice, the sign-in state, or loading — all mean it mounted.
-    expect(html).toMatch(/setup is complete|Loading|Connecting/);
+    expect(html).toContain("setup is complete");
   });
 
-  it("Organizer mounts (loading or not-configured state)", () => {
+  it("Organizer shows the setup notice without Firebase", () => {
     const html = renderToString(
-      <MemoryRouter initialEntries={["/o/abc?k=tok"]}>
-        <Organizer />
-      </MemoryRouter>
+      <StaticRouter location="/o/abc?k=tok">
+        <Routes><Route path="/o/:pollId" element={<Organizer />} /></Routes>
+      </StaticRouter>
     );
-    expect(html).toMatch(/setup is complete|Loading|Connecting/);
+    expect(html).toContain("setup is complete");
   });
 });

@@ -19,6 +19,8 @@ import Icon from "./Icon";
 import { indexedTzInfo, positionZoneMenu, zoneClock, zoneShortcuts } from "./zoneMenu";
 import { getLang, t, uses24h } from "../lib/i18n";
 
+const useMenuLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
+
 const FIRST_PAGE = 9;
 const BATCH = 40;
 const EMPTY: TzGroup[] = [];
@@ -175,7 +177,7 @@ export default function TimezonePicker({ value, onChange, label, placeholder, id
   const snapshot = useZoneIndex(lang, now, open);
   const minute = snapshot?.minute ?? now;
   const index = snapshot?.groups ?? EMPTY;
-  useLayoutEffect(() => {
+  useMenuLayoutEffect(() => {
     if (open && inputRef.current && listRef.current) {
       return positionZoneMenu(inputRef.current, listRef.current);
     }

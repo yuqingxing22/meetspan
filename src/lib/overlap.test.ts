@@ -25,6 +25,81 @@ function run(
 }
 
 describe("computeSchedule", () => {
+  it("ranks actual first-week hours but returns the matching poll slots", () => {
+    // After New York moves clocks forward, 9 AM UTC becomes 8 AM UTC.
+    const slots = [Date.UTC(2027, 0, 4, 9), Date.UTC(2027, 0, 4, 10)];
+    const firstWeekStarts = new Map(slots.map(ms => [ms, ms + 10 * 7 * 86400000 - 3600000]));
+    const input = { slots, organizerTz: "America/New_York", durationMin: 30, granularityMin: G, sessionsPerWeek: 1,
+      participants: [{ id: "a", selectedSlots: slots, tz: "UTC" }] };
+    expect(computeSchedule(input).sessions[0].startMs).toBe(slots[0]);
+    expect(computeSchedule({ ...input, firstWeekStarts }).sessions[0].startMs).toBe(slots[1]);
+  });
+
+  it("does not select two starts that collapse onto the same hour after moving a week", () => {
+    const slots = [Date.UTC(2027, 2, 7, 7), Date.UTC(2027, 2, 7, 8)];
+    const firstWeekStarts = new Map(slots.map(ms => [ms, Date.UTC(2027, 2, 14, 7)]));
+    const result = computeSchedule({ slots, firstWeekStarts, organizerTz: "America/New_York",
+      durationMin: 30, granularityMin: G, sessionsPerWeek: 2, participants: [{ id: "a", selectedSlots: slots }] });
+    expect(result.sessions).toHaveLength(1);
+  });
+
+  it("spreads a continuous run across two organizer dates and keeps partial plans conflict-free", () => {
+    const slots = day(Date.UTC(2027, 0, 4, 17, 30), 5); // 23:00 in Kolkata
+    const input = {
+      slots, organizerTz: "Asia/Kolkata", granularityMin: G, durationMin: 60, sessionsPerWeek: 2,
+      participants: [{ id: "a", selectedSlots: slots }],
+    };
+    expect(new Set(computeSchedule(input).sessions.map(s => s.blockId)).size).toBe(2);
+    const result = computeSchedule({
+      ...input, participants: [{ id: "a", selectedSlots: slots.slice(1, 4) }, { id: "b", selectedSlots: [] }],
+    });
+    expect(result.suggestions.find(s => s.kind === "better_days")?.sessions).toHaveLength(1);
+  });
+
+  it("does not offer a longer split or label two sessions on the same date as separate days", () => {
+    const slots = [...day(0, 2), ...day(5 * S, 2)];
+    const input = { slots, participants: [{ id: "a", selectedSlots: slots }], granularityMin: G, sessionsPerWeek: 1 };
+    const sameDay = computeSchedule({ ...input, durationMin: 120, organizerTz: "UTC" });
+    expect(sameDay.suggestions.some(s => s.kind === "split")).toBe(false);
+    const ninety = computeSchedule({ ...input, durationMin: 90 });
+    expect(ninety.suggestions.some(s => s.kind === "split")).toBe(false);
+  });
+
+  it("checks all touched slots without rounding up the confirmed meeting length", () => {
+    const slots = day(0, 3);
+    const result = run(slots, [{ id: "a", selectedSlots: slots.slice(1) }], 45);
+    expect(result.sessions[0]).toMatchObject({ startMs: S, endMs: S + 45 * 60000, slotCount: 2 });
+  });
+
+  it("can complete a partial schedule by using if-needed times", () => {
+    const slots = day(0, 4);
+    const people = [
+      { id: "a", selectedSlots: slots },
+      { id: "b", selectedSlots: slots.slice(0, 2), maybeSlots: slots.slice(2) },
+    ];
+    const result = run(slots, people, 60, 2);
+    expect(result.sessions).toHaveLength(1);
+    const extra = result.suggestions.find(s => s.kind === "if_needed");
+    expect(extra?.sessions?.map(s => s.startMs)).toEqual([0, 2 * S]);
+    expect(extra?.stretched).toEqual(["b"]);
+    expect(run(slots, people, 60, 1).suggestions).toEqual([]);
+  });
+
+  it("keeps the common meeting in a plan that needs one optional absence", () => {
+    const slots = day(0, 4);
+    const people = [{ id: "a", selectedSlots: slots }, { id: "b", selectedSlots: slots.slice(0, 2) }];
+    const result = run(slots, people, 60, 2);
+    const alternative = result.suggestions.find(s => s.kind === "exclude");
+    expect(alternative?.sessions?.map(s => s.count)).toEqual([2, 1]);
+    expect(alternative?.excluded).toEqual(["b"]);
+  });
+
+  it("offers a shorter length that actually meets the requested frequency", () => {
+    const slots = day(0, 4);
+    const result = run(slots, [{ id: "a", selectedSlots: slots }], 90, 2);
+    expect(result.suggestions.find(s => s.kind === "shorten")?.sessions?.map(s => s.slotCount)).toEqual([2, 2]);
+  });
+
   it("prefers two adjacent meetings over one more comfortable middle window", () => {
     const slots = day(Date.UTC(2027, 0, 4, 8, 30), 4);
     const people = ["a", "b"].map(id => ({ id, tz: "UTC", selectedSlots: slots }));

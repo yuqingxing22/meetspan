@@ -903,6 +903,7 @@ export default function Create() {
                       />
                     </div>
                     <RepeatEndField
+                      tz={tz}
                       value={repeatEnd}
                       onChange={setRepeatEnd}
                       firstDate={[...resolvedDates].sort()[0]}

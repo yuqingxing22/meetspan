@@ -6,6 +6,13 @@ const start = Date.UTC(2026, 9, 14, 16, 0);
 const end = Date.UTC(2026, 9, 14, 17, 0);
 
 describe("comfort", () => {
+  it("checks the final partial half hour without including the end instant", () => {
+    const a = Date.UTC(2027, 0, 5, 21, 45);
+    expect(windowComfort(a, a + 15 * 60000, "UTC")).toBe("edge");
+    expect(windowComfort(a, a + 30 * 60000, "UTC")).toBe("night");
+    expect(windowComfort(a - 4 * 3600000, a - 4 * 3600000 + 30 * 60000, "UTC")).toBe("edge");
+  });
+
   it("rates the same window per person, in their own timezone", () => {
     expect(windowComfort(start, end, "America/Los_Angeles")).toBe("day");
     expect(windowComfort(start, end, "Europe/London")).toBe("day"); // 5–6 PM, ends at 18:00

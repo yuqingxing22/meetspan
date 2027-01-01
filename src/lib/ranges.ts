@@ -20,7 +20,7 @@ export function mergeWindows(windows: TimeWindow[], stepMs: number): WindowRange
   const out: WindowRange[] = [];
   for (const w of windows) {
     const last = out[out.length - 1];
-    if (last && w.startMs === last.starts[last.starts.length - 1] + stepMs) {
+    if (last && w.startMs <= last.endMs && w.startMs === last.starts[last.starts.length - 1] + stepMs) {
       last.starts.push(w.startMs);
       last.endMs = Math.max(last.endMs, w.endMs);
     } else {

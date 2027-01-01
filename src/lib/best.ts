@@ -44,7 +44,8 @@ export function commonWindows(
   slots: number[],
   granularityMin: number,
   people: { id: string; slots: Set<number> }[],
-  k: number
+  k: number,
+  durationMin = k * granularityMin
 ): { startMs: number; endMs: number }[] {
   if (people.length === 0) return [];
   const step = granularityMin * 60_000;
@@ -54,7 +55,7 @@ export function commonWindows(
     if (sorted[i + k - 1] - sorted[i] !== (k - 1) * step) continue;
     const window = sorted.slice(i, i + k);
     if (people.every((p) => window.every((ms) => p.slots.has(ms)))) {
-      out.push({ startMs: sorted[i], endMs: sorted[i] + k * step });
+      out.push({ startMs: sorted[i], endMs: sorted[i] + durationMin * 60_000 });
     }
   }
   return out;

@@ -15,18 +15,18 @@ import {
   type ReplyDraft,
   subscribeParticipants,
   subscribePoll,
-  restoreReply,
+  replyId,
   saveReply,
 } from "../lib/poll";
 import { loadAdminToken, loadMyName, loadParticipant, saveMyName } from "../lib/adminStore";
-import { newParticipantId } from "../lib/ids";
+import { useReplySync } from "../lib/useReplySync";
 import { bestWindow } from "../lib/best";
 import { avatarColor, initial } from "../lib/avatar";
 import { comfortLabel, windowComfort } from "../lib/comfort";
 import { finalizedSessions } from "../lib/finalized";
-import { buildICS, downloadICS, googleCalendarLink } from "../lib/ics";
+import { downloadICS, googleCalendarLink } from "../lib/ics";
 import { useToast } from "../lib/useToast";
-import { repeatEndLabel, sessionInFirstWeek, weeklyRRule } from "../lib/repeat";
+import { invitationError, repeatEndLabel, sessionsInFirstWeek, weeklyRRule } from "../lib/repeat";
 import { draftKey, queueSave, useFlushOnLeave } from "../lib/autosave";
 import { currentUid, isFirebaseConfigured } from "../firebase";
 import { useAuthState } from "../lib/useAuthState";
@@ -81,7 +81,6 @@ function Participate() {
     if (hasTimes) setNone(false);
   }, [hasTimes]);
   const [focusMs, setFocusMs] = useState<number | null>(null);
-  const inited = useRef(false);
   // The first save on this device gets a small "you're in" moment.
   const everSaved = useRef(false);
   const saveSlot = useRef<HTMLDivElement>(null);
@@ -113,10 +112,10 @@ function Participate() {
   }, [pollId, uid, attempt]);
 
   // A stored identity alone is not proof of a successful write.
-  useEffect(() => {
-    if (inited.current || !uid || !participantsLoaded || !meta) return;
-    inited.current = true;
-    const { mine, pending, answer } = restoreReply(participants, uid, pid, key, meta.status === "open");
+  useReplySync(participants, {
+    uid, id: pid, key, ready: participantsLoaded && !!meta,
+    open: meta?.status === "open", editing: dirty || saveState === "saving" || saveState === "error",
+  }, ({ mine, pending, answer }) => {
     if (!answer) {
       setPid("");
       return;
@@ -136,7 +135,7 @@ function Participate() {
       setSaveState(pending.failed ? "error" : "idle");
       setDirty(!pending.failed);
     } else setSaveState("saved");
-  }, [participants, pid, uid, participantsLoaded, key, meta]);
+  });
 
   const closed = meta?.status === "closed";
   const canRespond = !!meta && !closed && participantsLoaded && !readError && !!uid;
@@ -157,20 +156,20 @@ function Participate() {
   useEffect(() => {
     const name = codename.trim();
     if (!dirty || !uid || !canRespond || !hasAnswer || invalidEmail || !name) return;
-    const id = pid || newParticipantId();
+    const id = replyId(participants, uid, pid);
     setPid(id);
     setDirty(false);
     setSaveState("saving");
     queueSave<ReplyDraft>(key, {
       id, codename: name, tz, ownerUid: uid,
-      // On another device the private address is unreadable. An untouched
-      // blank field must leave it alone.
-      email: emailEdited.current || email.trim() ? email.trim() : undefined,
+      // A locally remembered address may have changed on another device.
+      email: emailEdited.current ? email.trim() : undefined,
       selectedSlots: [...selected], maybeSlots: [...maybe], updatedAt: Date.now(),
     }, (draft) => saveReply(pollId, draft), (ok) => {
       if (currentUid() !== uid) return;
       setSaveState(ok ? "saved" : "error");
       if (!ok) return;
+      if (emailRef.current?.value === email) emailEdited.current = false;
       saveMyName(name);
       setRecent(true);
       if (!everSaved.current) {
@@ -178,7 +177,7 @@ function Participate() {
         success();
       }
     });
-  }, [dirty, uid, canRespond, hasAnswer, invalidEmail, codename, pid, key, tz, email, selected, maybe, pollId]);
+  }, [dirty, uid, canRespond, hasAnswer, invalidEmail, codename, pid, key, tz, email, selected, maybe, pollId, participants]);
 
   const nameOf = (id: string) => participants.find((p) => p.id === id)?.codename ?? t("Someone");
   // A brush stroke only changes this viewer's selection. Reuse everyone
@@ -234,7 +233,7 @@ function Participate() {
   const datesLabel = pollDatesLabel(meta);
   const respondedCount = participants.length;
   const finalSessions = finalizedSessions(meta, participants);
-  const displaySessions = finalSessions.map((s) => sessionInFirstWeek(meta, s));
+  const displaySessions = sessionsInFirstWeek(meta, finalSessions);
   const deadlinePassed =
     !!meta.deadline && DateTime.now().setZone(tz).toISODate()! > meta.deadline;
   const finalTitle = meta.finalized?.meetingName || meta.title || t("Meeting");
@@ -288,7 +287,11 @@ function Participate() {
         </p>
       </div>
 
-      {finalSessions.length > 0 && (
+      {invitationError(meta, displaySessions) ? (
+        <div role="alert" className="notice notice-warn">
+          {t("The meeting dates conflict. Check with the organizer before adding this meeting to your calendar.")}
+        </div>
+      ) : finalSessions.length > 0 && (
         <div className="locked-banner final-card">
           <span className="locked-icon">
             <Icon name="check" size={18} strokeWidth={2.6} />
@@ -359,21 +362,8 @@ function Participate() {
               type="button"
               className="btn btn-ghost-dark"
               hidden={canAddToCalendar}
-              onClick={() =>
-                downloadICS(
-                  `${finalTitle.replace(/[^\w-]+/g, "-").replace(/^-+|-+$/g, "").toLowerCase() || "meeting"}.ics`,
-                  buildICS(
-                    {
-                      meta,
-                      meetingName: finalTitle,
-                      sessions: finalSessions,
-                      participants,
-                      recurring: meta.dateMode === "weekly",
-                    },
-                    Date.now()
-                  )
-                )
-              }
+              onClick={() => void downloadICS(pollId, meta, finalTitle, finalSessions, participants)
+                .catch(() => show(t("Couldn’t download the calendar file. Try again.")))}
             >
               <Icon name="download" /> {t("Download .ics")}
             </button>

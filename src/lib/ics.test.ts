@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildICS } from "./ics";
+import { buildICS, calendarFilename } from "./ics";
 import type { Session } from "./overlap";
 import type { Participant, PollMeta } from "./types";
 
@@ -42,9 +42,61 @@ function baseMeta(over: Partial<PollMeta> = {}): PollMeta {
 }
 
 describe("buildICS", () => {
+  it("distinguishes simultaneous polls and retains the event ID when the time changes", () => {
+    const event = (calendarId: string, startMs: number, lastActivityAt: number) => {
+      const meta = baseMeta({ lastActivityAt });
+      const sessions = [{ ...session, startMs, endMs: startMs + 3600000 }];
+      const text = buildICS({ calendarId, meta, sessions, meetingName: "Sync", participants, recurring: false }, NOW);
+      return { uid: text.match(/^UID:(.+)$/m)?.[1], sequence: Number(text.match(/^SEQUENCE:(.+)$/m)?.[1]) };
+    };
+    const first = event("first", START, NOW);
+    expect(first.uid).toBeTruthy();
+    expect(event("other", START, NOW).uid).not.toBe(first.uid);
+    const moved = event("first", END, NOW + 60000);
+    expect(moved.uid).toBe(first.uid);
+    expect(moved.sequence).toBeGreaterThan(first.sequence);
+  });
+
+  it("lists only the people available for each event and flags flexible replies", () => {
+    const sessions = [
+      { ...session, freeIds: ["a"], missing: ["b"] },
+      { ...session, startMs: END, endMs: END + 3600000, freeIds: [], flexibleIds: ["b"], missing: ["a"] },
+    ];
+    const ics = buildICS({ calendarId: "example", meta: baseMeta(), sessions, participants, meetingName: "Sync", recurring: false }, NOW);
+    const [, a, b] = ics.replace(/\r\n /g, "").split("BEGIN:VEVENT");
+    expect(a).toContain("Attendees: Ada");
+    expect(a).not.toContain("Ben");
+    expect(b).toContain("Ben (if needed)");
+    expect(b).not.toContain("Ada");
+    expect(ics.match(/^UID:.*$/gm)?.[0]).not.toBe(ics.match(/^UID:.*$/gm)?.[1]);
+  });
+
+  it("keeps multilingual titles in safe, bounded download filenames", () => {
+    expect(calendarFilename(" 研发组 / 第 3 周.ics ")).toBe("研发组-第-3-周.ics");
+    expect(calendarFilename(" ../ ")).toBe("meeting.ics");
+    expect(new TextEncoder().encode(calendarFilename("讨论".repeat(200))).length).toBeLessThan(256);
+  });
+
+  it("keeps a one-hour meeting across the repeated 1:30 AM on a fall-back Sunday", () => {
+    const startMs = Date.UTC(2027, 10, 7, 5, 30);
+    const meta = baseMeta({ dateMode: "weekly", organizerTz: "America/New_York" });
+    const s = { ...session, startMs, endMs: startMs + 3600000 };
+    const ics = buildICS({ calendarId: "example", meta, meetingName: "Sync", sessions: [s], participants, recurring: true }, NOW);
+    expect(ics).toContain("DTSTART;TZID=America/New_York:20271107T013000\r\nDURATION:PT3600S");
+    expect(ics).not.toContain("DTEND;");
+  });
+
+  it("folds long multilingual lines by UTF-8 byte length and preserves emoji", () => {
+    const title = "A".repeat(66) + "🗓️" + "跨时区会议".repeat(20);
+    const ics = buildICS({ calendarId: "example", meta: baseMeta(), meetingName: title, sessions: [session], participants, recurring: false }, NOW);
+    for (const line of ics.split("\r\n")) expect(new TextEncoder().encode(line).length).toBeLessThanOrEqual(75);
+    const text = new TextDecoder().decode(new TextEncoder().encode(ics));
+    expect(text.replace(/\r\n /g, "")).toContain("SUMMARY:" + title);
+  });
+
   it("carries the meeting link as the location", () => {
     const ics = buildICS(
-      { meta: baseMeta({ meetingLink: "https://zoom.us/j/42?pwd=a,b" }), meetingName: "Sync", sessions: [session], participants, recurring: false },
+      { calendarId: "example", meta: baseMeta({ meetingLink: "https://zoom.us/j/42?pwd=a,b" }), meetingName: "Sync", sessions: [session], participants, recurring: false },
       NOW
     );
     expect(ics).toContain("LOCATION:https://zoom.us/j/42?pwd=a\\,b");
@@ -54,7 +106,7 @@ describe("buildICS", () => {
 
   it("emits a valid single event in UTC with CRLF lines", () => {
     const ics = buildICS(
-      { meta: baseMeta(), meetingName: "Research sync", sessions: [session], participants, recurring: false },
+      { calendarId: "example", meta: baseMeta(), meetingName: "Research sync", sessions: [session], participants, recurring: false },
       NOW
     );
     expect(ics).toContain("BEGIN:VCALENDAR");
@@ -69,7 +121,7 @@ describe("buildICS", () => {
 
   it("adds a weekly RRULE for recurring polls", () => {
     const ics = buildICS(
-      { meta: baseMeta({ dateMode: "weekly" }), meetingName: "Standup", sessions: [session], participants, recurring: true },
+      { calendarId: "example", meta: baseMeta({ dateMode: "weekly" }), meetingName: "Standup", sessions: [session], participants, recurring: true },
       NOW
     );
     expect(ics).toContain("RRULE:FREQ=WEEKLY");
@@ -81,7 +133,7 @@ describe("buildICS", () => {
   ])("keeps 9 AM for weekly New York events from %s", (day, startMs, transition, offset) => {
     const meta = baseMeta({ dateMode: "weekly", organizerTz: "America/New_York", repeatEnd: { count: 3 } });
     const s = { ...session, startMs, endMs: startMs + 3600_000 };
-    const ics = buildICS({ meta, meetingName: "Sync", sessions: [s], participants, recurring: true }, NOW);
+    const ics = buildICS({ calendarId: "example", meta, meetingName: "Sync", sessions: [s], participants, recurring: true }, NOW);
     expect(ics).toContain("BEGIN:VTIMEZONE");
     expect(ics).toContain(transition);
     expect(ics).toContain("TZOFFSETTO:" + offset);
@@ -93,7 +145,7 @@ describe("buildICS", () => {
   it("emits one VEVENT per session", () => {
     const s2: Session = { ...session, startMs: START + 86400_000, endMs: END + 86400_000 };
     const ics = buildICS(
-      { meta: baseMeta(), meetingName: "Sync", sessions: [session, s2], participants, recurring: false },
+      { calendarId: "example", meta: baseMeta(), meetingName: "Sync", sessions: [session, s2], participants, recurring: false },
       NOW
     );
     expect(ics.match(/BEGIN:VEVENT/g)).toHaveLength(2);
@@ -101,7 +153,7 @@ describe("buildICS", () => {
 
   it("escapes commas/semicolons in text values", () => {
     const ics = buildICS(
-      { meta: baseMeta(), meetingName: "Sync, planning; review", sessions: [session], participants, recurring: false },
+      { calendarId: "example", meta: baseMeta(), meetingName: "Sync, planning; review", sessions: [session], participants, recurring: false },
       NOW
     );
     expect(ics).toContain("SUMMARY:Sync\\, planning\\; review");

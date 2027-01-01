@@ -6,7 +6,7 @@ import HeroBand from "../components/HeroBand";
 import Icon from "../components/Icon";
 import Instruction from "../components/Instruction";
 import { avatarColor, initial } from "../lib/avatar";
-import { sessionInFirstWeek } from "../lib/repeat";
+import { sessionsInFirstWeek } from "../lib/repeat";
 import { finalizedSessions } from "../lib/finalized";
 import { detectTz, formatRange } from "../lib/slots";
 import { pollDatesLabel } from "../lib/pollLabel";
@@ -24,8 +24,18 @@ import LandingCopy from "../components/LandingCopy";
  * create button one tap away.
  */
 export default function Home() {
-  const { cards, loading, total } = usePollCards();
-  return cards.length > 0 ? <Hub cards={cards} loading={loading} total={total} /> : <Landing />;
+  const state = usePollCards();
+  return (
+    <>
+      {state.failed && (
+        <div className="notice notice-warn connection-notice">
+          <span role="alert">{t("Some polls or replies couldn’t be loaded.")}</span>
+          <button type="button" className="btn btn-sm" onClick={state.retry}>{t("Try again")}</button>
+        </div>
+      )}
+      {state.cards.length ? <Hub {...state} /> : <Landing />}
+    </>
+  );
 }
 
 function Landing() {
@@ -107,7 +117,7 @@ function greeting(): string {
   return h < 5 ? "Good evening" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
 }
 
-function Hub({ cards, loading, total }: { cards: PollCard[]; loading: boolean; total: number }) {
+function Hub({ cards, loading, total, more, showMore }: ReturnType<typeof usePollCards>) {
   const prefs = usePrefs();
   const user = useUser();
   const { show, node } = useToast();
@@ -152,6 +162,11 @@ function Hub({ cards, loading, total }: { cards: PollCard[]; loading: boolean; t
           ))}
         </Section>
       )}
+      {more && (
+        <button type="button" className="btn btn-sm" onClick={showMore}>
+          {t("Show more invitations")} <Icon name="chevronDown" size={14} />
+        </button>
+      )}
       {settled.length > 0 && (
         <Section title={t("Confirmed or closed")} count={settled.length}>
           {settled.map((c) => (
@@ -194,7 +209,7 @@ function Card({ card, onMessage }: { card: PollCard; onMessage: (m: string) => v
       ? `/o/${card.pollId}?k=${card.token}`
       : `/o/${card.pollId}`;
   const title = card.title || (meta || card.failed ? t("Untitled poll") : "");
-  const final = meta ? finalizedSessions(meta, participants).map((s) => sessionInFirstWeek(meta, s)) : [];
+  const final = meta ? sessionsInFirstWeek(meta, finalizedSessions(meta, participants)) : [];
   const weekly = meta?.dateMode === "weekly";
   const today = DateTime.now().setZone(tz).toISODate()!;
   const overdue = !!meta?.deadline && today > meta.deadline;
@@ -263,7 +278,9 @@ function Card({ card, onMessage }: { card: PollCard; onMessage: (m: string) => v
               </span>
             </>
           ) : (
-            <span className="pcard-count">{meta ? t("No replies yet") : ""}</span>
+            <span className="pcard-count">
+              {card.failed && meta ? t("Couldn’t load replies") : card.participants ? t("No replies yet") : ""}
+            </span>
           )}
           {meta?.deadline && final.length === 0 && meta.status === "open" && (
             <span className={`pcard-deadline${overdue ? " passed" : ""}`}>

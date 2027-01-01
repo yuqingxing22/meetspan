@@ -7,6 +7,7 @@ import {
   getDocs,
   onSnapshot,
   query,
+  type QueryDocumentSnapshot,
   setDoc,
   updateDoc,
   where,
@@ -16,7 +17,7 @@ import { currentUid } from "../firebase";
 import { loadParticipant, saveParticipant } from "./adminStore";
 import { readDraft } from "./autosave";
 import { managePoll } from "./mailer";
-import { hashToken } from "./ids";
+import { hashToken, newParticipantId } from "./ids";
 import type {
   Finalized,
   Participant,
@@ -41,19 +42,19 @@ export async function createPoll(pollId: string, meta: PollMeta): Promise<void> 
 
 export async function getPoll(pollId: string): Promise<PollMeta | null> {
   const snap = await getDoc(pollRef(pollId));
+  if (!snap.exists() && snap.metadata.fromCache) throw new Error("Poll not available offline");
   return snap.exists() ? (snap.data() as PollMeta) : null;
 }
 
-/** Polls this uid created (any device), newest first. */
-export async function listPollsByOrganizer(
-  uid: string
-): Promise<{ pollId: string; meta: PollMeta }[]> {
+/** The collection query already includes each poll's full metadata. */
+export async function listPollsByOrganizer(uid: string) {
   const snap = await getDocs(
     query(collection(db(), "polls"), where("organizerUid", "==", uid))
   );
-  return snap.docs
-    .map((d) => ({ pollId: d.id, meta: d.data() as PollMeta }))
-    .sort((a, b) => b.meta.createdAt - a.meta.createdAt);
+  return {
+    polls: new Map(snap.docs.map(d => [d.id, d.data() as PollMeta])),
+    fromCache: snap.metadata.fromCache,
+  };
 }
 
 /** Live subscription to the poll document. Returns an unsubscribe fn. */
@@ -69,11 +70,16 @@ export function subscribePoll(
   }, onError);
 }
 
+function readParticipants(docs: QueryDocumentSnapshot[]): Participant[] {
+  return docs.map(d => ({ ...(d.data() as Omit<Participant, "id">), id: d.id }))
+    .sort((a, b) => a.updatedAt - b.updatedAt);
+}
+
 /** Everyone who has answered, read once (the home page's poll cards). */
 export async function getParticipants(pollId: string): Promise<Participant[]> {
   const snap = await getDocs(participantsRef(pollId));
-  const list = snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Participant, "id">) }));
-  return list.sort((a, b) => a.updatedAt - b.updatedAt);
+  if (snap.metadata.fromCache && !snap.docs.length) throw new Error("Replies not available offline");
+  return readParticipants(snap.docs);
 }
 
 /** Live subscription to all participants. Returns an unsubscribe fn. */
@@ -84,26 +90,35 @@ export function subscribeParticipants(
 ): () => void {
   return onSnapshot(participantsRef(pollId), { includeMetadataChanges: true }, (snap) => {
     if (snap.metadata.hasPendingWrites) return;
-    const list = snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Participant, "id">) }));
-    list.sort((a, b) => a.updatedAt - b.updatedAt);
-    cb(list);
+    cb(readParticipants(snap.docs));
   }, onError);
 }
 
 /** The email is a private write in the same atomic commit, never in the public reply. */
 export type ReplyDraft = Participant & { email?: string };
 
+export function ownReply(participants: Participant[], uid: string, preferred: string) {
+  return participants.find(p => p.id === preferred && p.ownerUid === uid)
+    ?? participants.find(p => p.ownerUid === uid);
+}
+
+/** Reuse legacy random IDs so references such as requiredIds stay valid.
+ * Two devices making their first reply share the same owner-scoped document. */
+export function replyId(participants: Participant[], uid: string, preferred: string): string {
+  const mine = ownReply(participants, uid, preferred);
+  if (mine) return mine.id;
+  const id = preferred || uid;
+  return /^[\w-]+$/.test(id) && !participants.some(p => p.id === id) ? id : newParticipantId();
+}
+
 /** A confirmed identity always comes from a matching owner record. A more
  * recent draft can restore the grid, but must not set the saved indicator. */
-export function restoreReply(
-  participants: Participant[], uid: string, id: string, key: string, open: boolean
-) {
-  const mine = participants.find(p => p.id === id && p.ownerUid === uid)
-    ?? participants.find(p => p.ownerUid === uid);
+export function restoreReply(mine: Participant | undefined, uid: string, key: string, open: boolean) {
   const draft = readDraft<ReplyDraft>(key);
-  const pending = open && draft?.data?.ownerUid === uid && (!mine || draft.data.updatedAt >= mine.updatedAt)
+  const pending = open && draft?.data?.ownerUid === uid && (!mine || draft.data.updatedAt > mine.updatedAt)
     ? draft : undefined;
-  return { mine, pending, answer: pending?.data ?? mine };
+  const answer = pending ? { ...pending.data, id: mine?.id ?? pending.data.id } : mine;
+  return { mine, pending, answer };
 }
 
 export async function saveReply(pollId: string, draft: ReplyDraft): Promise<void> {
@@ -119,7 +134,7 @@ export async function saveReply(pollId: string, draft: ReplyDraft): Promise<void
   }
   await batch.commit();
   if (currentUid() !== ownerUid) return;
-  saveParticipant(pollId, { id, codename, tz, email: email ?? loadParticipant(pollId)?.email });
+  saveParticipant(pollId, { id, codename, tz, updatedAt: data.updatedAt, email: email ?? loadParticipant(pollId)?.email });
 }
 
 /**

@@ -1,4 +1,5 @@
 import { sameTimes } from "../lib/finalized";
+import { sessionsInFirstWeek } from "../lib/repeat";
 import { DateTime } from "luxon";
 import Icon from "./Icon";
 import DayBand from "./DayBand";
@@ -48,13 +49,14 @@ function OptionCard({
   onHover?: (sessions: Session[] | null) => void;
   chosen: boolean;
 }) {
-  const first = sessions[0];
+  const displayed = sessionsInFirstWeek(meta, sessions);
+  const first = displayed[0];
   const missing = Array.from(new Set(sessions.flatMap((s) => s.missing)));
   const minFree = Math.min(...sessions.map((s) => s.count));
   // Each person's worst hour across the option's sessions, in their timezone.
   const rank: Record<Comfort, number> = { day: 0, edge: 1, night: 2 };
   const comfortOf = (tz: string): Comfort =>
-    sessions
+    displayed
       .map((s) => windowComfort(s.startMs, s.endMs, tz))
       .reduce((a, c) => (rank[c] > rank[a] ? c : a), "day" as Comfort);
   const attending = participants.filter((p) => !missing.includes(p.id));
@@ -75,7 +77,7 @@ function OptionCard({
           {sessions.length > 1 ? ` · ${t("{n} sessions", { n: sessions.length })}` : ""}
         </span>
       </div>
-      {sessions.map((s, i) => (
+      {displayed.map((s, i) => (
         <div key={i} className="option-title">
           {formatRange(s.startMs, s.endMs, meta.organizerTz, meta.dateMode === "weekly")}
         </div>

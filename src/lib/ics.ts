@@ -1,10 +1,13 @@
 import { DateTime, IANAZone } from "luxon";
 import { calendarZone, localStamp } from "./icalZone";
+import { hashToken } from "./ids";
 import type { Session } from "./overlap";
 import type { Participant, PollMeta } from "./types";
-import { sessionInFirstWeek, weeklyRRule } from "./repeat";
+import { sessionsInFirstWeek, weeklyRRule } from "./repeat";
 
 export interface IcsInput {
+  /** Opaque poll identifier, shared across downloads and independent of meeting time. */
+  calendarId: string;
   meta: PollMeta;
   meetingName: string;
   sessions: Session[];
@@ -19,7 +22,7 @@ function esc(s: string): string {
     .replace(/\\/g, "\\\\")
     .replace(/;/g, "\\;")
     .replace(/,/g, "\\,")
-    .replace(/\r?\n/g, "\\n");
+    .replace(/\r\n?|\n/g, "\\n");
 }
 
 /** UTC timestamp in iCalendar basic format: 20260707T160000Z. */
@@ -29,17 +32,20 @@ function stamp(ms: number): string {
 
 /** Fold lines to <=75 octets with a leading space on continuations (RFC 5545). */
 function fold(line: string): string {
-  if (line.length <= 75) return line;
-  const parts: string[] = [];
-  let rest = line;
-  parts.push(rest.slice(0, 75));
-  rest = rest.slice(75);
-  while (rest.length > 74) {
-    parts.push(" " + rest.slice(0, 74));
-    rest = rest.slice(74);
+  let bytes = 0;
+  let result = "";
+  // Iterate Unicode code points so a fold cannot split a surrogate pair.
+  for (const ch of line) {
+    const code = ch.codePointAt(0)!;
+    const size = code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4;
+    if (bytes + size > 75) {
+      result += "\r\n ";
+      bytes = 1;
+    }
+    result += ch;
+    bytes += size;
   }
-  if (rest.length) parts.push(" " + rest);
-  return parts.join("\r\n");
+  return result;
 }
 
 /**
@@ -49,8 +55,11 @@ function fold(line: string): string {
 export function buildICS(input: IcsInput, nowMs: number): string {
   const { meta, meetingName, sessions, participants, recurring } = input;
   const dtstamp = stamp(nowMs);
-  const names = participants.map((p) => p.codename).join(", ");
   const title = meetingName || meta.title || "Meeting";
+  // Use the stored edit time, not the download time. Seconds since 2020 fit
+  // the iCalendar signed integer range even after the Unix 2038 boundary.
+  const revision = Math.floor(((meta.lastActivityAt ?? meta.createdAt) - Date.UTC(2020, 0, 1)) / 1000);
+  const sequence = Math.min(2147483647, Math.max(0, revision || 0));
 
   const lines: string[] = [
     "BEGIN:VCALENDAR",
@@ -60,7 +69,9 @@ export function buildICS(input: IcsInput, nowMs: number): string {
     "METHOD:PUBLISH",
   ];
 
-  const events = sessions.map(s => recurring ? sessionInFirstWeek(meta, s) : s);
+  // Assign IDs before moving to the first week, which can reorder weekdays.
+  const ordered = [...sessions].sort((a, b) => a.startMs - b.startMs).map((s, index) => ({ ...s, index }));
+  const events = recurring ? sessionsInFirstWeek(meta, ordered) : ordered;
   const zone = recurring && meta.organizerTz !== "UTC" && IANAZone.isValidZone(meta.organizerTz)
     ? meta.organizerTz : null;
   if (zone && events.length) {
@@ -70,9 +81,13 @@ export function buildICS(input: IcsInput, nowMs: number): string {
       : DateTime.fromMillis(start, { zone }).plus({ weeks: end.count + 1 }).year;
     lines.push(...calendarZone(zone, start, untilYear));
   }
-  events.forEach((s, i) => {
+  events.forEach(s => {
+    const free = new Set(s.freeIds);
+    const flexible = new Set(s.flexibleIds);
+    const names = participants.flatMap(p => free.has(p.id) ? [p.codename]
+      : flexible.has(p.id) ? [`${p.codename} (if needed)`] : []).join(", ");
     const desc = [
-      `Proposed with MeetSpan.`,
+      "Scheduled with MeetSpan.",
       names ? `Attendees: ${names}.` : "",
       meta.organizerName ? `Organizer: ${meta.organizerName}.` : "",
       meta.meetingLink ? `Join: ${meta.meetingLink}` : "",
@@ -80,27 +95,35 @@ export function buildICS(input: IcsInput, nowMs: number): string {
       .filter(Boolean)
       .join(" ");
     lines.push("BEGIN:VEVENT");
-    lines.push(`UID:${s.startMs}-${i}@meetspan`);
+    lines.push(`UID:${input.calendarId}-${s.index}@meetspan.app`);
+    lines.push(`SEQUENCE:${sequence}`);
     lines.push(`DTSTAMP:${dtstamp}`);
     if (zone) {
       lines.push(`DTSTART;TZID=${zone}:${localStamp(s.startMs, zone)}`);
-      lines.push(`DTEND;TZID=${zone}:${localStamp(s.endMs, zone)}`);
+      // Across a fall-back the local end may be identical to the start.
+      // An elapsed duration also avoids an ambiguous local end on that day.
+      const tz = IANAZone.create(zone);
+      if (tz.offset(s.startMs) !== tz.offset(s.endMs)) {
+        lines.push(`DURATION:PT${(s.endMs - s.startMs) / 1000}S`);
+      } else {
+        lines.push(`DTEND;TZID=${zone}:${localStamp(s.endMs, zone)}`);
+      }
     } else {
       lines.push(`DTSTART:${stamp(s.startMs)}`, `DTEND:${stamp(s.endMs)}`);
     }
-    lines.push(fold(`SUMMARY:${esc(title)}`));
-    if (desc) lines.push(fold(`DESCRIPTION:${esc(desc)}`));
+    lines.push(`SUMMARY:${esc(title)}`);
+    if (desc) lines.push(`DESCRIPTION:${esc(desc)}`);
     if (meta.meetingLink) {
       // Calendar apps show LOCATION up front and make a link in it tappable.
-      lines.push(fold(`LOCATION:${esc(meta.meetingLink)}`));
-      lines.push(fold(`URL:${meta.meetingLink}`));
+      lines.push(`LOCATION:${esc(meta.meetingLink)}`);
+      lines.push(`URL:${meta.meetingLink.replace(/[\r\n]/g, "")}`);
     }
     if (recurring) lines.push(weeklyRRule(meta));
     lines.push("END:VEVENT");
   });
 
   lines.push("END:VCALENDAR");
-  return lines.join("\r\n");
+  return lines.map(fold).join("\r\n");
 }
 
 /**
@@ -129,15 +152,29 @@ export function googleCalendarLink(
   return `https://calendar.google.com/calendar/render?${q.toString()}`;
 }
 
-/** Trigger a browser download of an .ics file. */
-export function downloadICS(filename: string, ics: string): void {
+export function calendarFilename(title: string): string {
+  const slug = title.trim().normalize("NFC").replace(/\.ics$/i, "").toLowerCase()
+    .replace(/[^\p{L}\p{N}\p{M}_-]+/gu, "-").replace(/^-+/, "");
+  // At most 60 Unicode code points, even with four-byte characters.
+  const base = Array.from(slug).slice(0, 60).join("").replace(/-+$/, "");
+  return `${base || "meeting"}.ics`;
+}
+
+/** Share a stable event identifier without embedding the poll's access link. */
+export async function downloadICS(
+  pollId: string, meta: PollMeta, meetingName: string, sessions: Session[], participants: Participant[]
+): Promise<void> {
+  const calendarId = (await hashToken("meetspan:calendar:" + pollId)).slice(0, 32);
+  const ics = buildICS({
+    calendarId, meta, meetingName, sessions, participants, recurring: meta.dateMode === "weekly",
+  }, Date.now());
   const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = filename.endsWith(".ics") ? filename : `${filename}.ics`;
+  a.download = calendarFilename(meetingName || meta.title);
   document.body.appendChild(a);
   a.click();
   a.remove();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
