@@ -52,7 +52,7 @@ function fromPoll(c: PollCard, tz: string): Item {
     : [
         (guest && meta.organizerName ? t("From {name}", { name: meta.organizerName }) : replies(participants.length))
           + (meta.deadline && meta.status === "open" ? " · " + DateTime.fromISO(meta.deadline).toFormat(zh() ? "M月d日" : "LLL d") + say("截止", " deadline") : ""),
-        pollDatesLabel(meta, { short: true }),
+        pollDatesLabel(meta, { short: true, tz }),
       ];
   return {
     key: c.pollId,

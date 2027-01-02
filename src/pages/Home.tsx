@@ -235,7 +235,7 @@ function Card({ card, onMessage }: { card: PollCard; onMessage: (m: string) => v
         {meta ? (
           <p className="pcard-sub">
             {card.role === "guest" && meta.organizerName ? `${t("From {name}", { name: meta.organizerName })} · ` : ""}
-            {pollDatesLabel(meta, { short: true })}
+            {pollDatesLabel(meta, { short: true, tz })}
           </p>
         ) : (
           <p className="pcard-sub">

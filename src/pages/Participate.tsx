@@ -231,7 +231,7 @@ function Participate() {
     };
   }
 
-  const datesLabel = pollDatesLabel(meta);
+  const datesLabel = pollDatesLabel(meta, { tz });
   const respondedCount = participants.length;
   const finalSessions = finalizedSessions(meta, participants);
   const displaySessions = sessionsInFirstWeek(meta, finalSessions);
