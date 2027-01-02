@@ -31,7 +31,7 @@ function view(path: string, unread = 0, lang: "zh" | "en" = "zh") {
 describe("iOS navigation", () => {
   it("keeps the app home free of the web header and landing page", () => {
     const html = view("/");
-    expect(html).toContain("我的排期");
+    expect(html).toContain("我的投票");
     expect(html).toContain('href="/new?tour=1"');
     expect(html).not.toMatch(/landing-hero|topbar|lang-toggle|theme-toggle/);
     expect(html.match(/<nav\b/g)).toHaveLength(1);

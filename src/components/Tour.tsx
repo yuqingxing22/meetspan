@@ -110,7 +110,7 @@ export default function Tour({ onClose }: { onClose: () => void }) {
     basics: say("选择好友或小组成员。对方会看到你的显示名称和会议标题。","Choose friends or group members. They will see your display name and meeting title."),
     days: say("选择这次会议的候选日期。","Choose possible dates for this meeting."),
     create: say("核对受邀人数和时段后发送。对方将在通知中收到邀请。","Check guests and times, then send the invitation to their notifications."),
-    polls: say("首页可以查看待处理、我发起的和已确认的排期。","Find pending, hosted and confirmed polls on the home page."),
+    polls: say("首页可以查看待处理、我发起的和已确认的投票。","Find pending, hosted and confirmed polls on the home page."),
   };
   const spotRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);

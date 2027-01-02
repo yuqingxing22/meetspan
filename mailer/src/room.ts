@@ -54,12 +54,12 @@ async function bearer(env: PushSettings, sandbox: boolean) {
 }
 const messages = {
   groupInvite: ["收到小组邀请", "New group invitation"],
-  groupMessage: ["小组排期有新回复", "New group scheduling reply"],
-  invite: ["收到新的排期邀请", "New scheduling invitation"],
-  confirmed: ["排期时间已确认", "Meeting time confirmed"],
-  cancelled: ["一场排期已取消", "Meeting cancelled"],
-  reopen: ["一场排期正在重新征集时间", "New time options available"],
-  remind: ["有一场排期等你选择时间", "A meeting needs your reply"],
+  groupMessage: ["小组投票有新回复", "New group scheduling reply"],
+  invite: ["收到新的投票邀请", "New scheduling invitation"],
+  confirmed: ["会议时间已确认", "Meeting time confirmed"],
+  cancelled: ["有个投票已取消", "Meeting cancelled"],
+  reopen: ["有个投票正在重新征集时间", "New time options available"],
+  remind: ["有个投票等你选择时间", "A meeting needs your reply"],
   request: ["收到好友申请", "New friend request"],
 };
 

@@ -23,13 +23,13 @@ const EN = {
 const ZH = {
   intro: "使用几时见遇到了问题？请给我们写信，我们会尽快回复。",
   rows: [
-    ["排期问题与故障反馈", "support@meetspan.app"],
+    ["投票问题与故障反馈", "support@meetspan.app"],
     ["意见与建议", "hello@meetspan.app"],
     ["隐私问题和数据删除", "privacy@meetspan.app"],
   ],
   tipsTitle: "反馈问题时，请提供以下信息",
   tips: [
-    "如涉及具体排期，请附上邀请链接。请勿发送管理链接。",
+    "如涉及具体投票，请附上邀请链接。请勿发送管理链接。",
     "告诉我们你预期的结果，以及实际发生了什么。",
     isNative
       ? "说明你的设备型号和系统版本，比如 iPhone 17、iOS 26。"

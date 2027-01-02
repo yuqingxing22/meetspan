@@ -78,7 +78,7 @@ export function Inbox({ compact = false }: { compact?: boolean }) {
   return (
     <section className={"card ms-stack ms-inbox" + (compact ? " ms-banner" : "")}>
       <div className="ms-between">
-        <h2>{compact ? say("受邀排期", "Private polls") : say("排期动态", "Poll activity")}</h2>
+        <h2>{compact ? say("受邀投票", "Private polls") : say("投票动态", "Poll activity")}</h2>
         {compact && <Link to="/notifications?filter=all">{say("查看全部", "View all")}</Link>}
       </div>
       {!!incoming && (
@@ -102,7 +102,7 @@ export function Inbox({ compact = false }: { compact?: boolean }) {
           <p>
             {filter === 0
               ? say("暂时没有待处理的邀请", "You’re all caught up")
-              : say("这里还没有排期", "No polls here yet")}
+              : say("这里还没有投票", "No polls here yet")}
           </p>
           {filter === 0 && <small>{say("新邀请、改期和确认结果会出现在这里。", "New invitations, changes and confirmed times appear here.")}</small>}
         </div>

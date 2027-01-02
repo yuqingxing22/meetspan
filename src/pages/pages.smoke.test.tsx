@@ -19,7 +19,7 @@ vi.hoisted(() => {
 afterAll(() => { vi.unstubAllEnvs(); });
 
 describe("page render smoke tests", () => {
-  it.each([["en", "Create a poll"], ["zh", "新建排期"]] as const)(
+  it.each([["en", "Create a poll"], ["zh", "新建投票"]] as const)(
     "keeps the %s new-poll link usable before React mounts",
     (lang, label) => {
       const html = withLang(lang, () => renderToString(<LandingCopy />));

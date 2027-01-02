@@ -126,7 +126,7 @@ export default function PollsHome({ state }: { state: ReturnType<typeof usePollC
   }));
   async function remove(c: PollCard) {
     if (!(await ask({
-      title: c.title ? say("删除“" + c.title + "”？", "Delete “" + c.title + "”?") : say("删除这场排期？", "Delete this poll?"),
+      title: c.title ? say("删除“" + c.title + "”？", "Delete “" + c.title + "”?") : say("删除这个投票？", "Delete this poll?"),
       body: say("所有回复会一起删除，无法恢复。", "All replies go with it. This can’t be undone."),
       yes: t("Delete"), danger: true,
     }))) return;
@@ -239,7 +239,7 @@ function Empty() {
   return (
     <section className="ios-empty">
       <Sky small />
-      <h2>{say("还没有排期", "No polls yet")}</h2>
+      <h2>{say("还没有投票", "No polls yet")}</h2>
       <p>{say("选几个合适的日期，让大家在各自的时区里选时间。", "Pick a few dates. Everyone can reply in their own time zone.")}</p>
       <Link className="btn btn-primary" to="/new" onClick={tap}>{t("New poll")}</Link>
       <Link className="ios-tutorial" to="/new?tour=1">

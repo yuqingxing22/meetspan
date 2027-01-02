@@ -106,7 +106,7 @@ export default function CreateFlow({ form: f }: { form: CreateForm }) {
     if (step > 0) return show(step - 1);
     // An invitation draft is kept on the phone; a link poll is not.
     if (f.edited() && !f.invited && !(await ask({
-      title: say("放弃这次排期？", "Discard this poll?"),
+      title: say("放弃新建投票？", "Discard this poll?"),
       body: say("已填的内容不会保留。", "What you’ve entered won’t be saved."),
       yes: say("放弃", "Discard"), no: say("继续编辑", "Keep editing"), danger: true,
     }))) return;
@@ -121,7 +121,7 @@ export default function CreateFlow({ form: f }: { form: CreateForm }) {
 
   return (
     <div className="flow" data-step={step} data-private-poll={f.invited ? "yes" : "no"}>
-      <NavBar title={say("新建排期", "New poll")} kind={step ? "back" : "close"} onBack={() => void leave()} step pinned>
+      <NavBar title={say("新建投票", "New poll")} kind={step ? "back" : "close"} onBack={() => void leave()} step pinned>
         <SmartEntry zone={f.tz} apply={(entry, window) => {
           f.fill(entry, window);
           show(!entry.dates.length ? 0 : window ? 2 : 1);

@@ -67,12 +67,12 @@ export default function Room({ view: v }: { view: RoomView }) {
       {group && !count && (
         <section className="ios-blank">
           <span className="ms-symbol"><Icon name="calendar" size={26} /></span>
-          <h2>{say("还没有排期", "No polls yet")}</h2>
-          <p>{say("发起一场排期，大家会在这里回复。", "Start a poll and everyone replies here.")}</p>
+          <h2>{say("还没有投票", "No polls yet")}</h2>
+          <p>{say("发起一个投票，大家会在这里回复。", "Start a poll and everyone replies here.")}</p>
           <Link className="btn btn-primary" to={"/new?group=" + v.id}>{say("一起约时间", "Plan together")}</Link>
         </section>
       )}
-      {count > 0 && <section className="ms-stack ios-thread" aria-label={say("排期交流", "Group conversation")}>{v.messages}</section>}
+      {count > 0 && <section className="ms-stack ios-thread" aria-label={say("小组对话", "Group conversation")}>{v.messages}</section>}
       {v.polls.length > 0 && (
         <BottomBar>
           <div className="room-compose">

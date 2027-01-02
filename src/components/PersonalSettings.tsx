@@ -97,13 +97,13 @@ export function Gate({
           ) : (
             <p className="ms-hint">
               {say(
-                "此开发版暂未配置登录。你仍可用链接发起和参与排期。",
+                "此开发版暂未配置登录。你仍可用链接发起和参与投票。",
                 "Sign-in is not configured in this build. Link polls still work.",
               )}
             </p>
           )}
           <Link className="btn" to="/new">
-            {say("新建链接排期", "New link poll")}
+            {say("新建链接投票", "New link poll")}
           </Link>
         </section>
       ) : (
@@ -134,7 +134,7 @@ export function PersonalSettings() {
         <h2>{say("访客模式", "Guest mode")}</h2>
         <p className="ms-hint">
           {say(
-            "你可以创建和参与链接排期，偏好设置保存在本机。当前开发版尚未配置账号登录。",
+            "你可以创建和参与链接投票，偏好设置保存在本机。当前开发版尚未配置账号登录。",
             "Create and respond to link polls. Preferences stay on this device. Sign-in is awaiting setup in this development build.",
           )}
         </p>

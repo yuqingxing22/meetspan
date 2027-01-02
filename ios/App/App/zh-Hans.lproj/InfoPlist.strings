@@ -3,5 +3,5 @@
 "NSCalendarsWriteOnlyAccessUsageDescription" = "几时见会将你确认的会议时间添加到日历。";
 "NSCalendarsUsageDescription" = "几时见会将你确认的会议时间添加到日历。";
 
-"NSCameraUsageDescription" = "拍摄会议通知，识别文字后填写排期草稿。";
-"NewPollShortcut" = "新建排期";
+"NSCameraUsageDescription" = "拍摄会议通知，识别文字后填写投票草稿。";
+"NewPollShortcut" = "新建投票";

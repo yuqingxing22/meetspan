@@ -60,13 +60,13 @@ export function welcomeEmail(lang: Lang, siteUrl: string, name?: string): Mail {
   if (lang === "zh") {
     const hi = who ? `${who}，欢迎使用 MeetSpan` : "欢迎使用 MeetSpan";
     const p = [
-      "你已经连接了 Google 账号，现在可以在任何设备上找回自己创建的排期。",
-      "MeetSpan 帮你在不同时区的人之间找到大家都方便的时间：创建排期，把链接发给大家，每个人用自己的时区勾选有空的时段，剩下的交给我们。",
+      "你已经连接了 Google 账号，现在可以在任何设备上找回自己创建的投票。",
+      "MeetSpan 帮你在不同时区的人之间找到大家都方便的时间：创建投票，把链接发给大家，每个人用自己的时区勾选有空的时段，剩下的交给我们。",
     ];
     return {
       subject: "欢迎使用 MeetSpan",
-      html: layout({ lang, preheader: "你的排期现在可以在任何设备上找回。", heading: hi, paragraphs: p.map(h), cta: { label: "创建一个排期", url: siteUrl }, footnote: "你收到这封邮件，是因为你刚刚在 MeetSpan 连接了 Google 账号。这是一次性的欢迎邮件。" }),
-      text: `${hi}\n\n${p.join("\n\n")}\n\n创建一个排期：${siteUrl}\n\n你收到这封邮件，是因为你刚刚在 MeetSpan 连接了 Google 账号。`,
+      html: layout({ lang, preheader: "你的投票现在可以在任何设备上找回。", heading: hi, paragraphs: p.map(h), cta: { label: "创建一个投票", url: siteUrl }, footnote: "你收到这封邮件，是因为你刚刚在 MeetSpan 连接了 Google 账号。这是一次性的欢迎邮件。" }),
+      text: `${hi}\n\n${p.join("\n\n")}\n\n创建一个投票：${siteUrl}\n\n你收到这封邮件，是因为你刚刚在 MeetSpan 连接了 Google 账号。`,
     };
   }
   const hi = who ? `Welcome to MeetSpan, ${who}` : "Welcome to MeetSpan";
@@ -116,12 +116,12 @@ export function organizerLinkEmail(
   if (lang === "zh") {
     const p = [
       `这是“${h(a.title)}”的私密组织者链接。用它可以查看大家的回复，并敲定最终时间。`,
-      "请只留给自己：任何拿到这个链接的人都能管理这个排期。",
+      "请只留给自己：任何拿到这个链接的人都能管理这个投票。",
       `要发给大家的是这个邀请链接：<br>${link(a.inviteUrl)}`,
     ];
     return {
       subject: `你的私密组织者链接：${a.title}`,
-      html: layout({ lang, preheader: "用它查看回复并敲定时间。请勿转发。", heading: "你的组织者链接", paragraphs: p, cta: { label: "打开组织者页面", url: a.organizerUrl }, footnote: "你收到这封邮件，是因为你在 MeetSpan 上要求把自己创建的排期的链接发到你的邮箱。" }),
+      html: layout({ lang, preheader: "用它查看回复并敲定时间。请勿转发。", heading: "你的组织者链接", paragraphs: p, cta: { label: "打开组织者页面", url: a.organizerUrl }, footnote: "你收到这封邮件，是因为你在 MeetSpan 上要求把投票的管理链接发到你的邮箱。" }),
       text: `这是“${a.title}”的私密组织者链接，请只留给自己：\n${a.organizerUrl}\n\n要发给大家的邀请链接：\n${a.inviteUrl}`,
     };
   }

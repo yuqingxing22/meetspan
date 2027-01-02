@@ -116,12 +116,12 @@ function Detail({ view: v }: { view: PrivateView }) {
         <Menu items={[
           { label: say("复制私密链接", "Copy private link"), icon: "copy", onSelect: v.copyLink, hidden: !v.host || v.ended },
           { label: say("调整时段", "Change times"), icon: "clock", onSelect: () => v.setEditing(true), hidden: !v.host || v.ended },
-          { label: say("取消排期", "Cancel poll"), icon: "x", danger: true, hidden: !v.host || v.ended, onSelect: () => v.submit({ op: "cancel", id, revision }, say("已取消", "Cancelled"), {
-            title: say("取消这场排期？", "Cancel this poll?"), body: say("受邀人会收到通知。", "Guests will be notified."),
-            yes: say("取消排期", "Cancel poll"), no: say("返回", "Go back"), danger: true,
+          { label: say("取消这个投票", "Cancel poll"), icon: "x", danger: true, hidden: !v.host || v.ended, onSelect: () => v.submit({ op: "cancel", id, revision }, say("已取消", "Cancelled"), {
+            title: say("取消这个投票？", "Cancel this poll?"), body: say("受邀人会收到通知。", "Guests will be notified."),
+            yes: say("取消这个投票", "Cancel poll"), no: say("返回", "Go back"), danger: true,
           }) },
-          { label: say("删除排期", "Delete poll"), icon: "trash", danger: true, hidden: !v.host || !v.cancelled, onSelect: () => v.submit({ op: "delete", id, revision }, "", {
-            title: say("删除这场排期？", "Delete this poll?"), body: say("所有人都将看不到它，无法恢复。", "It will be gone for everyone. This can’t be undone."),
+          { label: say("删除投票", "Delete poll"), icon: "trash", danger: true, hidden: !v.host || !v.cancelled, onSelect: () => v.submit({ op: "delete", id, revision }, "", {
+            title: say("删除这个投票？", "Delete this poll?"), body: say("所有人都将看不到它，无法恢复。", "It will be gone for everyone. This can’t be undone."),
             yes: say("删除", "Delete"), danger: true,
           }) },
           { label: say("1 小时后提醒我", "Remind me in an hour"), icon: "bell", hidden: !choosing, onSelect: v.snooze },
@@ -224,7 +224,7 @@ function Detail({ view: v }: { view: PrivateView }) {
             <RowButton icon="userMinus" label={say("撤销邀请", "Withdraw invitation")} danger chevron={false} onClick={() => {
               closePerson();
               v.submit({ op: "revoke", id, revision, peer: guest.id }, say("已撤销", "Withdrawn"), {
-                title: say("撤销对 ", "Withdraw ") + guest.name + say(" 的邀请？", "’s invitation?"), body: say("对方将无法再打开这场排期。", "They won’t be able to open this poll."),
+                title: say("撤销对 ", "Withdraw ") + guest.name + say(" 的邀请？", "’s invitation?"), body: say("对方将无法再打开这个投票。", "They won’t be able to open this poll."),
                 yes: say("撤销", "Withdraw"), danger: true,
               });
             }} />

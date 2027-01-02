@@ -184,7 +184,7 @@ function Directory({ adding, setAdding }: { adding: boolean; setAdding: (v: bool
   async function unfriend(p: Person) {
     if (await ask({
       title: say("移除好友？", "Remove friend?"),
-      body: say("已有的排期邀请仍然有效。", "Existing invitations stay valid."),
+      body: say("已有的投票邀请仍然有效。", "Existing invitations stay valid."),
       yes: say("移除", "Remove"),
       danger: true,
     }))
@@ -427,7 +427,7 @@ function Directory({ adding, setAdding }: { adding: boolean; setAdding: (v: bool
                 )}
                 <p className="ms-hint">
                   {say(
-                    "邀请码 24 小时内有效，限用一次。双方确认后才能互发排期。",
+                    "邀请码 24 小时内有效，限用一次。双方确认后才能互发投票邀请。",
                     "Codes expire in 24 hours and work once. Both people must agree before sharing polls.",
                   )}
                 </p>

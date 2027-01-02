@@ -36,11 +36,11 @@ export default function ManagePolls({ title }: { title: string }) {
     const list = remove ? chosen : open;
     const n = list.length;
     const yes = await ask(remove ? {
-      title: n === 1 ? say("删除这场排期？", "Delete this poll?") : say(`删除这 ${n} 场排期？`, `Delete ${n} polls?`),
+      title: n === 1 ? say("删除这个投票？", "Delete this poll?") : say(`删除这 ${n} 个投票？`, `Delete ${n} polls?`),
       body: say("所有回复会一起删除，无法恢复。", "All replies go with it. This can’t be undone."),
       yes: t("Delete"), danger: true,
     } : {
-      title: n === 1 ? say("关闭这场排期？", "Close this poll?") : say(`关闭这 ${n} 场排期？`, `Close ${n} polls?`),
+      title: n === 1 ? say("关闭这个投票？", "Close this poll?") : say(`关闭这 ${n} 个投票？`, `Close ${n} polls?`),
       body: say("重新开放前，大家不能填写或修改时间。", "Nobody can add or change times until you reopen it."),
       yes: t("Close"),
     });
@@ -78,7 +78,7 @@ export default function ManagePolls({ title }: { title: string }) {
       {!failed && !loading && !polls.length && (
         <section className="ios-blank">
           <span className="ms-symbol"><Icon name="layers" size={26} /></span>
-          <h2>{say("还没有排期", "No polls yet")}</h2>
+          <h2>{say("还没有投票", "No polls yet")}</h2>
           <p>{t("No polls yet. Polls you create show up here.")}</p>
         </section>
       )}
@@ -99,7 +99,7 @@ export default function ManagePolls({ title }: { title: string }) {
       )}
       {selecting && (
         <BottomBar note={<>
-          <span role="status">{chosen.length ? t("{n} selected", { n: chosen.length }) : say("选择要处理的排期", "Select polls to change")}</span>
+          <span role="status">{chosen.length ? t("{n} selected", { n: chosen.length }) : say("选择要处理的投票", "Select polls to change")}</span>
           <button type="button" onClick={() => setPicked(all ? [] : polls.map((p) => p.pollId))}>{all ? say("全不选", "Select none") : t("Select all")}</button>
         </>}>
           <div className="bar-pair">

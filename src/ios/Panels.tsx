@@ -123,7 +123,7 @@ export function Meetings() {
           onChange={(meetingLink) => meetingLink !== prefs.meetingLink && setPrefs({ meetingLink })} />
       </Group>
       {prefs.customHours.length > 0 && (
-        <Group title={t("Recent custom hours")} note={say("新建排期时可以直接选用。点一下移除。", "Offered when you create a poll. Tap one to remove it.")}>
+        <Group title={t("Recent custom hours")} note={say("新建投票时可以直接选用。点一下移除。", "Offered when you create a poll. Tap one to remove it.")}>
           {prefs.customHours.map((h) => {
             const name = hourLabel(h.start, true) + " – " + hourLabel(h.end, true);
             return (
@@ -237,7 +237,7 @@ export function Notifications() {
       </Group>
       {problem && <p role="alert" className="ios-footnote error-text">{problem}</p>}
       <Group title={say("通知内容", "Notify me about")}>
-        <Toggle label={say("好友邀请与排期变化", "Friend invitations and poll updates")} disabled={n.busy}
+        <Toggle label={say("好友邀请与投票变化", "Friend invitations and poll updates")} disabled={n.busy}
           checked={n.data?.notificationSettings?.meetings !== false} onChange={(on) => n.preference("meetings", on)} />
         <Toggle label={say("小组邀请与回复", "Group invitations and replies")} disabled={n.busy}
           checked={n.data?.notificationSettings?.groups !== false} onChange={(on) => n.preference("groups", on)} />

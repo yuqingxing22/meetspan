@@ -47,7 +47,7 @@ describe("the copy the app keeps for when there is no connection", () => {
     expect(c.pollCopy("seen", "me")?.role).toBeUndefined();
   });
   it("leaves room for everything else on the phone", () => {
-    for (let i = 0; i < 40; i++) c.keepPoll("p" + i, "me", meta("排期" + i), people);
+    for (let i = 0; i < 40; i++) c.keepPoll("p" + i, "me", meta("投票" + i), people);
     expect(c.pollCopies("me").length).toBeLessThanOrEqual(24);
     c.keepPoll("huge", "me", meta("x".repeat(200_000)), people);
     expect(c.pollCopy("huge", "me")).toBeUndefined();

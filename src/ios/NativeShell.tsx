@@ -66,7 +66,7 @@ function Welcome({ done }: { done: () => void }) {
         <p>{say("跨越时区，找到大家都有空的时间。", "Find a time that works across time zones.")}</p>
       </div>
       <div className="ios-access">
-        <p>{say("登录后可同步排期、邀请好友和小组，接收会议提醒。", "Sign in to sync polls, invite friends and groups, and get meeting alerts.")}</p>
+        <p>{say("登录后可同步投票、邀请好友和小组，接收会议提醒。", "Sign in to sync polls, invite friends and groups, and get meeting alerts.")}</p>
         <SignInButtons onDone={done} />
         <button className="ios-skip" onClick={() => { tick(); done(); }}>
           {say("以访客身份继续", "Continue as guest")}
@@ -98,7 +98,7 @@ function Today() {
   const date = DateTime.fromJSDate(now).setZone(tz || "local").setLocale(lang === "zh" ? "zh-CN" : "en-US");
   const label = (date.isValid ? date : DateTime.fromJSDate(now)).toFormat(lang === "zh" ? "M月d日 cccc" : "cccc, LLLL d");
   return (
-    <TabTitle title={say("我的排期", "My polls")} over={label}>
+    <TabTitle title={say("我的投票", "My polls")} over={label}>
       <Link className="bar-btn bar-add" to="/new" aria-label={t("New poll")} onClick={tap}><Icon name="plus" size={22} /></Link>
     </TabTitle>
   );
@@ -119,7 +119,7 @@ function TabBar({ unread }: { unread: number }) {
   }
   const togetherUnread = (data?.groups || []).reduce((n, g) => n + (g.status === "invited" ? 1 : g.unread), 0) + (data?.requests.filter(r => r.incoming).length || 0);
   const tabs = [
-    ["/", "calendar", say("排期", "Polls"), "polls"],
+    ["/", "calendar", say("投票", "Polls"), "polls"],
     ["/contacts", "users", say("一起", "Together"), "contacts"],
     ["/notifications", "bell", say("通知", "Alerts"), "alerts"],
     ["/settings", "user", say("我的", "Me"), "settings"],

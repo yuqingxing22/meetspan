@@ -22,7 +22,7 @@ export const groupReplyLabel = (reply: string) =>
     reschedule: say("希望改期", "Please reschedule"),
     more: say("请补充时段", "More times, please"),
     link: say("会议链接", "Meeting link"),
-    poll: say("发起了排期", "Started a poll"),
+    poll: say("发起了投票", "Started a poll"),
   }[reply] || "");
 export default function GroupSpace({ adding, setAdding }: { adding: boolean; setAdding: (v: boolean) => void }) {
   const { data, uid, run } = useSocial();
@@ -417,8 +417,8 @@ export function GroupRoom({ id, name }: { id: string; name: string }) {
                       <article className="group-event">
                         <p>
                           {own
-                            ? say("你发起了排期", "You started a poll")
-                            : m.name + say(" 发起了排期", " started a poll")}
+                            ? say("你发起了投票", "You started a poll")
+                            : m.name + say(" 发起了投票", " started a poll")}
                           <small>{localClock(m.created)}</small>
                         </p>
                         {poll}
@@ -654,9 +654,9 @@ export function GroupRoom({ id, name }: { id: string; name: string }) {
           {!group.messages.length ? (
             <section className="card ms-quiet">
               <span className="ms-symbol"><Icon name="calendar" size={26} /></span>
-              <p>{say("还没有排期", "No polls yet")}</p>
+              <p>{say("还没有投票", "No polls yet")}</p>
               <small>
-                {say("发起一场排期，在这里一起确认时间。", "Start a poll to agree on a time here.")}
+                {say("发起一个投票，在这里一起确认时间。", "Start a poll to agree on a time here.")}
               </small>
             </section>
           ) : (
@@ -667,7 +667,7 @@ export function GroupRoom({ id, name }: { id: string; name: string }) {
                 const el = thread.current;
                 if (el) followLatest.current = el.scrollHeight - el.scrollTop - el.clientHeight < 64;
               }}
-              aria-label={say("排期交流", "Group conversation")}
+              aria-label={say("小组对话", "Group conversation")}
             >
               {conversation}
             </section>
@@ -676,7 +676,7 @@ export function GroupRoom({ id, name }: { id: string; name: string }) {
             <fieldset disabled={busy} className="ms-stack ms-body group-compose">
               {choices.length > 1 ? (
                 <label className="ms-field">
-                  {say("回复哪场排期", "Reply about")}
+                  {say("回复哪个投票", "Reply about")}
                   <select
                     value={target}
                     onChange={(e) => choose(() => setMeeting(e.target.value))}

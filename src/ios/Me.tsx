@@ -50,7 +50,7 @@ export default function Me() {
       { id: "schedule", label: t("My schedule"), icon: "clock", color: "#138472" },
       { id: "meetings", label: say("会议偏好", "Meeting defaults"), icon: "video", color: "#336ed8" },
       { id: "templates", label: t("Email templates"), icon: "mail", color: "#ac509b" },
-      { id: "polls", label: say("管理排期", "Manage polls"), icon: "layers", color: "#7860cb" },
+      { id: "polls", label: say("管理投票", "Manage polls"), icon: "layers", color: "#7860cb" },
     ],
     [
       { id: "tour", label: t("Tutorial"), icon: "help", color: "#be631c" },
@@ -92,13 +92,13 @@ export default function Me() {
         <span>
           <strong>{signedIn ? name : say("登录几时见", "Sign in to MeetSpan")}</strong>
           <small>{signedIn ? say("账号、好友资料与通知", "Account, profile & alerts") :
-            say("同步排期，接收邀请", "Sync polls and receive invitations")}</small>
+            say("同步投票，接收邀请", "Sync polls and receive invitations")}</small>
         </span>
         <Icon name="chevronRight" size={19} />
       </Link>
       {groups.map((group, index) => (
         <section className="ios-settings-section" key={group[0].id}>
-          <h2>{[say("通用", "General"), say("排期偏好", "Scheduling"), say("帮助", "Help")][index]}</h2>
+          <h2>{[say("通用", "General"), say("约时间", "Scheduling"), say("帮助", "Help")][index]}</h2>
           <div className="ios-group">
           {group.map(({ id, icon, label, value, color }) => (
             <Link className="ios-row" key={id} onClick={tick}

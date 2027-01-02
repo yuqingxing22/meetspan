@@ -135,7 +135,7 @@ function ScheduleEditor({ embedded, auth }: { embedded: boolean; auth: ReturnTyp
         <div>
           {embedded ? <h2>{t("My schedule")}</h2> : <h1 className="page-title">{t("My schedule")}</h1>}
           <p className="page-sub">
-            {isNative ? say("每周通常有空的时间，可以一键填进排期。", "Times you’re usually free, ready to fill in when you answer a poll.")
+            {isNative ? say("每周通常有空的时间，可以一键填进投票。", "Times you’re usually free, ready to fill in when you answer a poll.")
               : t("Save your usual weekly availability here. Choose “Fill from my schedule” in a poll to reuse it in that poll’s time zone.")}
           </p>
         </div>

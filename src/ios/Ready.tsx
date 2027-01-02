@@ -35,7 +35,7 @@ function Steps({ hide }: { hide: () => void }) {
   const { uid, data, push } = useSocial();
   const steps: { to: string; icon: IconName; label: string; why: string }[] = [];
   if (user && !signedIn && canSignIn)
-    steps.push({ to: "/settings?tab=account", icon: "user", label: say("登录", "Sign in"), why: say("换手机也能看到你的排期", "See your polls on any device") });
+    steps.push({ to: "/settings?tab=account", icon: "user", label: say("登录", "Sign in"), why: say("换手机也能看到你的投票", "See your polls on any device") });
   if (schedule === null)
     steps.push({ to: "/settings?tab=schedule", icon: "clock", label: say("设置常用时间", "Set your usual times"), why: say("填时间时一键带入", "Fill in a poll with one tap") });
   if (uid && push && !subscription(uid))

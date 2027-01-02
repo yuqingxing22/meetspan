@@ -40,7 +40,7 @@ describe("confirming something final", () => {
   it("deletes a poll after one tap, without typing anything", () => {
     const out = html(<DeletePollModal title="周会" busy={false} error={null} onCancel={nothing} onConfirm={nothing} />);
     expect(out).not.toContain("<input");
-    expect(out).toContain("删除排期");
+    expect(out).toContain("删除投票");
     expect(out).not.toMatch(/btn-danger"[^>]*disabled/);
   });
   it("uses the app's alert when there is one", async () => {

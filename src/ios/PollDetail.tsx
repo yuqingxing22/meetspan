@@ -143,7 +143,7 @@ function Dashboard({ v }: { v: PollView }) {
           { label: t("Copy invite link"), icon: "copy", onSelect: v.copyInvite, hidden: !v.open },
           { label: say("邀请二维码", "Invite QR code"), icon: "qr", onSelect: v.showQR, hidden: !v.open },
           { label: say("提醒大家回复", "Remind everyone"), icon: "bell", onSelect: v.remind, hidden: !v.canEdit || waiting },
-          { label: say("修改排期", "Edit poll"), icon: "settings", onSelect: v.edit, hidden: !v.mine },
+          { label: say("修改投票", "Edit poll"), icon: "settings", onSelect: v.edit, hidden: !v.mine },
           { label: say("照这个再建一个", "Use as a template"), icon: "repeat", onSelect: () => navigate("/new?from=" + v.id), hidden: !v.mine },
           { label: v.open ? t("Close poll") : t("Reopen poll"), icon: v.open ? "lock" : "unlock", onSelect: v.toggleOpen, hidden: !v.mine },
           { label: t("Delete poll"), icon: "trash", danger: true, onSelect: () => v.remove?.(), hidden: !v.mine || !v.remove },

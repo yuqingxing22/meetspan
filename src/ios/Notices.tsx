@@ -82,7 +82,7 @@ export default function Notices({ view: v }: { view: NoticesView }) {
       {!people && !v.cards.length && (
         <Blank
           kind="notices"
-          title={v.filter === 0 ? say("都处理好了", "You’re all caught up") : say("这里还没有排期", "No polls here yet")}
+          title={v.filter === 0 ? say("都处理好了", "You’re all caught up") : say("这里还没有投票", "No polls here yet")}
           text={v.filter === 0 ? say("新邀请、改期和确认结果会出现在这里。", "New invitations, changes and confirmed times appear here.") : undefined}
         />
       )}

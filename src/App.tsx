@@ -87,7 +87,7 @@ export default function App() {
   }
 
   useEffect(() => {
-    const title = pathname.startsWith("/private/") ? say("受邀排期","Private poll") : ({
+    const title = pathname.startsWith("/private/") ? say("受邀投票","Private poll") : ({
       "/contacts":contacts, "/notifications":alerts,
       "/new": "New poll", "/settings": "Settings",
       "/faq": "FAQ", "/support": "Support", "/terms": "Terms of use", "/privacy": "Privacy policy",

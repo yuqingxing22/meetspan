@@ -94,7 +94,7 @@ export default function NotificationSettings() {
           </p>
           <div className="ms-toggles">
             <Toggle
-              label={say("好友邀请与排期变化", "Friend invitations and poll updates")}
+              label={say("好友邀请与投票变化", "Friend invitations and poll updates")}
               disabled={busy}
               checked={data.notificationSettings?.meetings !== false}
               onChange={(on) => preference("meetings", on)}

@@ -20,7 +20,7 @@ export default function PrivatePoll() {
   const { data } = useSocial();
   if (nativeUI.Private && data?.me) return <Detail key={id} id={id} />;
   return (
-    <Gate title={say("受邀排期", "Private poll")} icon="bell" back={nativeUI.NavBar && { to: "/", label: "" }}>
+    <Gate title={say("受邀投票", "Private poll")} icon="bell" back={nativeUI.NavBar && { to: "/", label: "" }}>
       <Detail key={id} id={id} />
     </Gate>
   );
@@ -59,7 +59,7 @@ function Detail({ id }: { id: string }) {
     <>
       {!!error && nativeUI.Private && !meeting && (
         <div className="card state-card" role="alert">
-          <h2>{say("打不开这场排期", "Can’t open this poll")}</h2>
+          <h2>{say("打不开这个投票", "Can’t open this poll")}</h2>
           <p className="hint">{error}</p>
           <button type="button" className="btn btn-primary" onClick={() => void load()}>{say("重试", "Try again")}</button>
         </div>
@@ -443,11 +443,11 @@ function Meeting({ m, reload, retry }: { m: PrivateMeeting; reload: () => Promis
                     void submit(
                       { op: "cancel", id, revision },
                       say("已取消", "Cancelled"),
-                      { title: say("取消这场排期并通知受邀人？", "Cancel and notify guests?"), yes: say("取消排期", "Cancel poll"), danger: true },
+                      { title: say("取消这个投票并通知受邀人？", "Cancel and notify guests?"), yes: say("取消这个投票", "Cancel poll"), danger: true },
                     )
                   }
                 >
-                  {say("取消排期", "Cancel poll")}
+                  {say("取消这个投票", "Cancel poll")}
                 </button>
               </>
             )}
@@ -458,11 +458,11 @@ function Meeting({ m, reload, retry }: { m: PrivateMeeting; reload: () => Promis
                   void submit(
                     { op: "delete", id, revision },
                     "",
-                    { title: say("为所有人永久删除此排期？", "Permanently delete for everyone?"), yes: say("删除", "Delete"), danger: true },
+                    { title: say("为所有人永久删除此投票？", "Permanently delete for everyone?"), yes: say("删除", "Delete"), danger: true },
                   )
                 }
               >
-                {say("删除排期", "Delete poll")}
+                {say("删除投票", "Delete poll")}
               </button>
             )}
           </div>

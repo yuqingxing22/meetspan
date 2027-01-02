@@ -9,10 +9,10 @@ import { createHash } from "node:crypto";
 
 const site = "https://meetspan.app";
 const pages = [
-  ["", "MeetSpan · Free meeting polls across time zones", "几时见｜跨时区会议排期与时间投票",
+  ["", "MeetSpan · Free meeting polls across time zones", "几时见｜跨时区会议时间投票",
     "Create a free scheduling poll. Share one link and let everyone mark availability in their own time zone. Find a time to meet without signing up.",
     "用几时见免费发起跨时区会议投票。分享一个链接，参与者按当地时间勾选空闲时段，自动找出共同时间，无需注册。"],
-  ["Faq", "Meeting poll FAQ · MeetSpan", "跨时区排期常见问题｜几时见",
+  ["Faq", "Meeting poll FAQ · MeetSpan", "跨时区投票常见问题｜几时见",
     "Learn how to create a poll, invite guests, read availability, handle daylight saving time and confirm a meeting.",
     "了解如何发起时间投票、邀请参与者、查看共同空档、处理夏令时和确定会议时间。"],
   ["About", "About MeetSpan", "关于几时见",
@@ -26,7 +26,7 @@ const pages = [
     "了解在几时见创建或参与会议投票时会保存哪些数据，以及如何申请删除数据。"],
   ["Terms", "Terms of use · MeetSpan", "使用条款｜几时见",
     "Read the terms for using MeetSpan to create, share and respond to scheduling polls.",
-    "查看使用几时见创建、分享和参与排期投票的服务条款。"],
+    "查看使用几时见创建、分享和参与投票的服务条款。"],
 ];
 const urlPath = (name, zh) => (zh ? "/zh/" : "/") + (name ? name.toLowerCase() + "/" : "");
 const template = (await readFile("dist/index.html","utf8")).replaceAll('="./','="/');
@@ -68,7 +68,7 @@ try {
     const intro = withLang(zh ? "zh" : "en", () =>
       renderToStaticMarkup(createElement(LandingCopy)) + renderToStaticMarkup(createElement(LandingPreview))
     );
-    const noScript = zh ? "请启用 JavaScript 以创建排期或回复邀请。" :
+    const noScript = zh ? "请启用 JavaScript 以创建投票或回复邀请。" :
       "Enable JavaScript to create a poll or respond to an invitation.";
     return shell("", zh, '<div class="landing"><section class="landing-hero">'+intro+'</section></div>'+
       '<noscript><style>.landing-cta,.hero-pending{display:none}</style><p>'+noScript+'</p></noscript>');

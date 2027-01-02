@@ -31,11 +31,11 @@ export function reason(e: unknown) {
       "Use an HTTPS meeting link from Zoom, Meet, Teams, Tencent Meeting or Webex.",
     ),
     deadline: say("回复截止日期须早于首个候选日期。", "The deadline must precede the first option."),
-    stale: say("排期已变化，请刷新后重试。", "The poll changed. Refresh and try again."),
+    stale: say("投票已变化，请刷新后重试。", "The poll changed. Refresh and try again."),
     closed: say("此操作已结束或对方已回复。", "This action has closed or the guest has replied."),
     rate: say("操作太频繁，请稍后再试。", "Too many attempts. Try again later."),
     invalid: say("请检查输入内容和长度。", "Check your entries and their length."),
-    reminded: say("每人每场排期 24 小时内只能提醒一次。", "One reminder per guest per poll every 24 hours."),
+    reminded: say("每人每个投票 24 小时内只能提醒一次。", "One reminder per guest per poll every 24 hours."),
     update: say(
       "发送新邀请前请在设置中更新，草稿已保留。",
       "Update in Settings before sending new invitations. Your draft is kept.",

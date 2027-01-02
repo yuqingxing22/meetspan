@@ -117,7 +117,7 @@ export default function SmartEntry({
       "The weekday doesn’t match the date. Check the original text."
     ),
     halfHour: say(
-      "排期以半小时为单位，请手动核对这些时间。",
+      "投票以半小时为单位，请手动核对这些时间。",
       "Polls use half-hour slots. Adjust these times in the form."
     ),
     multiple: say(
@@ -276,7 +276,7 @@ export default function SmartEntry({
                     <small>
                       {entry.explicitZone
                         ? say("来自原文", "From the text")
-                        : say("原文没有写明，使用当前排期的时区", "Not stated, so the current poll time zone is used")}
+                        : say("原文没有写明，使用当前投票的时区", "Not stated, so the current poll time zone is used")}
                     </small>
                   </p>
                 </div>
