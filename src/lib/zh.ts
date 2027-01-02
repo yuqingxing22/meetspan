@@ -517,6 +517,7 @@ export const ZH: Record<string, string> = {
   "repeats every week": "每周重复",
   "Scheduled with MeetSpan by {name}.": "由 {name} 通过几时见安排。",
   "Scheduled with MeetSpan.": "通过几时见安排。",
+  "Google Calendar": "Google 日历",
   "Add to Google Calendar": "加到 Google 日历",
   "This poll is closed, so your times are read-only now.": "排期已关闭，你仍可查看已填时间。",
   "Name": "姓名",

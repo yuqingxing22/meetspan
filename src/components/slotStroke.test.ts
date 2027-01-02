@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildGridModel } from "../lib/slots";
-import { markSlots, strokeSlots } from "./slotStroke";
+import { markSlots, repeatDay, strokeSlots } from "./slotStroke";
 
 const start = Date.UTC(2027, 0, 4, 8);
 const at = (row: number, col = 0) => start + (col * 48 + row) * 1800000;
@@ -45,5 +45,32 @@ describe("painting visible slots", () => {
     expect(next.selected).toEqual(new Set([1, 2]));
     expect(next.maybe).toBeUndefined();
     expect(markSlots(next, [1, 2], "yes")).toBeNull();
+  });
+});
+
+describe("repeating a day on the later ones", () => {
+  const grid = buildGridModel([0, 1, 2].flatMap((day) => [at(0, day), at(1, day), at(2, day)]), "UTC");
+
+  it("copies free and if-needed marks forward and leaves earlier days alone", () => {
+    const current = { selected: new Set([at(2), at(0, 1)]), maybe: new Set([at(1, 1)]) };
+    const next = repeatDay(grid, 1, current);
+    expect(next.selected).toEqual(new Set([at(2), at(0, 1), at(0, 2)]));
+    expect(next.maybe).toEqual(new Set([at(1, 1), at(1, 2)]));
+    expect(next.replaces).toBe(false);
+    expect(current.selected.size).toBe(2);
+  });
+
+  it("warns before undoing a mark on a later day", () => {
+    const next = repeatDay(grid, 0, { selected: new Set([at(0), at(1, 2)]) });
+    expect(next.replaces).toBe(true);
+    expect(next.selected).toEqual(new Set([at(0), at(0, 1), at(0, 2)]));
+    expect(next.maybe).toBeUndefined();
+  });
+
+  it("only touches times the later day offers", () => {
+    const uneven = buildGridModel([at(0), at(1), at(1, 1), at(2, 1)], "UTC");
+    const next = repeatDay(uneven, 0, { selected: new Set([at(0), at(1), at(2, 1)]) });
+    expect(next.selected).toEqual(new Set([at(0), at(1), at(1, 1), at(2, 1)]));
+    expect(next.replaces).toBe(false);
   });
 });

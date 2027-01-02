@@ -22,6 +22,26 @@ export function strokeSlots(model: GridModel, from: Cell, to: Cell): number[] {
   return slots;
 }
 
+/** Repeat one day's marks on every later day, row for row. `replaces` says whether that would undo other marks. */
+export function repeatDay(model: GridModel, day: number, { selected, maybe }: Selection) {
+  const next = new Set(selected);
+  const nextMaybe = maybe && new Set(maybe);
+  const mark = (set: Set<number> | undefined, ms: number, on: boolean) => on ? set?.add(ms) : set?.delete(ms);
+  let replaces = false;
+  for (const col of model.columns.slice(day + 1)) {
+    for (const row of model.rows) {
+      const from = model.cells.get(`${model.columns[day].key}|${row.key}`);
+      const to = model.cells.get(`${col.key}|${row.key}`);
+      if (from === undefined || to === undefined) continue;
+      const free = selected.has(from), tentative = !free && !!maybe?.has(from);
+      if ((selected.has(to) && !free) || (maybe?.has(to) && !tentative)) replaces = true;
+      mark(next, to, free);
+      mark(nextMaybe, to, tentative);
+    }
+  }
+  return { selected: next, maybe: nextMaybe, replaces };
+}
+
 // Apply a whole segment before notifying the form. Keep unchanged sets by
 // reference, including when the pointer retraces an already painted path.
 export function markSlots(current: Selection, slots: number[], mark: Mark) {

@@ -4,7 +4,8 @@ import { slotRange } from "../lib/slots";
 import Icon from "./Icon";
 import { useGridModel } from "./useGridModel";
 import { t } from "../lib/i18n";
-import { markSlots, type Mark } from "./slotStroke";
+import { markSlots, repeatDay, type Mark } from "./slotStroke";
+import { ask } from "../lib/ask";
 import { isNative, tick } from "../lib/native";
 import { say } from "../lib/social";
 
@@ -45,6 +46,7 @@ export default function DayList({
 }: Props) {
   const model = useGridModel(slots, tz, weekdayOnly, granularityMin);
   const [activeDay, setDay] = useState(0);
+  const [repeated, setRepeated] = useState<number>();
   const day = Math.min(activeDay, model.columns.length - 1);
   const col = model.columns[day];
   const tabs = useRef<HTMLDivElement>(null);
@@ -69,6 +71,7 @@ export default function DayList({
     const next = markSlots(working.current, list, mark);
     if (!next) return;
     working.current = next;
+    setRepeated(undefined);
     onChange(next.selected, next.maybe);
     tick();
   }
@@ -96,6 +99,19 @@ export default function DayList({
       else if (maybe?.has(from)) nextMaybe?.add(to);
     }
     onChange(next, nextMaybe);
+    tick();
+  }
+
+  /** In the app a finished day can stand for all the days after it. */
+  async function repeat() {
+    const { replaces, ...next } = repeatDay(model, day, { selected, maybe });
+    if (replaces && !(await ask({
+      title: say("替换后面几天的时间？", "Replace the later days?"),
+      body: say("后面几天已经选过的时间，会改成和这一天一样。", "Times you already marked on later days will match this one."),
+      yes: say("替换", "Replace"),
+    }))) return;
+    onChange(next.selected, next.maybe);
+    setRepeated(day);
     tick();
   }
 
@@ -185,7 +201,12 @@ export default function DayList({
           {ifNeeded && <span className="slot-tag">{t("If needed")}</span>}
           {taken && <span className="slot-tag slot-tag-busy">{t("Busy on calendar")}</span>}
         </span>
-        {othersTotal > 0 && (
+        {isNative ? n > 0 && (
+          <span className={n === othersTotal ? "slot-count all" : "slot-count"}>
+            <Icon name="users" size={14} />
+            <span className="sr-only">{t("Others free")} </span>{n}/{othersTotal}
+          </span>
+        ) : othersTotal > 0 && (
           <span className="slot-others">
             <span className="slot-bar">
               <span style={{ width: `${(n / othersTotal) * 100}%` }} />
@@ -201,9 +222,11 @@ export default function DayList({
 
   return (
     <div className="daylist">
-      <div className="day-tabs" ref={tabs} role="group" aria-label={t("Days")}>
+      <div className="day-tabs" ref={tabs} role="group" aria-label={t("Days")} data-week={weekdayOnly || undefined}>
         {model.columns.map((c, i) => {
-          const [dow, date] = c.label.split("\n");
+          const [name, date] = c.label.split("\n");
+          // A whole week fits across a phone once the names are short.
+          const dow = weekdayOnly && isNative ? name.replace("星期", "周") : name;
           const has = model.rows.some((r) => {
             const ms = model.cells.get(`${c.key}|${r.key}`);
             return ms !== undefined && (selected.has(ms) || maybe?.has(ms));
@@ -225,29 +248,29 @@ export default function DayList({
         })}
       </div>
 
-      <div className="day-quick">
-        <button type="button" className="chip" disabled={allToday} onClick={() => paint(todays, "yes")}>
-          {t("Select all times")}
-        </button>
-        {day > 0 && (
-          <button type="button" className="chip" onClick={copyPrevious}>
-            <Icon name="copy" size={13} /> {t("Copy previous day")}
+      {!isNative && <>
+        <div className="day-quick">
+          <button type="button" className="chip" disabled={allToday} onClick={() => paint(todays, "yes")}>
+            {t("Select all times")}
           </button>
-        )}
-        <button type="button" className="chip" disabled={!anyToday} onClick={() => paint(todays, "clear")}>
-          {t("Clear")}
-        </button>
-      </div>
-      <div className="daylist-head">
-        <span>
-          {isNative
-            ? say("点一下有空，再点勉强可以，再点取消。按住方框往下拖可连选。", "Tap for free, again for if needed, again to clear. Drag down the boxes to mark several.")
-            : maybe
-            ? t("Tap once for Free, twice for If needed and again to clear. Drag down the boxes to select more than one.")
-            : t("Tap a time or drag along the boxes to select several slots.")}
-        </span>
-        {othersTotal > 0 && <span>{t("Others free")}</span>}
-      </div>
+          {day > 0 && (
+            <button type="button" className="chip" onClick={copyPrevious}>
+              <Icon name="copy" size={13} /> {t("Copy previous day")}
+            </button>
+          )}
+          <button type="button" className="chip" disabled={!anyToday} onClick={() => paint(todays, "clear")}>
+            {t("Clear")}
+          </button>
+        </div>
+        <div className="daylist-head">
+          <span>
+            {maybe
+              ? t("Tap once for Free, twice for If needed and again to clear. Drag down the boxes to select more than one.")
+              : t("Tap a time or drag along the boxes to select several slots.")}
+          </span>
+          {othersTotal > 0 && <span>{t("Others free")}</span>}
+        </div>
+      </>}
       <div className="daylist-rows" onPointerDownCapture={(e) => {
         // A delayed touch click belongs to the preceding stroke until the next press.
         if (e.isPrimary && !drag.current) suppressClick.current = false;
@@ -258,21 +281,40 @@ export default function DayList({
             <section key={part.name} className="slot-part">
               <header>
                 <h3>{part.name}</h3>
-                <button type="button" onClick={() => paint(part.slots, all ? "clear" : "yes")}
-                  aria-label={part.name + " · " + (all ? t("Clear") : say("全选", "Select all"))}>
-                  {all ? t("Clear") : say("全选", "Select all")}
-                </button>
+                {part.slots.some((ms) => selected.has(ms) || maybe?.has(ms)) && (
+                  <button type="button" aria-label={part.name + " · " + t("Clear")} onClick={() => paint(part.slots, "clear")}>{t("Clear")}</button>
+                )}
+                {!all && (
+                  <button type="button" aria-label={part.name + " · " + say("全选", "Select all")} onClick={() => paint(part.slots, "yes")}>{say("全选", "Select all")}</button>
+                )}
               </header>
               <div>{part.slots.map((ms) => row(ms, todays.indexOf(ms)))}</div>
             </section>
           );
         }) : todays.map(row)}
       </div>
-      {!isLast && (
+      {isNative && <p className="ios-footnote">{say("按住圆圈往下拖，可以一次选多个。", "Drag down the circles to mark several at once.")}</p>}
+      {!isLast && (isNative ? (
+        <div className="day-next">
+          {anyToday && (
+            <button type="button" className="btn" disabled={repeated === day} onClick={() => void repeat()}>
+              {repeated === day ? <><Icon name="check" size={17} /> {say("已填到后面几天", "Copied to later days")}</>
+                : day === model.columns.length - 2 ? say("下一天也一样", "Same for the next day") : say("后面几天都一样", "Same for later days")}
+            </button>
+          )}
+          <button type="button" className="btn" onClick={(e) => {
+            selectDay(day + 1);
+            // The next day starts at its first time, not where this one ended.
+            e.currentTarget.closest(".daylist")?.scrollIntoView({ block: "start" });
+          }}>
+            {t("Next day")} <Icon name="arrowRight" size={17} />
+          </button>
+        </div>
+      ) : (
         <button type="button" className="btn btn-block" onClick={() => selectDay(day + 1)}>
           {t("Next day")} <Icon name="arrowRight" />
         </button>
-      )}
+      ))}
     </div>
   );
 }

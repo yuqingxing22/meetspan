@@ -445,7 +445,7 @@ function Directory({ adding, setAdding }: { adding: boolean; setAdding: (v: bool
                     c.alias ? c.name : "",
                     c.groupName,
                     c.zone &&
-                      new Date().toLocaleTimeString(getLang() === "zh" ? "zh-CN" : "en", {
+                      (isNative ? say("当地 ", "Local time ") : "") + new Date().toLocaleTimeString(getLang() === "zh" ? "zh-CN" : "en", {
                         hour12: !uses24h(),
                         timeZone: c.zone,
                         hour: "2-digit",

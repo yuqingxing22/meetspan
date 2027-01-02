@@ -7,7 +7,7 @@ import Icon from "../components/Icon";
 import { getLang, t } from "../lib/i18n";
 import { tap, tick } from "../lib/native";
 import { say } from "../lib/social";
-import { BottomBar, NavBar, Segments } from "./kit";
+import { BottomBar, NavBar, Segments, useTapHint } from "./kit";
 
 /** What the reply page hands over: its state and shared parts. */
 export interface ReplyView {
@@ -16,6 +16,8 @@ export interface ReplyView {
   host: string;
   hostId: string;
   dates: string;
+  /** Repeats on weekdays, so the dates say more than the days to choose from do. */
+  weekly: boolean;
   replies: number;
   deadline?: string;
   deadlinePassed: boolean;
@@ -50,6 +52,7 @@ const day = (iso: string) => DateTime.fromISO(iso).toFormat(getLang() === "zh" ?
 /** Answering an invitation in the app: who you are in one row, then the times. */
 export default function ReplyFlow({ view: v }: { view: ReplyView }) {
   const navigate = useNavigate();
+  const hint = useTapHint();
   const [tab, setTab] = useState<"mine" | "group">("mine");
   const [who, setWho] = useState(false);
   const form = useRef<HTMLDivElement>(null);
@@ -65,16 +68,16 @@ export default function ReplyFlow({ view: v }: { view: ReplyView }) {
     <div className="poll-app reply-app">
       <NavBar title={v.title} back="/" />
       <header className="poll-head">
+        <h1 className="page-title">{v.title}</h1>
+        {(v.weekly || v.closed) && !v.decided && <p className="page-sub">{v.dates}</p>}
         <p className="invited-by">
           <Avatar person={{ id: v.hostId, name: v.host || "?" }} />
-          <span>{v.host ? t("{name} invited you", { name: v.host }) : t("Meeting invitation")}</span>
-        </p>
-        <h1 className="page-title">{v.title}</h1>
-        <p className="page-sub">
-          {v.dates}
-          {v.deadline && !v.closed && <> · <span className={v.deadlinePassed ? "deadline passed" : "deadline"}>
-            {v.deadlinePassed ? say("已于", "Was due ") + day(v.deadline) + say("截止", "") : day(v.deadline) + say("截止", " deadline")}
-          </span></>}
+          <span>
+            {v.host ? t("{name} invited you", { name: v.host }) : t("Meeting invitation")}
+            {v.deadline && !v.closed && !v.decided && <> · <span className={v.deadlinePassed ? "deadline passed" : "deadline"}>
+              {v.deadlinePassed ? say("已于", "Was due ") + day(v.deadline) + say("截止", "") : day(v.deadline) + say("截止", " deadline")}
+            </span></>}
+          </span>
         </p>
       </header>
       {v.manage && (
@@ -86,16 +89,11 @@ export default function ReplyFlow({ view: v }: { view: ReplyView }) {
         </div>
       )}
       {v.outcome}
-      <div className="ios-rows">
-        <button type="button" className="ios-line" onClick={() => open()}>
-          <Icon name="user" size={20} className="ios-line-icon" />
-          <span className="ios-line-label">
-            {v.closed ? v.city : v.name || say("填写你的名字", "Add your name")}
-            <small>{v.closed ? say("时间按这个时区显示", "Times are shown in this time zone") : [v.city + say("时间", " time"), v.email].filter(Boolean).join(" · ")}</small>
-          </span>
-          <Icon name="chevronRight" size={16} className="ios-line-chevron" />
-        </button>
-      </div>
+      <button type="button" className="who-line" onClick={() => open()} aria-haspopup="dialog">
+        <Icon name={v.closed ? "globe" : "user"} size={17} />
+        <span>{[!v.closed && (v.name || say("填写你的名字", "Add your name")), v.city + say("时间", " time")].filter(Boolean).join(" · ")}</span>
+        <Icon name="chevronDown" size={15} />
+      </button>
       {!v.closed && (
         <Segments label={t("View")} value={tab} onChange={setTab} options={[
           { id: "mine", label: say("我的时间", "My times") },
@@ -111,7 +109,7 @@ export default function ReplyFlow({ view: v }: { view: ReplyView }) {
       </>}
       {!v.closed && (!v.decided || v.status.tone !== "idle") && (
         <BottomBar note={<>
-          <span role="status" className={v.status.tone}>{v.status.tone === "idle" ? say("点选你有空的时间", "Tap the times that work for you") : v.status.text}</span>
+          <span role="status" className={v.status.tone}>{v.status.tone === "idle" ? hint : v.status.text}</span>
           {v.setNone && <button type="button" aria-pressed={v.none} onClick={() => { tick(); v.setNone!(!v.none); }}>
             {v.none ? say("重新选择", "Choose times") : say("都不合适", "None work")}
           </button>}

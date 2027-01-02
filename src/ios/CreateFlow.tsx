@@ -141,7 +141,7 @@ export default function CreateFlow({ form: f }: { form: CreateForm }) {
               </button>
             ))}
           </div>
-          <div className="ios-rows flow-zone">
+          <div className="ios-rows zone-row">
             <TimezonePicker id="poll-tz" value={f.tz} onChange={f.setTz} label={t("Your time zone")} />
           </div>
           <p className="ios-footnote">
@@ -242,7 +242,7 @@ function Details({ f, heading, chosen, edit }: {
     <>
       <h1 ref={heading} tabIndex={-1} className="page-title">{say("最后，写上会议信息", "Last, the details")}</h1>
       <div className="flow-summary">
-        <button type="button" onClick={() => edit(0)}><Icon name="calendar" size={18} /><span>{chosen}</span></button>
+        <button type="button" onClick={() => edit(0)}><Icon name="calendar" size={18} /><span>{chosen}<small>{f.weekly ? t("Repeats weekly") : f.dayCount + say(" 天", f.dayCount === 1 ? " day" : " days")}</small></span></button>
         <button type="button" onClick={() => edit(1)}><Icon name="clock" size={18} /><span>{f.hoursText}<small>{tzInfo(f.tz).city}</small></span></button>
       </div>
       <section className="ios-section">

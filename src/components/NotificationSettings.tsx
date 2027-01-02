@@ -6,7 +6,8 @@ import { say, useSocial, reason } from "../lib/social";
 import Icon from "./Icon";
 import Toggle from "./Toggle";
 import { changePush, subscription } from "../lib/coordinationApi";
-export default function NotificationSettings() {
+/** What this device and account are allowed to send, and how to change it. */
+export function useNotifications() {
   const { uid, data, run } = useSocial();
   const [status, setStatus] = useState("loading");
   const [enabled, setEnabled] = useState(() => !!subscription(uid));
@@ -68,6 +69,11 @@ export default function NotificationSettings() {
       setBusy(false);
     }
   }
+  return { uid, data, status, enabled, busy, error, setError, change, preference };
+}
+/** The website's card: push itself is turned on in the app. */
+export default function NotificationSettings() {
+  const { uid, data, busy, error, preference } = useNotifications();
   return (
     <section className="card ms-stack">
       <h2>{say("通知设置", "Notification settings")}</h2>
@@ -80,65 +86,13 @@ export default function NotificationSettings() {
         </Link>
       ) : (
         <>
-          {isNative ? (
-            <>
-              <p className="ms-hint" role="status">
-                {
-                  {
-                    loading: say("正在检查系统权限…", "Checking permission…"),
-                    ask: say(
-                      "尚未允许系统通知",
-                      "Notification permission has not been requested",
-                    ),
-                    denied: say(
-                      "系统通知已关闭",
-                      "Notifications are disabled in system settings",
-                    ),
-                    allowed: say("系统已允许通知", "Notifications are allowed"),
-                    error: say(
-                      "暂时无法读取系统权限",
-                      "Unable to read system permissions",
-                    ),
-                  }[status]
-                }
-              </p>
-              {status === "denied" && (
-                <button
-                  className="btn btn-primary"
-                  onClick={() =>
-                    void device
-                      .openSettings()
-                      .catch(() =>
-                        setError(
-                          say(
-                            "请在系统设置中打开几时见的通知。",
-                            "Open MeetSpan notifications in Settings.",
-                          ),
-                        ),
-                      )
-                  }
-                >
-                  {say("打开系统设置", "Open system settings")}
-                </button>
-              )}
-            </>
-          ) : (
-            <p className="ms-hint">
-              {say(
-                "在 iPhone 或 iPad 上打开几时见，允许系统通知。",
-                "Open MeetSpan on iPhone or iPad to enable push notifications.",
-              )}
-            </p>
-          )}
-          <div className="ms-toggles">
-            {isNative && (
-              <Toggle
-                label={say("在这台设备接收通知", "Notifications on this device")}
-                disabled={busy || status === "denied"}
-                checked={enabled && status === "allowed"}
-                onChange={change}
-              />
+          <p className="ms-hint">
+            {say(
+              "在 iPhone 或 iPad 上打开几时见，允许系统通知。",
+              "Open MeetSpan on iPhone or iPad to enable push notifications.",
             )}
+          </p>
+          <div className="ms-toggles">
             <Toggle
               label={say("好友邀请与排期变化", "Friend invitations and poll updates")}
               disabled={busy}

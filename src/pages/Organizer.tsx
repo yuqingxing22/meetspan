@@ -43,6 +43,7 @@ import {
 import { useReplySync } from "../lib/useReplySync";
 import { computeSchedule, type Session } from "../lib/overlap";
 import { formatRange, formatSlot, tzInfo } from "../lib/slots";
+import { addSessionsToCalendar } from "../lib/nativeCalendar";
 import { commonWindows } from "../lib/best";
 import { confirmedTiming, finalizedSessions, sameTimes, sessionAt } from "../lib/finalized";
 import { mergeSessions } from "../lib/ranges";
@@ -601,16 +602,15 @@ function Organizer() {
           </button>
         </div>
       )}
-
-      {availError && !availDirty && canEdit && (
-        <div className="notice notice-warn notice-row" role="alert">
-          <span>{t("Couldn’t save your availability. Your changes are still on this page.")}</span>
-          <button type="button" className="btn btn-sm" onClick={() => setAvailDirty(true)}>
-            {t("Try again")}
-          </button>
-        </div>
-      )}
     </>
+  );
+  const saveError = availError && !availDirty && canEdit && (
+    <div className="notice notice-warn notice-row" role="alert">
+      <span>{t("Couldn’t save your availability. Your changes are still on this page.")}</span>
+      <button type="button" className="btn btn-sm" onClick={() => setAvailDirty(true)}>
+        {t("Try again")}
+      </button>
+    </div>
   );
   const fillBox = (
     <div className="fill-box">
@@ -914,11 +914,13 @@ function Organizer() {
       copyInvite: () => void copyInvite(), copied, share: () => void share(), remind: () => void remind(),
       showQR: () => setQrOpen(true), edit: () => setEditOpen(true), toggleOpen,
       remove: mailerEnabled ? askDelete : undefined,
-      hasTimes, saveLabel, timesSaved, notices, fillBox, myBoard, everyone, people: peopleCard,
+      hasTimes, saveLabel, timesSaved, notices, saveError, fillBox, myBoard, everyone, people: peopleCard,
       duration: durationMin, setDuration: setDurationMin, durations: DURATIONS, meetingDetails, suggestions, allTimes,
       locked: displaySessions.length ? {
         sessions: displaySessions, tz: meta.organizerTz, band: lockedBand, link: meta.meetingLink,
         fresh: justLocked, notify: () => setShowEmail(true),
+        addToCalendar: () => void addSessionsToCalendar(meta, meta.finalized?.meetingName || meta.title || t("Our meeting"), lockedSessions)
+          .catch(() => show(t("Couldn’t open Calendar. Try again."))),
       } : undefined,
       dialogs,
     }} />
@@ -1034,6 +1036,7 @@ function Organizer() {
       </div>
 
       {notices}
+      {saveError}
       {view === "times" ? (
         <div className="times-layout">
           <SetupRail hasMine={timesSaved} onDashboard={() => go("dashboard")} />

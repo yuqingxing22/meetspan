@@ -13,7 +13,7 @@ import { inviteLink, shareLink, tap } from "../lib/native";
 import { pollDatesLabel } from "../lib/pollLabel";
 import { usePrefs } from "../lib/prefs";
 import { sessionsInFirstWeek } from "../lib/repeat";
-import { detectTz, formatRange } from "../lib/slots";
+import { detectTz, localRange } from "../lib/slots";
 import { say, useSocial } from "../lib/social";
 import { deletePolls } from "../lib/useMyPolls";
 import { useToast } from "../lib/useToast";
@@ -29,7 +29,10 @@ interface Item {
   /** First possible day, or the chosen one. */
   at?: DateTime;
   weekly?: boolean;
-  lines: string[];
+  /** One line: who and by when, or the time that was chosen. */
+  note: string;
+  /** Only invited accounts can open it. */
+  closed?: boolean;
   badge?: { text: string; tone: "new" | "set" | "muted" };
   section: "todo" | "open" | "done";
   /** Where it goes in its section: soonest first while open, latest first after. */
@@ -42,13 +45,6 @@ interface Item {
 const zh = () => getLang() === "zh";
 const replies = (n: number) => n ? t(n === 1 ? "1 reply" : "{n} replies", { n }) : t("No replies yet");
 
-/** Every time on this screen is in the reader's own zone, so the zone is left out unless it changes midway. */
-function localRange(start: number, end: number, tz: string, weekly?: boolean): string {
-  const range = formatRange(start, end, tz, weekly);
-  const shifts = DateTime.fromMillis(start, { zone: tz }).offset !== DateTime.fromMillis(end, { zone: tz }).offset;
-  return shifts ? range : range.replace(/ \S+$/, "");
-}
-
 function fromPoll(c: PollCard, tz: string): Item {
   const { meta, participants = [] } = c;
   const guest = c.role === "guest";
@@ -57,20 +53,22 @@ function fromPoll(c: PollCard, tz: string): Item {
   const first = final[0]?.startMs ?? meta?.slots[0];
   const over = !!final.length && !weekly && final[final.length - 1].endMs < Date.now();
   const ended = over || (meta?.status === "closed" && !final.length);
-  const lines = !meta ? [c.failed ? t("Open this poll to try again.") : t("Loading…")]
-    : final.length ? [localRange(final[0].startMs, final[0].endMs, tz, weekly)]
+  // The first day is already on the left, so the dates only follow when there is no deadline to say.
+  const note = !meta ? (c.failed ? t("Open this poll to try again.") : t("Loading…"))
+    : final.length ? localRange(final[0].startMs, final[0].endMs, tz, weekly)
     : [
-        (guest && meta.organizerName ? t("From {name}", { name: meta.organizerName }) : replies(participants.length))
-          + (meta.deadline && meta.status === "open" ? " · " + DateTime.fromISO(meta.deadline).toFormat(zh() ? "M月d日" : "LLL d") + say("截止", " deadline") : ""),
-        pollDatesLabel(meta, { short: true, tz }),
-      ];
+        guest && meta.organizerName ? t("From {name}", { name: meta.organizerName }) : replies(participants.length),
+        meta.deadline && meta.status === "open"
+          ? say("", "due ") + DateTime.fromISO(meta.deadline).toFormat(zh() ? "M月d日" : "LLL d") + say("截止", "")
+          : pollDatesLabel(meta, { short: true, tz }),
+      ].filter(Boolean).join(" · ");
   return {
     key: c.pollId,
     to: guest ? `/p/${c.pollId}` : c.token ? `/o/${c.pollId}?k=${c.token}` : `/o/${c.pollId}`,
     title: c.title || (meta || c.failed ? t("Untitled poll") : ""),
     at: first ? DateTime.fromMillis(first, { zone: tz }) : undefined,
     weekly,
-    lines,
+    note,
     badge: c.fresh ? { text: t("+{n} new", { n: c.fresh }), tone: "new" }
       : over ? { text: say("已结束", "Ended"), tone: "muted" }
       : final.length ? { text: say("已定", "Set"), tone: "set" }
@@ -123,14 +121,13 @@ export default function PollsHome({ state }: { state: ReturnType<typeof usePollC
       to: "/private/" + c.id,
       title: c.title,
       at: DateTime.fromMillis(set ? c.start : c.first, { zone: tz }),
-      lines: [
-        set ? localTime(c.start, tz) : host ? c.available + "/" + c.total + say(" 人已选时间", " people replied") : t("From {name}", { name: c.host }),
-        c.minutes + say(" 分钟 · 仅受邀账号", " min · Invite only"),
-      ],
+      note: set ? localTime(c.start, tz)
+        : host ? c.minutes + say(" 分钟 · ", " min · ") + c.available + "/" + c.total + say(" 人已选时间", " replied") : t("From {name}", { name: c.host }),
+      closed: true,
       badge: c.state === "cancelled" ? { text: say("已取消", "Cancelled"), tone: "muted" }
         : gone ? { text: c.status === "declined" ? replyLabel(c.status) : say("已结束", "Ended"), tone: "muted" }
         : set ? { text: say("已定", "Set"), tone: "set" }
-        : waiting ? { text: replyLabel(c.status), tone: "new" }
+        : waiting ? { text: say("待回复", "Reply"), tone: "new" }
         : host ? undefined : { text: replyLabel(c.status), tone: "muted" },
       section: gone ? "done" : waiting || c.changed > c.seen ? "todo" : "open",
       order: set ? c.start : c.first,
@@ -217,7 +214,10 @@ function Row({ item: i, remove }: { item: Item; remove: (c: PollCard) => void })
       </span>
       <span className="poll-text">
         <strong>{i.title || t("Loading…")}</strong>
-        {i.lines.filter(Boolean).map((line) => <small key={line}>{line}</small>)}
+        <small>
+          {i.closed && <><Icon name="lock" size={13} /><span className="sr-only">{say("仅受邀账号 · ", "Invite only · ")}</span></>}
+          {i.note}
+        </small>
       </span>
       {i.badge && <b className="poll-badge" data-tone={i.badge.tone}>{i.badge.text}</b>}
       <Icon name="chevronRight" size={16} className="ios-line-chevron" />

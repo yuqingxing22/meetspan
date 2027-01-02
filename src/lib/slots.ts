@@ -198,6 +198,13 @@ export function formatRange(startMs: number, endMs: number, tz: string, weekly =
   return `${left} – ${right} ${startZone}`;
 }
 
+/** The same range without its zone, for a reader looking at their own time. A change of clocks midway keeps it. */
+export function localRange(startMs: number, endMs: number, tz: string, weekly = false): string {
+  const range = formatRange(startMs, endMs, tz, weekly);
+  const shifts = DateTime.fromMillis(startMs, { zone: tz }).offset !== DateTime.fromMillis(endMs, { zone: tz }).offset;
+  return shifts ? range : range.replace(/ \S+$/, "");
+}
+
 export function detectTz(): string {
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";

@@ -89,7 +89,7 @@ export default function ManagePolls({ title }: { title: string }) {
             return (
               <button type="button" className="ios-line" key={p.pollId} aria-pressed={selecting ? on : undefined} disabled={busy} onClick={() => tap(p)}>
                 {selecting && <span className="pick-dot" data-on={on || undefined}>{on && <Icon name="check" size={15} />}</span>}
-                <span className="ios-line-label">{p.title || t("Untitled poll")}<small>{DateTime.fromMillis(p.createdAt).toFormat("LLL d, yyyy")}</small></span>
+                <span className="ios-line-label">{p.title || t("Untitled poll")}<small>{say("创建于 ", "Created ")}{DateTime.fromMillis(p.createdAt).toFormat("LLL d, yyyy")}</small></span>
                 {p.status === "closed" && <span className="poll-badge" data-tone="quiet">{t("Closed")}</span>}
                 {!selecting && <Icon name="chevronRight" size={16} className="ios-line-chevron" />}
               </button>

@@ -14,6 +14,7 @@ import MySchedule from "../pages/MySchedule";
 import SettingsTemplates from "../pages/SettingsTemplates";
 import { NavBar, TabTitle } from "./kit";
 import ManagePolls from "./ManagePolls";
+import { Account, Appearance, Language, Meetings, Notifications } from "./Panels";
 
 type Panel = PreferencePanel | "schedule" | "templates" | "polls";
 interface Row {
@@ -23,6 +24,11 @@ interface Row {
   value?: string;
   color: string;
 }
+
+const PANELS = {
+  account: Account, notifications: Notifications, appearance: Appearance, language: Language, meetings: Meetings,
+  schedule: () => <MySchedule embedded />, templates: SettingsTemplates,
+};
 
 export default function Me() {
   const [search] = useSearchParams();
@@ -64,6 +70,7 @@ export default function Me() {
     header.current?.focus({ preventScroll: true });
   }, [panel]);
 
+  const Panel = panel && PANELS[panel as keyof typeof PANELS];
   if (panel === "polls") return <ManagePolls title={row!.label} />;
   if (panel && panel !== "tour") return (
     <div className="ios-me ios-detail" data-panel={panel} key={panel}>
@@ -75,8 +82,7 @@ export default function Me() {
       {panel === "account" && failed && (
         <button className="btn" onClick={() => void refresh()}>{say("资料同步失败，点此重试", "Profile sync failed. Tap to retry.")}</button>
       )}
-      {panel === "schedule" ? <MySchedule embedded /> : panel === "templates" ? <SettingsTemplates /> :
-        <Preferences panel={panel} />}
+      {Panel ? <Panel /> : <Preferences panel="about" />}
     </div>
   );
 

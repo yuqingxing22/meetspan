@@ -1,5 +1,5 @@
 import Dialog from "./Dialog";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import Icon from "./Icon";
 import SignInButtons from "./SignInButtons";
 import { deleteMyAccount, isFirebaseConfigured, signInProvider, signOutToAnonymous } from "../firebase";
@@ -14,7 +14,7 @@ import { t } from "../lib/i18n";
  * weekly schedule and settings to your other devices. Signed in, this is also
  * where you sign out or delete the account with everything in it.
  */
-export default function AccountCard() {
+export default function AccountCard({ children }: { children?: ReactNode }) {
   const user = useUser();
   const [deleting, setDeleting] = useState(false);
   if (!isFirebaseConfigured || !user) return null;
@@ -55,6 +55,7 @@ export default function AccountCard() {
               </span>
             </div>
           </div>
+          {children}
           <div className="btn-row account-actions">
             <button type="button" className="btn btn-sm" onClick={() => void signOutToAnonymous()}>
               {t("Sign out")}

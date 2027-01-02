@@ -6,7 +6,6 @@ import { useSocial, say, reason } from "../lib/social";
 import { durations, type Person } from "../lib/socialTypes";
 import { detectTz } from "../lib/slots";
 import { isNative, canSignIn } from "../lib/native";
-import { subscription } from "../lib/coordinationApi";
 import TimezonePicker from "./TimezonePicker";
 import SignInButtons from "./SignInButtons";
 import Icon from "./Icon";
@@ -128,7 +127,7 @@ export function Gate({
   );
 }
 export function PersonalSettings() {
-  const { data, uid, push } = useSocial();
+  const { data, uid } = useSocial();
   if (isNative && !canSignIn && !uid)
     return (
       <section className="card settings-card ms-stack">
@@ -146,13 +145,6 @@ export function PersonalSettings() {
     <section className="card settings-card ms-stack">
       <h2>{say("好友资料", "Profile")}</h2>
       <Editor key={JSON.stringify(data.me)} />
-      {data.me && isNative && (push || subscription(uid)) && (
-        <Link className="ms-item" to="/settings?tab=notifications">
-          <span className="ms-glyph"><Icon name="bell" size={20} /></span>
-          <span className="ms-item-text">{say("通知设置", "Notification settings")}</span>
-          <Icon name="chevronRight" />
-        </Link>
-      )}
     </section>
   );
 }

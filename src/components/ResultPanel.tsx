@@ -3,7 +3,8 @@ import { sessionsInFirstWeek } from "../lib/repeat";
 import { DateTime } from "luxon";
 import Icon from "./Icon";
 import DayBand from "./DayBand";
-import { formatRange } from "../lib/slots";
+import { formatRange, localRange } from "../lib/slots";
+import { isNative } from "../lib/native";
 import { windowComfort, type Comfort } from "../lib/comfort";
 import type { ComputeResult, Session } from "../lib/overlap";
 import type { Participant, PollMeta } from "../lib/types";
@@ -79,7 +80,7 @@ function OptionCard({
       </div>
       {displayed.map((s, i) => (
         <div key={i} className="option-title">
-          {formatRange(s.startMs, s.endMs, meta.organizerTz, meta.dateMode === "weekly")}
+          {(isNative ? localRange : formatRange)(s.startMs, s.endMs, meta.organizerTz, meta.dateMode === "weekly")}
         </div>
       ))}
       {detail && <p className="option-detail">{detail}</p>}

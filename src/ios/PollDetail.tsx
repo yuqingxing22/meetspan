@@ -8,10 +8,10 @@ import Menu from "../components/Menu";
 import { getLang, t } from "../lib/i18n";
 import { meetingService } from "../lib/meetingLink";
 import type { Session } from "../lib/overlap";
-import { formatRange } from "../lib/slots";
+import { localRange } from "../lib/slots";
 import { say } from "../lib/social";
 import waitArt from "../assets/illustrations/wait-in-line.svg";
-import { BottomBar, NavBar, RowButton, Segments } from "./kit";
+import { BottomBar, NavBar, RowButton, Segments, useTapHint } from "./kit";
 
 /** What the organizer page hands over: its state, actions and shared parts. */
 export interface PollView {
@@ -41,6 +41,8 @@ export interface PollView {
   saveLabel: string;
   timesSaved: boolean;
   notices: ReactNode;
+  /** Shown while the organizer's own times could not be saved. */
+  saveError: ReactNode;
   fillBox: ReactNode;
   myBoard: ReactNode;
   everyone: ReactNode;
@@ -58,6 +60,7 @@ export interface PollView {
     link?: string;
     fresh: boolean;
     notify: () => void;
+    addToCalendar: () => void;
   };
   dialogs: ReactNode;
 }
@@ -72,15 +75,18 @@ export default function PollDetail({ view: v }: { view: PollView }) {
 }
 
 function MyTimes({ v }: { v: PollView }) {
+  const hint = useTapHint();
   return (
     <div className="poll-app times-app">
-      <NavBar title={say("我的时间", "My times")} onBack={() => v.go("dashboard")} pinned />
-      {v.notices}
-      <h1 className="page-title">{say("你什么时候有空？", "When are you free?")}</h1>
-      <p className="page-sub">{v.title} · {v.zone}</p>
+      <NavBar title={say("我的时间", "My times")} onBack={() => v.go("dashboard")} />
+      <header className="poll-head">
+        <h1 className="page-title">{say("我的时间", "My times")}</h1>
+        <p className="page-sub">{v.title} · {v.zone}</p>
+      </header>
+      {v.saveError}
       {v.canEdit && v.fillBox}
       {v.myBoard}
-      <BottomBar note={v.saveLabel && <span role="status" className={v.timesSaved ? "ok" : undefined}>{v.saveLabel}</span>}>
+      <BottomBar note={<span role="status" className={v.saveLabel && v.timesSaved ? "ok" : undefined}>{v.saveLabel || hint}</span>}>
         <button type="button" className="btn btn-primary" onClick={() => v.go("dashboard")}>{say("完成", "Done")}</button>
       </BottomBar>
       {v.dialogs}
@@ -104,6 +110,7 @@ function Dashboard({ v }: { v: PollView }) {
           </button>
         )}
         <Menu items={[
+          { label: say("我的时间", "My times"), icon: "calendar", onSelect: () => v.go("times"), hidden: !v.canEdit },
           { label: t("Copy invite link"), icon: "copy", onSelect: v.copyInvite, hidden: !v.open },
           { label: say("邀请二维码", "Invite QR code"), icon: "qr", onSelect: v.showQR, hidden: !v.open },
           { label: say("提醒大家回复", "Remind everyone"), icon: "bell", onSelect: v.remind, hidden: !v.canEdit || waiting },
@@ -116,7 +123,7 @@ function Dashboard({ v }: { v: PollView }) {
       <div className="detail-main">
         <header className="poll-head">
           <h1 className="page-title">{v.title}</h1>
-          <p className="page-sub">{[v.dates, v.hours].filter(Boolean).join(" · ")}<br />{v.zone}</p>
+          <p className="page-sub">{[v.dates, v.hours].filter(Boolean).join(" · ")}</p>
           <p className="poll-facts">
             <span className={`status-pill ${v.locked ? "set" : v.open ? "ok" : "muted"}`}>
               <span className="dot" />{v.locked ? t("Time set") : v.open ? say("收集中", "Collecting") : t("Closed")}
@@ -126,29 +133,37 @@ function Dashboard({ v }: { v: PollView }) {
                 {v.deadlinePassed ? say("已于", "Was due ") + day(v.deadline) + say("截止", "") : day(v.deadline) + say("截止", " deadline")}
               </span>
             )}
+            <span>{v.zone}</span>
           </p>
         </header>
         {v.notices}
+        {v.saveError}
         {v.locked && (
           <section className="poll-set">
             {v.locked.fresh && <Confetti />}
             <small>{say("已定时间", "Confirmed")}</small>
-            {v.locked.sessions.map((s) => <strong key={s.startMs}>{formatRange(s.startMs, s.endMs, v.locked!.tz)}</strong>)}
+            {v.locked.sessions.map((s) => <strong key={s.startMs}>{localRange(s.startMs, s.endMs, v.locked!.tz)}</strong>)}
             {v.locked.band}
             {v.locked.link && (
-              <a href={v.locked.link} target="_blank" rel="noopener noreferrer">
-                <Icon name="video" size={18} /><span>{t("Join on {service}", { service: t(meetingService(v.locked.link)) })}</span>
+              <a className="btn" href={v.locked.link} target="_blank" rel="noopener noreferrer">
+                <Icon name="video" size={18} /> {t("Join on {service}", { service: t(meetingService(v.locked.link)) })}
               </a>
             )}
-            <button type="button" className="btn" onClick={v.locked.notify}>
-              <Icon name="mail" size={18} /> {say("发送通知和日历邀请", "Send email and invite")}
-            </button>
+            <div className="set-actions">
+              <button type="button" className="btn" onClick={v.locked.notify}>
+                <Icon name="mail" size={18} /> {say("通知大家", "Notify all")}
+              </button>
+              <button type="button" className="btn" onClick={v.locked.addToCalendar}>
+                <Icon name="calendar" size={18} /> {say("加入日历", "Add to calendar")}
+              </button>
+            </div>
           </section>
         )}
-        {v.canEdit && (
+        {v.canEdit && (!v.hasTimes || (v.locked && !v.locked.link)) && (
           <div className="ios-rows">
-            <RowButton icon="calendar" label={say("我的时间", "My times")} onClick={() => v.go("times")}
-              value={v.hasTimes ? say("已填写", "Added") : say("去填写", "Add")} />
+            {!v.hasTimes && (
+              <RowButton icon="calendar" label={say("我的时间", "My times")} value={say("去填写", "Add")} onClick={() => v.go("times")} />
+            )}
             {v.locked && !v.locked.link && (
               <RowButton icon="video" label={say("会议链接", "Meeting link")} value={say("添加", "Add")} onClick={v.edit} />
             )}
@@ -181,21 +196,26 @@ function Dashboard({ v }: { v: PollView }) {
               {v.open && v.others === 0 && !v.locked && (
                 <p className="ios-footnote">{t("Only your times are in so far. Suggestions will appear as guests respond.")}</p>
               )}
-              <div className="ios-rows">
-                <label className="ios-line">
-                  <span className="ios-line-label">{say("会议时长", "Meeting length")}</span>
-                  <select value={v.duration} onChange={(e) => v.setDuration(Number(e.target.value))}>
-                    {v.durations.map((d) => <option key={d.min} value={d.min}>{t(d.label)}</option>)}
-                  </select>
-                </label>
-                {v.mine && <RowButton label={t("Meeting details")} value={say("名称、类型", "Name, type")} onClick={() => setDetails(true)} />}
-              </div>
+              <label className="best-length">
+                <span>{say("会议时长", "Meeting length")}</span>
+                <select aria-label={say("会议时长", "Meeting length")} value={v.duration} onChange={(e) => v.setDuration(Number(e.target.value))}>
+                  {v.durations.map((d) => <option key={d.min} value={d.min}>{t(d.label)}</option>)}
+                </select>
+              </label>
               {v.suggestions}
               {v.allTimes}
             </div>
           )}
           {tab === "grid" && <div className="poll-grid">{v.everyone}</div>}
           {tab === "people" && v.people}
+          {(v.mine || (v.canEdit && v.hasTimes)) && (
+            <div className="ios-rows detail-set">
+              {v.canEdit && v.hasTimes && (
+                <RowButton icon="calendar" label={say("我的时间", "My times")} value={say("已填写", "Added")} onClick={() => v.go("times")} />
+              )}
+              {v.mine && <RowButton icon="settings" label={t("Meeting details")} value={say("名称、类型", "Name, type")} onClick={() => setDetails(true)} />}
+            </div>
+          )}
         </div>
       )}
       {details && (

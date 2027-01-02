@@ -21,6 +21,9 @@ import {
 } from "../lib/email";
 import { MEETING_TYPES, type MeetingType } from "../lib/types";
 import { getLang, t, type Lang } from "../lib/i18n";
+import { ask } from "../lib/ask";
+import { isNative } from "../lib/native";
+import { say } from "../lib/social";
 
 type Field = keyof TemplateText;
 const LANGS: { id: Lang; label: string }[] = [
@@ -77,7 +80,18 @@ export default function SettingsTemplates() {
     zh: { ...texts.zh },
   });
 
-  if (editing) return <Editor initial={editing} onSave={save} onCancel={() => setEditing(null)} />;
+  if (editing) {
+    const saved = templates.find((x) => x.id === editing.id);
+    return <Editor key={editing.id} initial={editing} onSave={save} onCancel={() => setEditing(null)}
+      onCopy={isNative && !full && (saved || editing.builtin) ? () => setEditing(copyOf(editing.name, editing)) : undefined}
+      onRemove={isNative && saved ? async () => {
+        if (!(await ask(saved.builtin
+          ? { title: t("Go back to the original text?"), yes: t("Restore"), danger: true }
+          : { title: t("Delete this template?"), yes: t("Delete"), danger: true }))) return;
+        remove(saved.id);
+        setEditing(null);
+      } : undefined} />;
+  }
 
   /** The confirm row that replaces a template's buttons. */
   const confirmRow = (question: string, action: string, onYes: () => void) => (
@@ -91,6 +105,48 @@ export default function SettingsTemplates() {
       </button>
     </div>
   );
+
+  // In the app each template is a row that opens it; copying and deleting are inside.
+  if (isNative) {
+    const rows = (list: { key: string; name: string; note?: string; edited?: string; open: () => void }[]) => list.map((x) => (
+      <button type="button" className="ios-line" key={x.key} onClick={x.open}>
+        <span className="ios-line-label">{x.name}{x.note && <small>{x.note}</small>}</span>
+        {x.edited && <span className="ios-line-value">{x.edited}</span>}
+        <Icon name="chevronRight" size={16} className="ios-line-chevron" />
+      </button>
+    ));
+    return (
+      <>
+        <section className="ios-section">
+          <h2>{t("My templates")}</h2>
+          <div className="ios-rows">
+            {rows(custom.map((x) => ({ key: x.id, name: x.name || t("Untitled template"), note: templateTextFor(x, ui)?.text.subject, open: () => setEditing(x) })))}
+            {!full && (
+              <button type="button" className="ios-line" onClick={() => setEditing({ id: nanoid(10), name: "", en: starterTemplate("en"), zh: starterTemplate("zh") })}>
+                <Icon name="plus" size={20} className="ios-line-icon" />
+                <span className="ios-line-label">{t("New template")}</span>
+              </button>
+            )}
+          </div>
+          <p className="ios-footnote">{say("自己写的邮件类型，确定时间发通知时可以选用。", "Your own kinds of email, offered when you send a confirmed time.")}</p>
+        </section>
+        <section className="ios-section">
+          <h2>{t("Built-in categories")}</h2>
+          <div className="ios-rows">
+            {rows(MEETING_TYPES.map((m) => {
+              const mine = templates.find((x) => x.builtin === m.value);
+              const name = mine?.name || t(m.label);
+              return {
+                key: m.value, name, edited: mine ? t("Edited") : undefined,
+                open: () => setEditing({ id: mine?.id ?? `builtin-${m.value}`, builtin: m.value, name, ...builtinTexts(m.value, mine) }),
+              };
+            }))}
+          </div>
+          <p className="ios-footnote">{t("Edit the English or Chinese version of each template. You can restore the original at any time.")}</p>
+        </section>
+      </>
+    );
+  }
 
   return (
     <div className="settings-stack">
@@ -221,10 +277,15 @@ function Editor({
   initial,
   onSave,
   onCancel,
+  onCopy,
+  onRemove,
 }: {
   initial: EmailTemplate;
   onSave: (t: EmailTemplate) => void;
   onCancel: () => void;
+  /** In the app, where the list has no buttons of its own. */
+  onCopy?: () => void;
+  onRemove?: () => void;
 }) {
   const [tpl, setTpl] = useState(initial);
   const [discard, setDiscard] = useState(false);
@@ -491,6 +552,12 @@ function Editor({
           <p className="hint">{t("In a real email, the times list every person in their own time zone.")}</p>
         </div>
       </div>
+      {(onCopy || onRemove) && (
+        <div className="tpl-more">
+          {onCopy && <button type="button" className="btn" disabled={changed} onClick={onCopy}><Icon name="copy" size={17} /> {t("Duplicate")}</button>}
+          {onRemove && <button type="button" className="btn btn-danger-ghost" onClick={onRemove}>{t(builtin ? "Restore default" : "Delete")}</button>}
+        </div>
+      )}
     </section>
   );
 }

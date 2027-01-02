@@ -10,7 +10,7 @@ import Icon from "../components/Icon";
 import DayBand from "../components/DayBand";
 import { canAddToCalendar, success } from "../lib/native";
 import { addSessionsToCalendar } from "../lib/nativeCalendar";
-import { detectTz, formatRange, formatSlot, tzInfo } from "../lib/slots";
+import { detectTz, formatRange, formatSlot, localRange, tzInfo } from "../lib/slots";
 import {
   type ReplyDraft,
   subscribeParticipants,
@@ -264,7 +264,7 @@ function Participate() {
             <div className="final-eyebrow">{t("The time is set")}</div>
             {displaySessions.map((s) => (
               <div key={s.startMs} className="locked-title">
-                {formatRange(s.startMs, s.endMs, tz)}
+                {(nativeUI.Reply ? localRange : formatRange)(s.startMs, s.endMs, tz)}
               </div>
             ))}
             {participants.length > 1 && (
@@ -275,7 +275,7 @@ function Participate() {
               />
             )}
             <div className="locked-sub">
-              {finalTitle} · {t("in your time zone")}
+              {(!nativeUI.Reply || finalTitle !== meta.title) && `${finalTitle} · `}{t("in your time zone")}
               {meta.dateMode === "weekly" ? ` · ${t("repeats every week")}` : ""}
               {meta.dateMode === "weekly" && meta.repeatEnd ? ` · ${repeatEndLabel(meta.repeatEnd)}` : ""}
             </div>
@@ -310,7 +310,7 @@ function Participate() {
                 rel="noopener noreferrer"
               >
                 <Icon name="calendar" />
-                {finalSessions.length > 1 ? `Google Calendar · ${i + 1}` : t("Add to Google Calendar")}
+                {finalSessions.length > 1 ? `Google Calendar · ${i + 1}` : nativeUI.Reply ? t("Google Calendar") : t("Add to Google Calendar")}
               </a>
             ))}
             {canAddToCalendar && (
@@ -534,7 +534,7 @@ function Participate() {
   if (nativeUI.Reply) return (
     <nativeUI.Reply view={{
       title: meta.title || t("When are you free?"), closed, host: meta.organizerName, hostId: meta.organizerUid,
-      dates: datesLabel, replies: respondedCount, deadline: meta.deadline, deadlinePassed,
+      dates: datesLabel, weekly: meta.dateMode === "weekly", replies: respondedCount, deadline: meta.deadline, deadlinePassed,
       manage: organizerToken ? `/o/${pollId}?k=${organizerToken}` : undefined,
       outcome, decided: finalSessions.length > 0, name: codename.trim(), city: myCity, email: email.trim(),
       nameField, zoneField, emailField, status,

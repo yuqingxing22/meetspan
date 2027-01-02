@@ -358,7 +358,7 @@ html[data-theme="dark"] .ios-app :is(.ios-seg button[aria-pressed="true"], .sett
 [data-type="large"] .poll-row > .poll-badge { margin-left: calc(2.7rem + 12px); }
 [data-type="large"] .poll-badge { max-width: 100%; white-space: normal; text-align: start; }
 [data-type="large"] .poll-text strong { -webkit-line-clamp: 4; }
-[data-type="large"] .ios-notices .poll-text small { white-space: normal; }
+[data-type="large"] .poll-text small { -webkit-line-clamp: 4; }
 [data-type="large"] .ios-line-value { flex: 1 1 100%; max-width: none; text-align: start; }
 [data-type="large"] .ios-line:has(.ios-line-value) { padding-right: 34px; }
 [data-type="large"] .ios-line:has(.ios-line-value) > .ios-line-chevron { position: absolute; right: 12px; top: 50%; }

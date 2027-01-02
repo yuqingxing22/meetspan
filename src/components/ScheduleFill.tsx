@@ -5,6 +5,7 @@ import { applySchedule } from "../lib/schedule";
 import { useMySchedule } from "../lib/useMySchedule";
 import { isFirebaseConfigured } from "../firebase";
 import { t } from "../lib/i18n";
+import { isNative } from "../lib/native";
 
 interface Props {
   /** The poll's slots. */
@@ -36,6 +37,11 @@ export default function ScheduleFill({ slots, selected, maybe, onFill, hideSetup
 
   if (schedule === null || schedule.blocks.length === 0) {
     if (hideSetup) return null;
+    if (isNative) return (
+      <div className="fill-bar">
+        <Link className="btn btn-sm" to="/settings?tab=schedule"><Icon name="calendar" size={17} /> {t("Set up my schedule")}</Link>
+      </div>
+    );
     return (
       <div className="fill-bar">
         <Icon name="calendar" className="icon-brand" />
@@ -53,7 +59,7 @@ export default function ScheduleFill({ slots, selected, maybe, onFill, hideSetup
     <div className="fill-bar">
       <button
         type="button"
-        className="btn btn-sm btn-primary"
+        className={isNative ? "btn btn-sm" : "btn btn-sm btn-primary"}
         onClick={() => {
           const next = applySchedule(slots, schedule);
           setUndo({ prev: new Set(selected), prevMaybe: new Set(maybe), filled: next.size });
@@ -83,7 +89,7 @@ export default function ScheduleFill({ slots, selected, maybe, onFill, hideSetup
             {t("Undo")}
           </button>
         </span>
-      ) : (
+      ) : !isNative && (
         <span className="fill-note">
           {t("Replaces what's marked here with your usual times.")}{" "}
           <Link to="/settings?tab=schedule" className="link-inline">

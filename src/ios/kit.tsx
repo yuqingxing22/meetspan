@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import Dialog from "../components/Dialog";
+import { usePhoneLayout } from "../components/useGridModel";
 import Icon, { type IconName } from "../components/Icon";
 import { setAskHost, type Question } from "../lib/ask";
 import { tick } from "../lib/native";
@@ -237,4 +238,9 @@ export function AskHost() {
       </div>
     </Dialog>
   );
+}
+
+/** How to mark times in the phone's list, said where the save state appears afterwards. The iPad grid explains itself above. */
+export function useTapHint(): string {
+  return usePhoneLayout() ? say("点一次有空，再点一次勉强可以", "Tap for free, twice for if needed") : "";
 }

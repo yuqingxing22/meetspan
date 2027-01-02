@@ -97,7 +97,7 @@ const EN: Item[] = [
     a: [
       "Guests can open invite links in a browser without installing anything. The iPhone and iPad app is being prepared for the App Store and isn’t available to download yet.",
       "In the app, you can use the share sheet and open a new event with “Add to Calendar”. MeetSpan doesn’t read your device’s calendar. Google Calendar import is available on the website. If a web poll doesn’t appear in the app, open its organizer link on that device.",
-      "In the app, tap the plus button at the top of Polls to start a poll, or touch and hold the app icon and choose “New Poll”. Swipe left on a poll you created to share or delete it. Pull down on Polls, Together or Alerts to refresh. Text follows the size you set in iOS. On iPad, the tabs are at the top.",
+      "In the app, tap the plus button at the top of Polls to start a poll, or touch and hold the app icon and choose “New Poll”. Swipe left on a poll you created to share or delete it. Pull down on Polls, Together or Alerts to refresh. When you mark times, finish one day and tap “Same for later days” to use it for every day after it. Text follows the size you set in iOS. On iPad, the tabs are at the top.",
       "To get alerts for invitations, changes and group replies, sign in to the app and go to Me → Notifications. You can turn each type on or off and set quiet hours.",
     ],
   },
@@ -137,7 +137,7 @@ const EN: Item[] = [
   {
     q: "Can I edit the email drafts?",
     a: [
-      "Under Settings → Email templates, edit a built-in template or create your own. Use {meeting} and {times} to insert meeting details. You can restore built-in templates at any time.",
+      "Under Settings → Email templates (Me → Email templates in the app), edit a built-in template or create your own. Use {meeting} and {times} to insert meeting details. You can restore built-in templates at any time.",
       "Choose a template under “Meeting type” or in the email draft. English and Chinese versions are separate, so you can draft an email in either language regardless of the interface language.",
     ],
   },
@@ -240,7 +240,7 @@ const ZH: Item[] = [
     a: [
       "参与者可以直接用浏览器打开邀请链接，无需安装应用。iPhone 和 iPad 版正在准备上架 App Store，暂时还不能下载。",
       "在 App 中可以使用系统分享面板，点“添加到日历”即可打开新建日程页面。几时见不会读取设备日历。从 Google 日历导入忙闲时段请使用网页版。如果 App 里没有显示你在网页上创建的排期，可以在这台设备上打开管理链接。",
-      "在 App 里，点“排期”页右上角的加号新建排期，也可以长按 App 图标选择“新建排期”。在自己创建的排期上向左滑，可以分享或删除。在“排期”“一起”“通知”页下拉即可刷新。文字大小跟随 iOS 设置。iPad 上的标签栏在顶部。",
+      "在 App 里，点“排期”页右上角的加号新建排期，也可以长按 App 图标选择“新建排期”。在自己创建的排期上向左滑，可以分享或删除。在“排期”“一起”“通知”页下拉即可刷新。填写时间时，选好一天后点“后面几天都一样”，就能把这天的选择用到后面每一天。文字大小跟随 iOS 设置。iPad 上的标签栏在顶部。",
       "想收到邀请、改期和小组回复的提醒，请在 App 中登录，前往“我的 → 通知”开启。每类提醒都可以单独开关，也可以设置免打扰时段。",
     ],
   },
@@ -280,7 +280,7 @@ const ZH: Item[] = [
   {
     q: "可以修改邮件草稿吗？",
     a: [
-      "可以。在“设置 → 邮件模板”中编辑内置模板或创建新模板。用 {会议}、{时间} 等占位符自动填入会议详情。内置模板随时可以恢复默认内容。",
+      "可以。在“设置 → 邮件模板”（App 里是“我的 → 邮件模板”）中编辑内置模板或创建新模板。用 {会议}、{时间} 等占位符自动填入会议详情。内置模板随时可以恢复默认内容。",
       "你可以在“会议类型”或邮件草稿中选择模板。中英文版本分别保存，即使用中文界面也能起草英文邮件。",
     ],
   },

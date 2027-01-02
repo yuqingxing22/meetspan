@@ -32,6 +32,7 @@ html.native body { background: var(--bg); }
 .ios-app .ios-page .ms-list.card { padding: 0; }
 .ios-app .ios-page .page-head { margin-bottom: 22px; }
 .ios-app .ios-page .page-sub { line-height: 1.52; margin-top: 9px; color: var(--text-dim); }
+:root:lang(zh) .ios-app .ios-page .page-sub { text-wrap: pretty; }
 .ios-tutorial, .ios-skip, .ios-legal a {
   display: inline-flex;
   align-items: center;

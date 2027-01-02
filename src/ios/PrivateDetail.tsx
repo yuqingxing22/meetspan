@@ -106,12 +106,14 @@ export default function PrivateDetail({ view: v }: { view: PrivateView }) {
         ]} />
       </NavBar>
       <header className="poll-head">
+        <h1 className="page-title">{m.title}</h1>
         <p className="invited-by">
           <Avatar person={{ id: m.owner, name: m.host }} />
-          <span>{v.host ? say("我发起的", "You’re the organizer") : t("{name} invited you", { name: m.host })}</span>
+          <span>{[
+            v.host ? say("我发起的", "You’re the organizer") : t("{name} invited you", { name: m.host }),
+            m.minutes + say(" 分钟", " min"),
+          ].join(" · ")}</span>
         </p>
-        <h1 className="page-title">{m.title}</h1>
-        <p className="page-sub">{m.minutes}{say(" 分钟 · ", " min · ")}{tzInfo(v.zone).city}</p>
         <p className="poll-facts">
           <span className={`status-pill ${v.cancelled ? "muted" : v.confirmed ? "set" : v.closed ? "muted" : "ok"}`}>
             <span className="dot" />
@@ -138,7 +140,7 @@ export default function PrivateDetail({ view: v }: { view: PrivateView }) {
       )}
 
       {!v.ended && !v.confirmed && (choosing || v.host) && <>
-        <h2 className="private-ask">{v.host ? say("点一个时间来确认", "Tap a time to confirm it") : say("哪些时间你可以？", "Which times work for you?")}</h2>
+        <h2 className="private-ask">{v.host ? say("点一个时间来确认", "Tap a time to confirm it") : say("哪些时间你可以？", "Which times work for you?")}<small>{tzInfo(v.zone).city}{say("时间", " time")}</small></h2>
         {v.host ? v.days.map(([date, times]) => (
           <section className="ios-section" key={date}>
             <h2>{date}</h2>

@@ -14,6 +14,7 @@ import { useMySchedule } from "../lib/useMySchedule";
 import { draftKey, queueSave, readDraft, useFlushOnLeave } from "../lib/autosave";
 import { currentUid, isFirebaseConfigured, signInWithGoogle } from "../firebase";
 import { isNative } from "../lib/native";
+import { say } from "../lib/social";
 import { t } from "../lib/i18n";
 import { getPrefs } from "../lib/prefs";
 
@@ -134,7 +135,8 @@ function ScheduleEditor({ embedded, auth }: { embedded: boolean; auth: ReturnTyp
         <div>
           {embedded ? <h2>{t("My schedule")}</h2> : <h1 className="page-title">{t("My schedule")}</h1>}
           <p className="page-sub">
-            {t("Save your usual weekly availability here. Choose “Fill from my schedule” in a poll to reuse it in that poll’s time zone.")}
+            {isNative ? say("每周通常有空的时间，可以一键填进排期。", "Times you’re usually free, ready to fill in when you answer a poll.")
+              : t("Save your usual weekly availability here. Choose “Fill from my schedule” in a poll to reuse it in that poll’s time zone.")}
           </p>
         </div>
         {statusText && (
@@ -174,7 +176,7 @@ function ScheduleEditor({ embedded, auth }: { embedded: boolean; auth: ReturnTyp
 
       <section className="card">
         <div className="schedule-tools">
-          <div className="schedule-tz">
+          <div className={isNative ? "schedule-tz zone-row" : "schedule-tz"}>
             <TimezonePicker
               value={tz}
               onChange={(z) => {

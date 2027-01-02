@@ -256,7 +256,7 @@
 .flow-chips button[aria-pressed="true"] { border-color: var(--brand); background: var(--brand-soft); color: var(--brand-ink); }
 .flow-calendar { padding: 14px 10px 10px; border-radius: 22px; border: 1px solid var(--border-card); background: var(--surface); }
 .flow-calendar .cal { width: 100%; max-width: none; padding: 0; border: 0; background: none; box-shadow: none; }
-.flow-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin: 20px 0; }
+.flow-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin: 20px 0; }
 .flow-week button {
   aspect-ratio: 1;
   min-height: 44px;
@@ -280,10 +280,20 @@
 .flow-fields .field-label { flex: none; margin: 0; font-size: 1rem; font-weight: 500; color: var(--text); }
 .flow-fields .field-tall, .flow-fields .repeat-end { flex-wrap: wrap; }
 .flow-fields .field-tall > :not(label) { flex: 1 1 100%; min-width: 0; margin-bottom: 6px; }
-.flow-fields :is(.date-field-btn, select) { min-height: 44px; border: 0; background-color: var(--surface-3); border-radius: 12px; font-weight: 550; }
+.flow-fields :is(.date-field-btn, select) { min-height: 44px; border: 0; background-color: transparent; font-weight: 600; color: var(--brand-ink); }
+.flow-fields .date-field-btn { width: auto; margin-left: auto; padding-inline: 8px 0; }
+.flow-fields .date-field-btn :is(svg, span) { color: inherit; }
 .flow-fields .repeat-end-row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; flex: 1; min-width: 0; }
-.flow-zone { padding: 8px 16px 10px; }
-.flow-zone > * { margin: 0; }
+/* A time zone as a row: what it is for on the left, the place on the right, the list across both. */
+.zone-row { position: relative; }
+.zone-row div.field.tz-field { display: flex; align-items: center; gap: 12px; min-height: 54px; margin: 0; padding: 0 16px; }
+.zone-row .field-label { flex: none; max-width: 46%; margin: 0; font-size: 1rem; font-weight: 500; color: var(--text); }
+.zone-row .tz-combo { position: static; flex: 1; min-width: 0; }
+.zone-row .tz-value { justify-self: end; padding: 8px 22px 8px 0; font-size: 1rem; font-weight: 600; color: var(--brand-ink); text-align: end; }
+.zone-row .tz-input { min-height: 44px; padding: 0 22px 0 0 !important; border: 0; background: none; box-shadow: none !important; text-align: end; font-size: max(1rem, 16px); font-weight: 600; color: var(--brand-ink); }
+.zone-row .tz-input.tz-input-empty { border: 0; background: none; }
+.zone-row .tz-caret { right: 14px; }
+.zone-row .tz-list { inset-inline: 0; }
 
 .hours { margin-top: 24px; }
 .hours-values { display: flex; align-items: flex-end; justify-content: center; gap: 14px; }
@@ -392,18 +402,19 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 72px;
-  padding: 11px 14px;
+  min-height: 66px;
+  padding: 9px 14px;
   color: var(--text);
   text-decoration: none;
 }
-.poll-date { display: grid; place-content: center; justify-items: center; flex: none; width: 48px; height: 50px; border-radius: 14px; background: var(--brand-soft); color: var(--brand-ink); line-height: 1.1; }
+.poll-date { display: grid; place-content: center; justify-items: center; flex: none; width: 46px; height: 46px; border-radius: 14px; background: var(--brand-soft); color: var(--brand-ink); line-height: 1.1; }
 .poll-date small { font-size: .68rem; font-weight: 600; }
 .poll-date b { font-size: 1.2rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .poll-row[data-done] .poll-date { background: var(--surface-3); color: var(--text-dim); }
 .poll-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .poll-text strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 1.02rem; font-weight: 620; line-height: 1.35; }
-.poll-text small { display: block; margin-top: 2px; font-size: .88rem; line-height: 1.4; color: var(--text-dim); }
+.poll-text small > svg { margin-right: 4px; vertical-align: -1.5px; }
+.poll-text small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 2px; font-size: .88rem; line-height: 1.4; color: var(--text-dim); }
 .poll-badge { flex: none; max-width: 34%; padding: 3px 9px; border-radius: 12px; font-size: .8rem; font-weight: 620; line-height: 1.5; text-align: center; background: var(--surface-3); color: var(--text-dim); }
 .poll-badge[data-tone="new"] { background: var(--brand); color: var(--on-brand); }
 .poll-badge[data-tone="set"] { background: var(--good-soft); color: var(--good); }
@@ -411,28 +422,48 @@
 .poll-set { position: relative; display: grid; gap: 4px; padding: 18px; border-radius: 24px; background: var(--brand-soft); color: var(--ink); }
 .poll-set > a:first-child { display: grid; gap: 4px; color: inherit; text-decoration: none; }
 .poll-set small { font-size: .88rem; font-weight: 620; color: var(--brand-ink); }
-.poll-set strong { font-size: 1.24rem; font-weight: 700; line-height: 1.35; letter-spacing: -.01em; }
+.poll-set strong { font-size: 1.16rem; font-weight: 700; line-height: 1.35; letter-spacing: -.01em; }
 .poll-set > a:first-child > span { color: var(--text-body); }
-.poll-set .btn { width: 100%; margin-top: 12px; border: 0; background: var(--surface); color: var(--brand-ink); font-weight: 620; }
-.poll-set > a:not(:first-child):not(.btn) { display: flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 600; color: var(--brand-ink); text-decoration: none; }
+.ios-app .poll-set .btn { width: 100%; margin-top: 10px; border: 0; background: var(--surface); color: var(--brand-ink); font-weight: 620; }
 
 /* ---------- One poll ---------- */
-.poll-head { margin-bottom: 18px; }
-.poll-head .invited-by { margin: 0 0 8px; }
-.poll-head .invited-by .ms-avatar { width: 26px; height: 26px; font-size: 12px; }
-.poll-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 12px 0 0; font-size: .92rem; }
+.poll-head { margin-bottom: 14px; }
+.poll-head .page-sub { margin-top: 3px; }
+.poll-head .invited-by { align-items: center; gap: 8px; margin: 6px 0 0; font-size: .94rem; color: var(--text-dim); }
+.poll-head .invited-by .ms-avatar { width: 24px; height: 24px; font-size: 12px; }
+.poll-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 8px 0 0; font-size: .92rem; color: var(--text-dim); }
+/* Who is answering, in one line that opens the details. */
+.who-line { display: flex; align-items: center; gap: 7px; max-width: 100%; min-height: 44px; margin: -10px 0 -4px; padding: 0; border: 0; background: none; color: var(--brand-ink); font: inherit; font-size: .94rem; font-weight: 600; text-align: start; }
+.who-line > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.who-line svg { flex: none; }
+.who-line:active { opacity: .55; }
+.final-card + .who-line { margin-top: 4px; }
+.reply-app > .ios-seg { margin: 6px 0 10px; }
+.set-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.4em, 1fr)); gap: 10px; margin-top: 10px; }
+.ios-app .poll-set .set-actions .btn { margin: 0; padding-inline: 10px; }
+.detail-more > .ios-seg { margin: 14px 0 10px; }
+.detail-set { margin-top: 20px; }
+.best-length { display: flex; align-items: center; gap: 4px; min-height: 44px; margin: -6px 0 2px; padding-left: 16px; font-size: .94rem; color: var(--text-dim); }
+.best-length span { flex: none; }
+.best-length select { width: auto; field-sizing: content; min-height: 44px; padding: 0 24px 0 6px; border: 0; background-color: transparent; background-position: right 2px center; color: var(--brand-ink); font: inherit; font-size: max(1rem, 16px); font-weight: 600; }
+.fresh-note .fresh-badge { display: none; }
+.poll-app .fresh-note { padding: 6px 8px 6px 16px; margin-bottom: 12px; }
 .poll-set + .ios-rows, .poll-app > .notice + .ios-rows { margin-top: 14px; }
 .poll-wait { display: grid; justify-items: center; gap: 6px; padding: 30px 12px; text-align: center; }
 .poll-wait img { width: min(210px, 56vw); height: auto; }
 .poll-wait h2 { margin: 12px 0 0; font-size: 1.3rem; }
 .poll-wait p { margin: 0 0 16px; max-width: 22em; line-height: 1.6; color: var(--text-dim); text-wrap: balance; }
 .poll-wait .btn { min-width: 220px; min-height: 50px; }
-.poll-best .options { margin-top: 16px; }
+.poll-best .options { margin-top: 0; }
 .poll-app .people-card { padding: 4px 16px; }
 .poll-app .people-card .results-head { padding-top: 12px; }
-.times-app .page-sub { margin-bottom: 16px; }
 .poll-app .no-times { margin: 16px 0 0; padding: 14px 16px; min-height: 54px; border: 1px solid var(--border-card); border-radius: 18px; background: var(--surface); }
-.poll-app .fill-box { margin-bottom: 14px; }
+/* Filling in from elsewhere: one row of buttons, a line under it once used. */
+.poll-app .fill-box { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 4px; border: 0; background: none; }
+.poll-app .fill-box:empty { display: none; }
+.poll-app .fill-box > .fill-bar { display: contents; }
+.poll-app .fill-box .fill-note { order: 2; flex: 1 1 100%; padding: 0 4px; font-size: .9rem; line-height: 1.5; }
+.poll-app .fill-box .link-btn { min-height: 32px; }
 .who-form { display: grid; gap: 16px; padding-bottom: 8px; }
 .who-form .inline-field { display: grid; gap: 6px; width: 100%; max-width: none; }
 .who-form .inline-field input { width: 100%; min-height: 48px; font-size: max(1rem, 16px); }
@@ -456,31 +487,38 @@
   position: sticky;
   z-index: 20;
   top: calc(52px + var(--safe-top));
-  gap: 8px;
+  gap: 6px;
   margin-inline: calc(-1 * var(--ios-gutter));
-  padding: 8px var(--ios-gutter);
+  padding: 6px var(--ios-gutter);
   scroll-padding-inline: var(--ios-gutter);
   scrollbar-width: none;
   background: color-mix(in srgb, var(--bg) 94%, transparent);
 }
-.ios-app .day-tab { flex: 1 0 68px; height: 58px; border-radius: 16px; }
+.ios-app .day-tab { flex: 1 0 3.65rem; height: auto; min-height: 52px; border-radius: 16px; }
+.ios-app .day-tabs[data-week] { gap: 4px; }
+.ios-app .day-tabs[data-week] .day-tab { flex-basis: 2.58rem; min-height: 46px; white-space: nowrap; }
+.ios-app .day-tabs[data-week] .day-tab-dow { font-size: .92rem; font-weight: 600; letter-spacing: 0; text-transform: none; opacity: 1; }
 .ios-app .day-tab.on { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
 .ios-app .day-tab.on .day-tab-dot { background: var(--on-brand); }
-.ios-app .day-quick { gap: 8px; margin: 6px 0 12px; }
-.ios-app .day-quick .chip { min-height: 44px; padding-inline: 16px; border-radius: 22px; font-size: .92rem; }
-.ios-app .daylist-head { padding: 0 4px; font-size: .88rem; line-height: 1.5; }
-.slot-part { margin-top: 12px; }
-.slot-part header { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 4px 0 16px; }
+.ios-app .daylist { scroll-margin-top: calc(56px + var(--safe-top)); }
+.ios-app .board:has(> .daylist) { gap: 0; }
+.ios-app .board:has(> .daylist) > .board-toolbar { display: none; }
+.day-next { display: grid; grid-template-columns: repeat(auto-fit, minmax(9em, 1fr)); gap: 10px; margin-top: 14px; }
+.day-next .btn { min-height: 50px; padding-inline: 10px; }
+.ios-app .slot-part .slot-count { display: inline-flex; align-items: center; gap: 4px; width: auto; font-size: .88rem; }
+.slot-part { margin-top: 8px; }
+.slot-part:first-child { margin-top: 0; }
+.slot-part header { display: flex; align-items: center; min-height: 44px; padding: 0 4px 0 16px; }
+.slot-part h3 { flex: 1; }
 .slot-part h3 { margin: 0; font-size: .95rem; font-weight: 620; color: var(--text-dim); }
 .slot-part header button { min-width: 64px; min-height: 44px; border: 0; background: none; color: var(--brand-ink); font: inherit; font-size: .95rem; font-weight: 600; }
 .slot-part > div { overflow: hidden; border: 1px solid var(--border-card); border-radius: 18px; background: var(--surface); }
-.ios-app .slot-part .slot-row { min-height: 48px; padding: 0 16px; border: 0; border-radius: 0; background: none; transform: none; }
+.ios-app .slot-part .slot-row { min-height: 46px; padding: 0 16px; border: 0; border-radius: 0; background: none; transform: none; }
 .ios-app .slot-part .slot-row + .slot-row { box-shadow: inset 0 .5px 0 var(--border); }
 .ios-app .slot-part .slot-row.on { background: var(--brand-soft); }
 .ios-app .slot-part .slot-row.on .slot-time { color: var(--brand-ink); font-weight: 620; }
 .ios-app .slot-part .slot-check { width: 24px; height: 24px; border-radius: 50%; }
 .ios-app .slot-part .slot-time { font-size: 1rem; }
-.ios-app .daylist > .btn-block { margin-top: 16px; min-height: 50px; border-radius: 15px; }
 
 /* ---------- Everyone's times ---------- */
 .ios-app { --cellh: 32px; }
@@ -491,7 +529,7 @@
 .ios-app .chip.time-chip { padding-inline: 14px; border-radius: 14px; }
 .ios-app .req-toggle { min-width: 76px; min-height: 44px; border-radius: 22px; }
 .ios-app .fresh-note .icon-btn { width: 44px; height: 44px; margin: -8px -10px -8px 0; }
-.ios-app .option-card { padding: 18px; border-radius: 22px; }
+.ios-app .option-card { padding: 16px 18px 18px; }
 .ios-app .option-card > .bar { display: none; }
 .ios-app .option-title { font-size: 1.06rem; margin-top: 8px; }
 .ios-app .option-card .btn-block { min-height: 50px; margin-top: 14px; }
@@ -501,13 +539,15 @@
 .ios-app .final-card { display: block; padding: 18px; border-radius: 24px; background: var(--brand-soft); color: var(--ink); }
 .ios-app .final-card .locked-icon { display: none; }
 .ios-app .final-card .final-eyebrow { color: var(--brand-ink); font-size: .88rem; letter-spacing: 0; text-transform: none; }
-.ios-app .final-card .locked-title { margin-top: 2px; font-size: 1.24rem; line-height: 1.35; color: var(--ink); }
+.ios-app .final-card .locked-title { margin-top: 2px; font-size: 1.16rem; line-height: 1.35; color: var(--ink); }
 .ios-app .final-card .locked-sub { color: var(--text-dim); font-size: .9rem; }
 .ios-app .final-card .dayband { max-width: none; }
 .ios-app .final-card .dayband-dot { border-color: var(--surface); }
 .ios-app .final-card .join-link { background: var(--surface); border: 0; color: var(--ink); }
 .ios-app .final-card .join-text span { color: var(--text-dim); }
-.ios-app .final-card .final-actions { display: grid; gap: 10px; margin-top: 14px; }
+.ios-app .final-card .final-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.4em, 1fr)); gap: 10px; margin-top: 12px; }
+.ios-app .final-card .final-actions .btn { padding-inline: 8px; font-size: .96rem; }
+.ios-app .final-card .final-actions button { order: -1; }
 .ios-app .final-card .btn { width: 100%; background: var(--surface); border: 0; color: var(--brand-ink); font-weight: 620; }
 .ios-app .final-card + .ios-rows { margin-top: 14px; }
 
@@ -558,7 +598,9 @@
 .bar-pair .btn { min-height: 50px; border-radius: 15px; }
 
 /* ---------- Invite-only poll ---------- */
-.private-ask { margin: 26px 2px 0; font-size: 1.12rem; letter-spacing: -.01em; }
+.private-ask { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; margin: 22px 2px 0; font-size: 1.12rem; letter-spacing: -.01em; }
+.private-ask small { font-size: .88rem; font-weight: 400; letter-spacing: 0; color: var(--text-dim); }
+.private-ask + .private-day { margin-top: 12px; }
 .private-ask + .ios-section { margin-top: 14px; }
 .private-time { display: flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
 .private-day { margin-top: 18px; }
@@ -574,7 +616,6 @@
 .ios-line:disabled { opacity: 1; color: var(--text); }
 
 /* ---------- Details ---------- */
-.ios-notices .poll-text small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ios-thread .group-message:not([data-self="true"]) > div { border: 1px solid var(--border-card); background: var(--surface); }
 .room-compose input { width: 100%; padding: 0 14px; border: 1px solid var(--border-input); background: var(--surface); color: var(--text); }
 .ios-bar-note button { min-width: 44px; }
@@ -583,9 +624,6 @@
 .ios-app .ios-detail .chip { min-height: 44px; padding-inline: 15px; border-radius: 22px; font-size: .92rem; }
 .ios-app .ios-detail[data-panel="schedule"] .btn-link, .ios-app .ios-detail[data-panel="schedule"] .range-toggle { min-height: 44px; }
 
-/* Actions inside a settings card read as rows, not as a cluster of buttons. */
-.ios-detail .account-card .account-actions { display: grid; gap: 0; margin: 14px 0 0; }
-.ios-detail .account-card .account-actions .btn { justify-content: flex-start; width: 100%; min-height: 52px; padding: 0; border: 0; border-top: .5px solid var(--border); border-radius: 0; background: none; font-size: 1rem; font-weight: 550; }
 
 /* ---------- Large text, wide screens ---------- */
 .ios-bar-note > span { background: none; }
@@ -600,3 +638,55 @@
 .ios-app .seg button { min-height: 44px; }
 .private-time { flex-wrap: wrap; }
 .private-time .poll-badge { max-width: none; }
+
+/* ---------- Settings as rows ---------- */
+.ios-detail > .ios-section:first-of-type { margin-top: 0; }
+.ios-detail > .ios-section:first-of-type:has(> h2) { margin-top: 20px; }
+.account-card > .ios-section > h2 { margin: 0 16px 8px; padding: 0; }
+.ios-me.ios-detail > .page-title { margin-bottom: 14px !important; }
+.ios-rows > * + :is(.ms-toggle, .zone-row, .flow-row), .ios-rows > :is(.ms-toggle, .zone-row, .flow-row) + .ios-line {
+  background: linear-gradient(var(--border), var(--border)) 16px 0 / calc(100% - 32px) .5px no-repeat;
+}
+.ios-rows > .flow-row { box-shadow: none; }
+.ios-rows > .ms-toggle { min-height: 54px; margin: 0; padding: 6px 16px; border: 0; font-size: 1rem; font-weight: 500; }
+.ios-rows > .link-field { padding: 6px 16px 12px; }
+.ios-rows .link-input { min-height: 44px; padding: 0; border: 0; background: none; box-shadow: none; }
+.color-row > span:last-child { display: flex; gap: 0; margin-right: -6px; }
+.color-row .swatch-btn { width: 44px; height: 44px; padding: 0; justify-content: center; border: 0; background: none; box-shadow: none; }
+.color-row .swatch-dot { display: grid; place-items: center; width: 28px; height: 28px; color: #fff; }
+[data-type="large"] .zone-row div.field.tz-field { flex-wrap: wrap; gap: 0; padding-block: 8px; }
+[data-type="large"] .zone-row .field-label { flex-basis: 100%; max-width: none; }
+[data-type="large"] .zone-row .tz-combo { position: relative; flex-basis: 100%; }
+[data-type="large"] .zone-row .tz-value { justify-self: start; padding-right: 30px; text-align: start; }
+[data-type="large"] .color-row > span:last-child { margin-left: -6px; }
+
+/* The account: who it is, the profile, then leaving. */
+.ios-app .ios-detail .account-card:not(:has(.signin-buttons)) { padding: 0; background: none; }
+.account-card:not(:has(.signin-buttons)) > h2 { display: none; }
+.ios-detail .account-who { margin: 0; padding: 14px 16px; border-radius: var(--group); background: var(--surface); }
+.ios-detail .account-card .account-actions { display: grid; gap: 0; margin: 26px 0 0; border-radius: var(--group); background: var(--surface); }
+.ios-app .ios-detail .account-card .account-actions .btn { justify-content: flex-start; width: 100%; min-height: 54px; padding: 0 16px; border: 0; border-radius: var(--group); background: none; font-size: 1rem; font-weight: 500; }
+.ios-app .ios-detail .account-card .account-actions .btn + .btn { border-radius: 0 0 var(--group) var(--group); box-shadow: inset 0 .5px 0 var(--border); }
+.ios-detail .account-note { margin: 8px 16px 0; font-size: .88rem; line-height: 1.5; }
+
+/* Usual times: the week starts as high on the screen as it can. */
+.ios-detail[data-panel="schedule"] { position: relative; }
+.ios-detail[data-panel="schedule"] .settings-section-head { margin: 0 0 12px; }
+.ios-detail[data-panel="schedule"] .settings-section-head .page-sub { margin: 0; }
+.ios-detail[data-panel="schedule"] .save-pill { position: absolute; top: 56px; right: 0; }
+.ios-detail[data-panel="schedule"] .card { display: flex; flex-direction: column; }
+.ios-detail[data-panel="schedule"] .schedule-tools { display: block; margin: 0; }
+.ios-detail[data-panel="schedule"] .schedule-tz { position: relative; max-width: none; border-radius: var(--group); background: var(--surface); }
+.ios-detail[data-panel="schedule"] .schedule-presets { margin: 10px 0 2px; }
+.ios-detail[data-panel="schedule"] .schedule-presets .field-label { display: none; }
+.ios-detail[data-panel="schedule"] .schedule-presets .chips { flex-wrap: nowrap; margin-inline: calc(-1 * var(--ios-gutter)); padding-inline: var(--ios-gutter); overflow-x: auto; scrollbar-width: none; }
+.ios-detail[data-panel="schedule"] .schedule-presets .chip { flex: none; border-color: transparent; }
+.ios-detail[data-panel="schedule"] .schedule-import { display: none; }
+.ios-detail[data-panel="schedule"] .schedule-grid-head { order: 1; margin: 6px 0 0; justify-content: center; }
+.ios-detail[data-panel="schedule"] .schedule-grid-head .board-hint { display: none; }
+.ios-detail[data-panel="schedule"] .schedule-note { order: 2; margin: 8px 16px 0; }
+.ios-detail[data-panel="schedule"] .schedule-note svg { display: none; }
+.ios-app .ios-detail[data-panel="schedule"] .grid-wrap { margin-top: 10px; padding: 12px 10px 14px 4px; border-radius: var(--group); }
+
+/* Email templates */
+.tpl-more { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; margin-top: 18px; }
