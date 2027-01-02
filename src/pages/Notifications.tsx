@@ -9,9 +9,10 @@ import { nativeUI } from "../lib/nativeUI";
 export default function Notifications() {
   const { data, uid } = useSocial();
   const groups = data?.groups?.filter(g => g.status === "invited" || g.unread > 0) || [];
+  if (nativeUI.Notices) return <Gate title={say("通知", "Notifications")} icon="bell"><nativeUI.Notices /></Gate>;
   return (
     <Gate title={say("通知", "Notifications")} icon="bell">
-      {!nativeUI.Notices && groups.length > 0 && (
+      {groups.length > 0 && (
         <div className="card ms-list">
           {groups.map((g) => (
             <Link className="ms-item" key={g.id} to={"/contacts?group=" + g.id}>

@@ -29,7 +29,7 @@ html.native body { overscroll-behavior-y: auto; }
 
 /* Labels don't get selected by a long press, and links don't open a browser preview. */
 .ios-app { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-.ios-app :is(input, textarea, .group-message p, .ms-code, [data-screen="faq"] .content-card, .legal),
+.ios-app :is(input, textarea, .room-say, .ms-code, [data-screen="faq"] .content-card, .legal),
 .ios-page:is([data-screen="privacy"], [data-screen="terms"], [data-screen="faq"], [data-screen="support"], [data-screen="about"]) {
   -webkit-user-select: text;
   user-select: text;
@@ -341,7 +341,6 @@ html[data-theme="dark"] .ios-app :is(.ios-seg button[aria-pressed="true"], .sett
 /* What people read grows; the frame around it (bars, badges, portraits) needn't. */
 .ios-app .ms-avatar { font-size: min(1.05rem, 19px); }
 .ios-app .ms-identity > span, .ios-app .account-avatar { font-size: min(1.12rem, 20px); line-height: 1; }
-.ios-app .group-message .ms-avatar { font-size: min(.88rem, 15px); }
 .ios-app .ms-group-avatar .ms-avatar, .ios-app .invited-by .ms-avatar { font-size: min(.78rem, 13px); }
 .ios-app .ms-group-avatar[data-count="1"] .ms-avatar, .ios-app .flow-face .ms-avatar { font-size: min(1.1rem, 20px); }
 .ios-app .hours-scale { font-size: min(.78rem, 14px); }

@@ -37,6 +37,7 @@ import "./screens.css";
 import "./system.css";
 import "./sheets.css";
 import "./people.css";
+import "./feed.css";
 import "./motion.css";
 import "./tap.css";
 
@@ -46,6 +47,7 @@ Object.assign(nativeUI, {
   Home: PollsHome, Create: CreateFlow, Created: CreatedScreen, Poll: PollDetail, Result: Best, Times: AllTimes, Reply: ReplyFlow, Private: PrivateDetail, Saved, Opening, Tell, Thumb, turnDay, swipeDays, Room, Notices, People, Scene, Zone: ZoneField, NavBar, BottomBar, TabTitle, sheet,
 } satisfies typeof nativeUI);
 
+const helpPages = /^\/(faq|support|about|privacy|terms)$/;
 const roots = ["/", "/contacts", "/notifications", "/settings"];
 const welcomeKey = "meetspan.welcome.v1";
 
@@ -110,7 +112,7 @@ function TabBar({ unread }: { unread: number }) {
   const { data } = useSocial();
   const { pathname, search } = useLocation();
   // A screen opened from a tab still belongs to it.
-  const owner = useRef("/");
+  const owner = useRef(helpPages.test(pathname) ? "/settings" : "/");
   if (isRoot(pathname)) owner.current = pathname;
   // Tapping the tab you are on goes back to the top of its list.
   function choose(e: React.MouseEvent, to: string) {

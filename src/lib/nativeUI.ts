@@ -5,7 +5,6 @@ import type { TimesView } from "../ios/AllTimes";
 import type { CreateForm } from "../ios/CreateFlow";
 import type { CreatedView } from "../ios/CreatedScreen";
 import type { BottomBar, NavBar, TabTitle } from "../ios/kit";
-import type { NoticesView } from "../ios/Notices";
 import type People from "../ios/People";
 import type { PollView } from "../ios/PollDetail";
 import type { PrivateView } from "../ios/PrivateDetail";
@@ -42,7 +41,7 @@ export const nativeUI: {
   Room?: ComponentType<{ view: RoomView }>;
   /** Used in place of the email draft. */
   Tell?: typeof Tell;
-  Notices?: ComponentType<{ view: NoticesView }>;
+  Notices?: ComponentType;
   /** The sheets and empty lists of "Together". */
   People?: typeof People;
   Scene?: typeof Scene;

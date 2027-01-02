@@ -232,10 +232,10 @@ export function RowButton({ icon, label, value, onClick, danger, chevron = true 
 }
 
 /** The day a poll starts or a meeting is on, at the head of its row. */
-export function DateTile({ at, zone, isNew }: { at: number; zone?: string; isNew?: boolean }) {
+export function DateTile({ at, zone }: { at: number; zone?: string }) {
   const day = DateTime.fromMillis(at, { zone: zone ?? (getPrefs().tz || detectTz()) });
   return (
-    <span className="poll-date" aria-hidden="true" data-new={isNew || undefined}>
+    <span className="poll-date" aria-hidden="true">
       <small>{day.toFormat(getLang() === "zh" ? "M月" : "LLL")}</small><b>{day.toFormat("d")}</b>
     </span>
   );

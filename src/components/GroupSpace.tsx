@@ -617,7 +617,8 @@ export function GroupRoom({ id, name }: { id: string; name: string }) {
   );
   if (nativeUI.Room) return (
     <nativeUI.Room view={{
-      id, name: group?.name ?? name, group, messages: conversation, problem: !sheet && problem, loading: !group && !error,
+      id, uid, name: group?.name ?? name, group, cards: data?.cards ?? [], problem: !sheet && problem,
+      older: hasEarlier && (group?.messages.length ?? 0) >= 100 ? () => void older() : undefined, loading: !group && !error,
       polls: choices, target, setTarget: (v) => choose(() => setMeeting(v)),
       replies: replies.map((r) => ({ id: r, label: groupReplyLabel(r) })), reply, setReply: (r) => choose(() => setReply(r)),
       link, setLink: (v) => choose(() => setLink(v)), send, busy, openSettings: () => setSettings(true), followLatest, dialogs,

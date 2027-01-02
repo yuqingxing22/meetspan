@@ -4,11 +4,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import DeletePollModal from "../components/DeletePollModal";
 import { ask, setAskHost } from "../lib/ask";
 import { withLang } from "../lib/i18n";
-import type { Card, PrivateMeeting } from "../lib/socialTypes";
+import type { PrivateMeeting } from "../lib/socialTypes";
 import { computeSchedule } from "../lib/overlap";
 import type { Participant, PollMeta } from "../lib/types";
 import Best from "./Best";
-import Notices from "./Notices";
 import PrivateDetail, { type PrivateView } from "./PrivateDetail";
 import Saved from "./Saved";
 import Tell from "./Tell";
@@ -67,18 +66,6 @@ describe("invite-only polls in the app", () => {
     const out = html(<PrivateDetail view={view({ cancelled: true, ended: true, closed: true })} />);
     expect(out).toContain("已取消");
     expect(out).not.toContain("哪些时间你可以");
-  });
-});
-
-describe("notifications in the app", () => {
-  const show = (card: Partial<Card>) => html(<Notices view={{ filters: ["待处理", "全部"], filter: 0, setFilter: nothing, cards: [{ ...meeting, ...card }] }} />);
-  it("asks for an answer while one is missing", () => {
-    expect(show({})).toContain("待回复");
-    expect(show({ state: "confirmed", start: at })).toContain("待确认");
-    expect(show({ state: "confirmed", status: "ack", start: at })).toContain("已确认");
-  });
-  it("says so when there is nothing to do", () => {
-    expect(html(<Notices view={{ filters: ["待处理"], filter: 0, setFilter: nothing, cards: [] }} />)).toContain("都处理好了");
   });
 });
 

@@ -1,19 +1,29 @@
-import { useEffect, type MutableRefObject, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, type MutableRefObject, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import Icon from "../components/Icon";
+import { DateTime } from "luxon";
+import { Avatar } from "../components/Avatar";
+import Icon, { type IconName } from "../components/Icon";
+import { t } from "../lib/i18n";
+import { meetingService } from "../lib/meetingLink";
 import { tick } from "../lib/native";
+import { usePrefs } from "../lib/prefs";
+import { detectTz, localRange } from "../lib/slots";
 import { say } from "../lib/social";
-import type { GroupDetail, GroupReply } from "../lib/socialTypes";
-import { BottomBar, NavBar } from "./kit";
+import type { Card, GroupDetail, GroupMessage, GroupReply } from "../lib/socialTypes";
+import { BottomBar, DateTile, NavBar } from "./kit";
 import { place } from "./system";
+import { talk, type Turn } from "./talk";
 
 /** What the group page hands over: its state and actions. */
 export interface RoomView {
   id: string;
+  uid: string;
   name: string;
   group?: GroupDetail;
-  /** The conversation, already laid out. */
-  messages: ReactNode;
+  /** The invite-only polls this account can open. */
+  cards: Card[];
+  /** Loads what came before, when there is more. */
+  older?: () => void;
   problem: ReactNode;
   loading: boolean;
   /** Polls a reply can be about, oldest first. */
@@ -34,17 +44,101 @@ export interface RoomView {
 }
 
 const end = () => document.documentElement.scrollHeight;
+const SIGNS: Partial<Record<GroupMessage["reply"], IconName>> = { ack: "check", works: "check", reschedule: "repeat", more: "clock" };
+
+/** A poll in the conversation: how far it has come, and the one thing to do about it. */
+export function PollCard({ id, title, card: c, zone, now = Date.now() }: { id: string; title: string; card?: Card; zone: string; now?: number }) {
+  if (!c) return (
+    <Link className="room-poll" to={"/private/" + id} onClick={tick}>
+      <span className="room-poll-head"><span className="poll-date" data-icon><Icon name="calendar" size={22} /></span><span><strong>{title}</strong></span></span>
+      <span className="room-poll-go">{say("查看投票", "View poll")}</span>
+    </Link>
+  );
+  const day = (ms: number) => DateTime.fromMillis(ms, { zone }).toFormat("LLL d");
+  const set = c.state === "confirmed";
+  const ended = set ? c.start + c.minutes * 60000 <= now : c.last <= now || (!!c.deadline && c.deadline <= now);
+  const host = c.status === "host";
+  const all = c.total > 0 && c.available === c.total;
+  const [go, main] = c.state === "cancelled" || c.status === "declined" ? [say("查看投票", "View poll"), false]
+    : set ? !ended && !host && c.status !== "ack" ? [say("查看并确认", "View and confirm"), true] : [say("查看详情", "View details"), false]
+    : host ? all && c.last > now ? [say("定时间", "Set the time"), true] : [c.available ? say("查看回复", "View replies") : say("查看投票", "View poll"), false]
+    : ended ? [say("查看投票", "View poll"), false]
+    : c.status === "waiting" ? [say("选时间", "Choose times"), true] : [say("修改我的时间", "Change my times"), false];
+  return (
+    <Link className="room-poll" to={"/private/" + id} data-state={c.state} onClick={tick}>
+      <span className="room-poll-head">
+        <DateTile at={set ? c.start : c.first} zone={zone} />
+        <span>
+          <strong>{c.title}</strong>
+          <small>{set ? localRange(c.start, c.start + c.minutes * 60000, zone)
+            : (day(c.first) === day(c.last) ? day(c.first) : day(c.first) + " – " + day(c.last)) + " · " + c.minutes + say(" 分钟", " min")}</small>
+        </span>
+      </span>
+      {c.state === "cancelled" ? <span className="room-poll-state">{say("已取消", "Cancelled")}</span>
+        : set ? <span className="room-poll-state" data-set><Icon name="check" size={15} strokeWidth={2.6} />{ended ? say("已结束", "Ended") : say("时间定了", "Time set")}</span>
+        : <span className="room-poll-state">
+            <span className="room-poll-bar" aria-hidden="true"><i style={{ width: (c.total ? c.available / c.total : 0) * 100 + "%" }} /></span>
+            {all ? say("都选好了", "Everyone chose") : say(`${c.available}/${c.total} 人已选`, `${c.available} of ${c.total} chose`)}
+          </span>}
+      <span className="room-poll-go" data-main={main || undefined}>{go}</span>
+    </Link>
+  );
+}
+
+function Said({ turn, since, label }: { turn: Turn & { kind: "said" }; /** Messages after this one arrive while the screen is open. */ since: number; label: (reply: GroupMessage["reply"]) => string }) {
+  return (
+    <article className="room-said" data-self={turn.own || undefined}>
+      {!turn.own && <Avatar person={{ id: turn.sender, name: turn.name }} />}
+      <div>
+        {turn.own ? <span className="sr-only">{say("我", "You")}</span> : <small>{turn.name}</small>}
+        {turn.about && <Link className="room-about" to={"/private/" + turn.about.id} onClick={tick}>{turn.about.title}</Link>}
+        {turn.items.map((m) => m.link ? (
+          <a key={m.id} className="room-say room-link" data-new={m.id > since || undefined} href={m.link} target="_blank" rel="noopener noreferrer">
+            <span><Icon name="video" size={19} /></span>
+            <b>{t(meetingService(m.link))}<small>{say("加入会议", "Join meeting")}</small></b>
+          </a>
+        ) : (
+          <p key={m.id} className="room-say" data-reply={m.reply} data-new={m.id > since || undefined}>{SIGNS[m.reply] && <Icon name={SIGNS[m.reply]!} size={16} strokeWidth={2.4} />}{label(m.reply)}</p>
+        ))}
+      </div>
+    </article>
+  );
+}
 
 /** A group in the app: one conversation, with the fixed replies always at hand. */
 export default function Room({ view: v }: { view: RoomView }) {
   const { group, followLatest } = v;
+  const zone = usePrefs().tz || detectTz();
   const count = group?.messages.length ?? 0;
+  const latest = group?.messages[count - 1]?.id ?? 0;
+  // What is there when the screen opens is simply there; what comes later arrives.
+  const opened = useRef(0);
+  if (!opened.current) opened.current = latest;
   useEffect(() => {
-    if (!count) return;
-    // The reply bar takes its place a frame later and lengthens the page.
+    if (!latest) return;
     const frame = requestAnimationFrame(() => followLatest.current && place(Infinity));
     return () => cancelAnimationFrame(frame);
-  }, [count, v.reply, followLatest]);
+  }, [latest, followLatest]);
+  // The page ends just above the reply bar, whatever it holds and however large the text is.
+  const watch = useRef<ResizeObserver>();
+  const bar = useCallback((el: HTMLElement | null) => {
+    watch.current?.disconnect();
+    const box = el?.closest<HTMLElement>(".ios-bar");
+    if (!box || typeof ResizeObserver === "undefined") return;
+    watch.current = new ResizeObserver(() => {
+      const follow = followLatest.current;
+      document.documentElement.style.setProperty("--room-bar", box.offsetHeight + "px");
+      if (follow) place(Infinity);
+    });
+    watch.current.observe(box);
+  }, [followLatest]);
+  // Earlier messages go in above: what was being read stays where it is.
+  const oldest = group?.messages[0]?.id;
+  const below = useRef<number>();
+  useLayoutEffect(() => {
+    if (below.current !== undefined) place(end() - below.current);
+    below.current = undefined;
+  }, [oldest]);
   useEffect(() => {
     const look = () => {
       followLatest.current = end() - window.scrollY - window.innerHeight < 64;
@@ -52,10 +146,14 @@ export default function Room({ view: v }: { view: RoomView }) {
     window.addEventListener("scroll", look, { passive: true });
     return () => window.removeEventListener("scroll", look);
   }, [followLatest]);
+  const label = (reply: GroupMessage["reply"]) => v.replies.find((r) => r.id === reply)?.label ?? "";
 
   return (
     <div className="ios-room">
-      <NavBar title={v.name} back="/contacts" stacked pinned>
+      <NavBar
+        title={<>{v.name}{group && <small className="room-count">{group.members.length}{group.members.length === 1 ? say(" 人", " member") : say(" 人", " members")}{group.muted ? say(" · 已静音", " · Muted") : ""}</small>}</>}
+        back="/contacts" stacked pinned
+      >
         {group && <>
           <Link className="bar-btn" to={"/new?group=" + v.id} aria-label={say("一起约时间", "Plan together")} onClick={tick}><Icon name="plus" size={22} /></Link>
           <button type="button" className="bar-btn" aria-label={say("成员与设置", "Members & settings")} onClick={() => { tick(); v.openSettings(); }}><Icon name="users" size={21} /></button>
@@ -72,10 +170,25 @@ export default function Room({ view: v }: { view: RoomView }) {
           <Link className="btn btn-primary" to={"/new?group=" + v.id}>{say("一起约时间", "Plan together")}</Link>
         </section>
       )}
-      {count > 0 && <section className="ms-stack ios-thread" aria-label={say("小组对话", "Group conversation")}>{v.messages}</section>}
+      {group && count > 0 && (
+        <section className="room-talk" aria-label={say("小组对话", "Group conversation")}>
+          {v.older && <button type="button" className="room-older" disabled={v.busy} onClick={() => { tick(); below.current = end() - window.scrollY; v.older!(); }}>{say("查看更早交流", "Earlier messages")}</button>}
+          {talk(group.messages, v.uid, zone).map((turn) => (
+            <div key={turn.key} className="room-turn">
+              {turn.stamp && <p className="room-stamp">{turn.stamp}</p>}
+              {turn.kind === "poll" ? (
+                <article className="room-start" data-new={turn.key > opened.current || undefined}>
+                  <p>{turn.own ? say("你发起了投票", "You started a poll") : turn.name + say(" 发起了投票", " started a poll")}</p>
+                  <PollCard id={turn.poll.id} title={turn.poll.title} card={v.cards.find((c) => c.id === turn.poll.id)} zone={zone} />
+                </article>
+              ) : <Said turn={turn} since={opened.current} label={label} />}
+            </div>
+          ))}
+        </section>
+      )}
       {v.polls.length > 0 && (
         <BottomBar>
-          <div className="room-compose">
+          <div className="room-compose" ref={bar}>
             {v.polls.length > 1 ? (
               <label className="room-target">
                 <span>{say("回复", "Reply about")}</span>

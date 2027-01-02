@@ -602,14 +602,8 @@
 .row-cover ~ * { position: relative; pointer-events: none; }
 .row-cover ~ .ms-trailing > * { pointer-events: auto; }
 
-/* ---------- Notifications ---------- */
-.ios-notices .ios-seg { margin-top: 4px; }
-.poll-date[data-new] { position: relative; }
-.poll-date[data-new]::after { content: ""; position: absolute; top: -3px; right: -3px; width: 12px; height: 12px; border: 2px solid var(--surface); border-radius: 50%; background: var(--danger); }
-
 /* ---------- A group's conversation ---------- */
 .ios-room { min-height: calc(100dvh - 240px); display: flex; flex-direction: column; }
-.ios-thread { margin-top: auto; padding-top: 8px; }
 .room-compose { display: grid; gap: 8px; min-width: 0; }
 .room-target { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 24px; margin: 0; font-size: .9rem; color: var(--text-dim); }
 .room-target span { flex: none; }
@@ -641,7 +635,6 @@
 .ios-line:disabled { opacity: 1; color: var(--text); }
 
 /* ---------- Details ---------- */
-.ios-thread .group-message:not([data-self="true"]) > div { border: 1px solid var(--border-card); background: var(--surface); }
 .room-compose input { width: 100%; padding: 0 14px; border: 1px solid var(--border-input); background: var(--surface); color: var(--text); }
 .ios-bar-note button { min-width: 44px; }
 .ios-app .ios-detail[data-panel="schedule"] .card { padding: 0; border: 0; background: none; }

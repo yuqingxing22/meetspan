@@ -1,91 +1,169 @@
-import { Link } from "react-router-dom";
-import { GroupAvatar } from "../components/Avatar";
-import Icon from "../components/Icon";
-import { replyLabel } from "../components/Inbox";
-import { say, useSocial } from "../lib/social";
+import { useEffect, useRef, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { Avatar } from "../components/Avatar";
+import Icon, { type IconName } from "../components/Icon";
+import { postponed } from "../components/Inbox";
+import { currentUid } from "../firebase";
+import { saveSeenReplies } from "../lib/adminStore";
+import { success, tick } from "../lib/native";
+import { copyOwner, keepPrivate, privateCopy } from "../lib/offlineCopy";
+import { usePrefs } from "../lib/prefs";
+import { detectTz } from "../lib/slots";
+import { reason, say, useSocial } from "../lib/social";
 import type { Card } from "../lib/socialTypes";
-import { DateTile, moment, Segments } from "./kit";
+import { usePollCards } from "../lib/usePollCards";
+import { useToast } from "../lib/useToast";
+import { ago, buildFeed, mark, names, type Notice } from "./feed";
 import { Blank } from "./People";
+import { useRefresh } from "./system";
+import { useRowMotion } from "./useRowMotion";
 
-export interface NoticesView {
-  filters: string[];
-  filter: number;
-  setFilter: (i: number) => void;
-  cards: Card[];
-}
+const SIGNS: Record<Notice["kind"], IconName> = {
+  friend: "userPlus", group: "users", invite: "mail", reply: "check", set: "calendar", cancelled: "x", ready: "sparkles",
+};
 
-function badge(c: Card): { text: string; tone: string } {
-  if (c.state === "cancelled") return { text: say("已取消", "Cancelled"), tone: "quiet" };
-  if (c.status === "declined") return { text: replyLabel(c.status), tone: "quiet" };
-  if (c.state === "confirmed" && c.status !== "host" && c.status !== "ack" && c.start + c.minutes * 60000 > Date.now())
-    return { text: say("待确认", "To confirm"), tone: "new" };
-  if (c.state === "confirmed") return { text: say("已确认", "Confirmed"), tone: "set" };
-  if (c.status === "host") return { text: c.available + "/" + c.total, tone: "quiet" };
-  if (c.status === "waiting") return { text: say("待回复", "Reply"), tone: "new" };
-  return { text: replyLabel(c.status), tone: "quiet" };
-}
-
-/** Everything that needs an answer, in one flat list. */
-export default function Notices({ view: v }: { view: NoticesView }) {
-  const { data, uid } = useSocial();
-  const requests = data?.requests.filter((p) => p.incoming).length ?? 0;
-  const groups = data?.groups?.filter((g) => g.status === "invited" || g.unread > 0) ?? [];
-  const people = v.filter === 0 && (requests > 0 || groups.length > 0);
+/** Who it was, with a small sign for what they did. */
+function Face({ n }: { n: Notice }) {
+  const icon = <Icon name={SIGNS[n.kind]} size={n.who.length ? 12 : 21} strokeWidth={n.who.length ? 2.6 : undefined} />;
   return (
-    <div className="ios-notices">
-      <Segments
-        label={say("筛选", "Filter")}
-        value={String(v.filter)}
-        options={v.filters.map((label, i) => ({ id: String(i), label }))}
-        onChange={(i) => v.setFilter(Number(i))}
-      />
-      {people && (
-        <div className="ios-rows">
-          {requests > 0 && (
-            <Link className="poll-row" to="/contacts?tab=friends&requests=1">
-              <span className="poll-date" data-icon><Icon name="userCheck" size={22} /></span>
-              <span className="poll-text"><strong>{say("好友申请", "Friend requests")}</strong><small>{say("确认后可以互发邀请", "Accept to invite each other")}</small></span>
-              <b className="poll-badge" data-tone="new">{requests}</b>
-              <Icon name="chevronRight" size={16} className="ios-line-chevron" />
-            </Link>
-          )}
-          {groups.map((g) => (
-            <Link className="poll-row" key={g.id} to={g.status === "invited" ? "/contacts" : "/contacts?group=" + g.id}>
-              <GroupAvatar people={g.members.filter((p) => p.id !== uid)} />
-              <span className="poll-text"><strong>{g.name}</strong><small>{g.status === "invited" ? say("邀请你加入小组", "Invited you to join") : say("小组有新回复", "New replies in this group")}</small></span>
-              {g.unread > 0 && <b className="poll-badge" data-tone="new">{g.unread}</b>}
-              <Icon name="chevronRight" size={16} className="ios-line-chevron" />
-            </Link>
+    <span className="feed-face" data-kind={n.kind} data-count={Math.min(n.who.length, 2)} aria-hidden="true">
+      {n.who.slice(0, 2).map((p) => <Avatar key={p.id} person={p} />)}
+      <i>{icon}</i>
+    </span>
+  );
+}
+
+function Row({ n, now, zone, busy, answer }: { n: Notice; now: number; zone: string; busy: boolean; answer: (n: Notice) => void }) {
+  const { ask } = n;
+  // A group is named by itself; a poll by who did something to it.
+  const who = n.kind === "group" ? "" : names(n.who);
+  return (
+    <div className="feed-row" data-row={n.key} data-fresh={n.fresh || undefined}>
+      <Link className="feed-main" to={n.to} onClick={tick}>
+        <Face n={n} />
+        <span className="feed-text">
+          <span className="feed-line">
+            {n.fresh && <span className="sr-only">{say("未读：", "Unread: ")}</span>}
+            {who && <b>{who} </b>}{n.text}
+          </span>
+          {n.title && <strong>{n.title}</strong>}
+          {n.detail && <small>{n.detail}</small>}
+        </span>
+        {ask ? "open" in ask && <span className="feed-go">{ask.open}</span>
+          : n.count ? <b className="feed-count" aria-hidden="true">{n.count > 99 ? "99+" : n.count}</b>
+          : <time dateTime={new Date(n.at).toISOString()}>{ago(n.at, now, zone)}</time>}
+      </Link>
+      {ask && !("open" in ask) && (
+        <button type="button" className="feed-go" disabled={busy} aria-label={"ack" in ask ? say("收到：", "Got it: ") + n.title : say("加入 ", "Join ") + n.title} onClick={() => answer(n)}>
+          {"ack" in ask ? say("收到", "Got it") : say("加入", "Join")}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** The app's alerts tab: what to do first, then who replied and what was decided. */
+export default function Notices() {
+  const { data, uid, run, refresh } = useSocial();
+  const polls = usePollCards();
+  const zone = usePrefs().tz || detectTz();
+  const navigate = useNavigate();
+  const { show, node } = useToast();
+  const [busy, setBusy] = useState(false);
+  const [read, setRead] = useState<ReadonlySet<string>>(() => new Set());
+  // Pulling the list down waits until the polls have loaded again.
+  const loaded = useRef<() => void>();
+  useEffect(() => {
+    if (!polls.loading) loaded.current?.();
+  }, [polls.loading]);
+  useRefresh(() => new Promise<void>((done) => {
+    loaded.current = done;
+    polls.refresh();
+  }));
+  const now = Date.now();
+  const owner = uid || copyOwner();
+  const kept = (c: Card) => {
+    const m = privateCopy(c.id, owner);
+    return m?.changed === c.changed ? m : undefined;
+  };
+  // The list only counts replies. Who sent the new ones is in the poll itself.
+  const [, fetched] = useState(0);
+  const unnamed = (data?.cards ?? []).filter((c) => c.status === "host" && c.changed > c.seen && !kept(c)).slice(0, 5).map((c) => c.id + "." + c.changed).join();
+  useEffect(() => {
+    if (!uid || !unnamed) return;
+    let here = true;
+    void (async () => {
+      for (const one of unnamed.split(",")) {
+        const { meeting } = await run({ op: "detail", id: one.slice(0, one.lastIndexOf(".")) });
+        if (!here) return;
+        if (meeting) keepPrivate(uid, meeting);
+      }
+      fetched((n) => n + 1);
+    })().catch(() => {});
+    return () => void (here = false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [uid, unnamed]);
+  const feed = buildFeed({
+    data, polls: polls.cards, uid: uid || currentUid() || "", now, zone,
+    kept, later: postponed, read: (m) => read.has(m),
+  });
+  const shown = [...feed.todo, ...feed.days.flatMap((d) => d.items)];
+  const box = useRowMotion<HTMLDivElement>(shown.map((n) => n.key).join());
+
+  async function answer(n: Notice) {
+    if (!n.ask || "open" in n.ask || busy) return;
+    setBusy(true);
+    try {
+      if ("ack" in n.ask) {
+        await run({ op: "reply", id: n.ask.ack.id, revision: n.ask.ack.revision, reply: "ack", selection: [] });
+        success();
+      } else {
+        await run({ op: "groupAccept", id: n.ask.join.id });
+        success();
+        navigate("/contacts?group=" + n.ask.join.id);
+      }
+    } catch (e) {
+      show(reason(e));
+      void refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function readAll() {
+    tick();
+    setRead(new Set([...read, ...shown.filter((n) => n.fresh).map(mark)]));
+    for (const c of polls.cards) if (c.fresh && c.participants) saveSeenReplies(c.pollId, c.participants.length);
+    try {
+      for (const c of data?.cards ?? []) if (c.changed > c.seen) await run({ op: "seen", id: c.id });
+    } catch (e) {
+      show(reason(e));
+    }
+  }
+
+  const row = (n: Notice) => <Row key={n.key} n={n} now={now} zone={zone} busy={busy} answer={(x) => void answer(x)} />;
+  const clear = feed.fresh > 0 && <button type="button" onClick={() => void readAll()}>{say("全部标为已读", "Mark all as read")}</button>;
+  if (!shown.length) return polls.loading
+    ? <p role="status" className="ios-footnote">{say("正在同步…", "Syncing…")}</p>
+    : <><Blank kind="notices" title={say("还没有新动态", "Nothing new yet")} text={say("有人回复、改期或定了时间，都会出现在这里。", "Replies, changes and confirmed times appear here.")} />{node}</>;
+  return (
+    <div className="feed" ref={box}>
+      {feed.todo.length > 0 && (
+        <section className="ios-section feed-todo">
+          <header><h2>{say("待处理", "To do")}</h2>{!feed.days.length && clear}</header>
+          <div className="ios-rows">{feed.todo.map(row)}</div>
+        </section>
+      )}
+      {feed.days.length > 0 && (
+        <div className="feed-news">
+          {feed.days.map((d, i) => (
+            <section className="ios-section" key={d.label}>
+              <header><h2>{d.label}</h2>{!i && clear}</header>
+              <div className="ios-rows">{d.items.map(row)}</div>
+            </section>
           ))}
         </div>
       )}
-      {v.cards.length > 0 && (
-        <div className="ios-rows">
-          {v.cards.map((c) => {
-            const b = badge(c);
-            return (
-              <Link className="poll-row" key={c.id} to={"/private/" + c.id}>
-                <DateTile at={c.state === "confirmed" ? c.start : c.first} isNew={c.changed > c.seen} />
-                <span className="poll-text">
-                  <strong>{c.changed > c.seen && <span className="sr-only">{say("有更新：", "Updated: ")}</span>}{c.title}</strong>
-                  <small>{c.status === "host" ? say("我发起的", "You’re the organizer") : c.host} · {c.minutes}{say(" 分钟", " min")}</small>
-                  {c.state === "confirmed" ? <small>{moment(c.start)}</small>
-                    : c.state === "open" && c.deadline > Date.now() && <small>{moment(c.deadline)}{say(" 截止", " deadline")}</small>}
-                </span>
-                <b className="poll-badge" data-tone={b.tone}>{b.text}</b>
-                <Icon name="chevronRight" size={16} className="ios-line-chevron" />
-              </Link>
-            );
-          })}
-        </div>
-      )}
-      {!people && !v.cards.length && (
-        <Blank
-          kind="notices"
-          title={v.filter === 0 ? say("都处理好了", "You’re all caught up") : say("这里还没有投票", "No polls here yet")}
-          text={v.filter === 0 ? say("新邀请、改期和确认结果会出现在这里。", "New invitations, changes and confirmed times appear here.") : undefined}
-        />
-      )}
+      {node}
     </div>
   );
 }

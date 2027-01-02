@@ -6,7 +6,6 @@ import { getPrefs } from "../lib/prefs";
 import { accountKey } from "../lib/accountStorage";
 import type { Card } from "../lib/socialTypes";
 import Icon from "./Icon";
-import { nativeUI } from "../lib/nativeUI";
 
 export function localTime(t: number, zone = getPrefs().tz || undefined) {
   return new Intl.DateTimeFormat(getLang() === "zh" ? "zh-CN" : "en", {
@@ -42,7 +41,8 @@ export function later(c: Card) {
   }
   return true;
 }
-function postponed(c: Card) {
+/** Put off for an hour, unless it changed since. */
+export function postponed(c: Card) {
   try {
     const until = Number(localStorage.getItem(accountKey("later." + c.id)));
     return until > Date.now() && until - 3600000 >= c.changed;
@@ -74,7 +74,6 @@ export function Inbox({ compact = false }: { compact?: boolean }) {
       ? c.changed > c.seen
       : c.status === "waiting" && (!c.deadline || c.deadline > Date.now()) && c.last > Date.now();
   });
-  if (nativeUI.Notices) return <nativeUI.Notices view={{ filters: groups, filter, setFilter, cards: selected }} />;
   return (
     <section className={"card ms-stack ms-inbox" + (compact ? " ms-banner" : "")}>
       <div className="ms-between">
