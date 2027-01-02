@@ -3,7 +3,7 @@
 .feed .ios-section > header h2 { margin: 0; font-size: .92rem; font-weight: 600; color: var(--text-dim); }
 .feed .ios-section > header button { min-height: 44px; margin: -7px 0; padding: 0 12px; border: 0; background: none; font: inherit; font-size: .9rem; font-weight: 600; color: var(--brand-ink); }
 .feed > :first-child, .feed > .feed-news:first-child > :first-child { margin-top: 4px; }
-.feed-row { position: relative; display: flex; align-items: center; gap: 4px 10px; }
+.feed-row { position: relative; display: flex; align-items: center; gap: 4px 10px; overflow: hidden; background: var(--surface); }
 .feed-row + .feed-row::before { content: ""; position: absolute; top: 0; inset-inline: 72px 0; height: .5px; background: var(--border); }
 .feed-row > button { margin-right: 14px; }
 .feed-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 13px; min-height: 68px; padding: 11px 14px; color: var(--text); text-decoration: none; }
@@ -50,6 +50,8 @@ button.feed-go:disabled { opacity: .55; }
 .room-count { display: block; margin-top: -1px; font-size: min(.75rem, 14px); font-weight: 500; line-height: 1.3; color: var(--text-dim); }
 .room-talk { display: grid; gap: 10px; width: 100%; max-width: 660px; margin: auto auto 0; padding-top: 8px; }
 :root .ios-app:has(.room-compose) .content { padding-bottom: calc(var(--room-bar, 128px) + 12px) !important; }
+.native .ios-bar:has(.room-compose) { padding-bottom: max(12px, calc(var(--safe-bottom) + 2px)); translate: 0 calc(-1 * var(--room-keys, 0px)); transition: translate .42s var(--spring); }
+.room-talk { translate: 0 calc(-1 * var(--room-lift, 0px)); transition: translate .42s var(--spring); }
 .room-older { justify-self: center; min-height: 44px; padding: 0 16px; border: 0; background: none; font: inherit; font-size: .94rem; font-weight: 600; color: var(--brand-ink); }
 .room-stamp { margin: 14px 0 12px; font-size: .8rem; font-weight: 500; text-align: center; color: var(--text-dim); }
 .room-turn:first-child .room-stamp { margin-top: 0; }
@@ -98,5 +100,8 @@ button.feed-go:disabled { opacity: .55; }
   .room-say[data-new] { animation: say-in .42s var(--bounce) backwards; transform-origin: 0 100%; }
   .room-said[data-self] .room-say[data-new] { transform-origin: 100% 100%; }
   .room-start[data-new] .room-poll { animation: say-in .42s var(--bounce) backwards; transform-origin: 50% 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .native .ios-bar:has(.room-compose), .room-talk { transition: none; }
 }
 @keyframes say-in { from { opacity: 0; transform: translateY(14px) scale(.82); } }

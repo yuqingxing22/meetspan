@@ -42,10 +42,8 @@ function Row({ n, now, zone, busy, answer }: { n: Notice; now: number; zone: str
       <Link className="feed-main" to={n.to} onClick={tick}>
         <Face n={n} />
         <span className="feed-text">
-          <span className="feed-line">
-            {n.fresh && <span className="sr-only">{say("未读：", "Unread: ")}</span>}
-            {who && <b>{who} </b>}{n.text}
-          </span>
+          {n.fresh && <span className="sr-only">{say("未读：", "Unread: ")}</span>}
+          {n.text && <span className="feed-line">{who && <b>{who} </b>}{n.text}</span>}
           {n.title && <strong>{n.title}</strong>}
           {n.detail && <small>{n.detail}</small>}
         </span>

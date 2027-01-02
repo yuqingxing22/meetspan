@@ -132,14 +132,14 @@ html.native { --tabbar-h: 70px; }
 
 /* ---------- Groups ---------- */
 /* A finger leaves no hover behind. */
-.ios-app a:where(.poll-row, .ios-line, .ios-row, .ios-identity, .poll-set > a:first-child, .ms-item):hover { color: inherit; }
+.ios-app a:where(.poll-row, .ios-line, .ios-row, .ios-identity, .poll-set > a:first-child, .ms-item, .room-poll, .feed-main):hover { color: inherit; }
 .ios-app :is(.card, .ios-rows, .ios-group, .ios-identity, .flow-calendar, .grid-wrap, .no-times, .option-card) { border: 0; border-radius: var(--group); }
 .ios-app .card .grid-wrap { border-radius: 0; }
 .ios-app .ios-page .card .card { border-radius: 16px; }
 .ios-app :is(.poll-set, .final-card) { border-radius: 28px; }
-:is(.ios-line, .poll-row, .slip):first-child { border-radius: var(--group) var(--group) 0 0; }
-:is(.ios-line, .poll-row, .slip):last-child { border-radius: 0 0 var(--group) var(--group); }
-:is(.ios-line, .poll-row, .slip):only-child { border-radius: var(--group); }
+:is(.ios-line, .poll-row, .slip, .feed-row):first-child { border-radius: var(--group) var(--group) 0 0; }
+:is(.ios-line, .poll-row, .slip, .feed-row):last-child { border-radius: 0 0 var(--group) var(--group); }
+:is(.ios-line, .poll-row, .slip, .feed-row):only-child { border-radius: var(--group); }
 :is(.ios-line:is(button, a), .poll-row, .ios-row, .ios-identity, .row-cover):active { background: var(--press); }
 .ios-line + .ios-line::before, .ios-row + .ios-row::before { right: 16px; }
 .ios-section > h2, .ios-settings-section h2 { font-size: .94rem; }

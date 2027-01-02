@@ -5,12 +5,14 @@ import { Avatar } from "../components/Avatar";
 import Icon, { type IconName } from "../components/Icon";
 import { t } from "../lib/i18n";
 import { meetingService } from "../lib/meetingLink";
-import { tick } from "../lib/native";
+import { reducedMotion, tick } from "../lib/native";
+import { keyboardTop, watchKeyboard } from "../lib/nativeKeyboard";
 import { usePrefs } from "../lib/prefs";
 import { detectTz, localRange } from "../lib/slots";
 import { say } from "../lib/social";
 import type { Card, GroupDetail, GroupMessage, GroupReply } from "../lib/socialTypes";
 import { BottomBar, DateTile, NavBar } from "./kit";
+import { play, SPRING } from "./spring";
 import { place } from "./system";
 import { talk, type Turn } from "./talk";
 
@@ -105,15 +107,73 @@ function Said({ turn, since, label }: { turn: Turn & { kind: "said" }; /** Messa
   );
 }
 
+/** How far it still is from its place, while it glides there. */
+const drift = (el: Element) => new DOMMatrixReadOnly(getComputedStyle(el).transform).m42;
+
+/** Its place just moved by `shift`: it glides there from where it is seen now. */
+function glide(el: Element | null, shift: number) {
+  const from = el && !reducedMotion() ? Math.round(shift + drift(el)) : 0;
+  if (from) play(el, [{ transform: `translateY(${from}px)` }, { transform: "none" }], { duration: 420, easing: SPRING });
+}
+
+/**
+ * The reply bar rides on the keyboard, and the conversation moves up with it.
+ * Both are only shifted: scrolling or laying out the page at that moment
+ * leaves it blank for a frame or two on iOS. Nobody scrolls meanwhile, as a
+ * touch on the conversation puts the keyboard away.
+ */
+function useAboveKeyboard() {
+  useEffect(() => {
+    const root = document.documentElement;
+    const fit = () => {
+      const bar = document.querySelector<HTMLElement>(".ios-bar"), list = document.querySelector<HTMLElement>(".room-talk");
+      // A sheet on top has the keyboard to itself.
+      const keys = document.querySelector("dialog[open]") ? 0 : Math.max(0, window.innerHeight - keyboardTop());
+      // The room it keeps for the home indicator goes behind the keyboard.
+      const up = keys && bar ? Math.max(0, Math.round(keys - parseFloat(getComputedStyle(bar).paddingBottom) + 10)) : 0;
+      // A short conversation only moves as far as the bar would cover it.
+      const foot = list ? list.offsetTop + list.offsetHeight - window.scrollY : 0;
+      const free = window.innerHeight - (bar?.offsetHeight ?? 0) - 12 - foot;
+      root.style.setProperty("--room-keys", up + "px");
+      root.style.setProperty("--room-lift", Math.round(Math.min(up, Math.max(0, up - free))) + "px");
+    };
+    const stop = watchKeyboard(fit);
+    window.addEventListener("resize", fit);
+    return () => {
+      stop();
+      window.removeEventListener("resize", fit);
+      root.style.removeProperty("--room-keys");
+      root.style.removeProperty("--room-lift");
+    };
+  }, []);
+}
+
+/** Pulling the conversation puts the keyboard away. */
+const putAway = () => {
+  if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
+};
+
 /** A group in the app: one conversation, with the fixed replies always at hand. */
 export default function Room({ view: v }: { view: RoomView }) {
   const { group, followLatest } = v;
   const zone = usePrefs().tz || detectTz();
+  useAboveKeyboard();
   const count = group?.messages.length ?? 0;
   const latest = group?.messages[count - 1]?.id ?? 0;
   // What is there when the screen opens is simply there; what comes later arrives.
   const opened = useRef(0);
   if (!opened.current) opened.current = latest;
+  // Something new pushes the rest up, rather than the page jumping to it.
+  const list = useRef<HTMLElement>(null);
+  const shown = useRef(0);
+  useLayoutEffect(() => {
+    const arrived = !!shown.current && latest > shown.current;
+    shown.current = latest;
+    if (!arrived || !followLatest.current) return;
+    const y = window.scrollY;
+    place(Infinity);
+    glide(list.current, window.scrollY - y);
+  }, [latest, followLatest]);
   useEffect(() => {
     if (!latest) return;
     const frame = requestAnimationFrame(() => followLatest.current && place(Infinity));
@@ -146,6 +206,13 @@ export default function Room({ view: v }: { view: RoomView }) {
     window.addEventListener("scroll", look, { passive: true });
     return () => window.removeEventListener("scroll", look);
   }, [followLatest]);
+  const ready = !v.busy && !!v.target && (v.reply !== "link" || !!v.link.trim());
+  const send = () => {
+    if (!ready) return;
+    tick();
+    putAway();
+    v.send();
+  };
   const label = (reply: GroupMessage["reply"]) => v.replies.find((r) => r.id === reply)?.label ?? "";
 
   return (
@@ -171,7 +238,7 @@ export default function Room({ view: v }: { view: RoomView }) {
         </section>
       )}
       {group && count > 0 && (
-        <section className="room-talk" aria-label={say("小组对话", "Group conversation")}>
+        <section ref={list} className="room-talk" onTouchMove={putAway} aria-label={say("小组对话", "Group conversation")}>
           {v.older && <button type="button" className="room-older" disabled={v.busy} onClick={() => { tick(); below.current = end() - window.scrollY; v.older!(); }}>{say("查看更早交流", "Earlier messages")}</button>}
           {talk(group.messages, v.uid, zone).map((turn) => (
             <div key={turn.key} className="room-turn">
@@ -198,7 +265,7 @@ export default function Room({ view: v }: { view: RoomView }) {
               </label>
             ) : <p className="room-target"><span>{say("回复", "Reply about")}</span> <b>{v.polls[0][1]}</b></p>}
             {v.reply === "link" && (
-              <input type="url" inputMode="url" value={v.link} aria-label={say("会议链接", "Meeting link")} placeholder="https://meet.google.com/…" onChange={(e) => v.setLink(e.target.value)} />
+              <input type="url" inputMode="url" enterKeyHint="send" autoComplete="off" value={v.link} onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) send(); }} aria-label={say("会议链接", "Meeting link")} placeholder="https://meet.google.com/…" onChange={(e) => v.setLink(e.target.value)} />
             )}
             <div className="room-send">
               <div className="flow-chips" role="group" aria-label={say("选择回复", "Choose a reply")}>
@@ -206,7 +273,7 @@ export default function Room({ view: v }: { view: RoomView }) {
                   <button type="button" key={r.id} aria-pressed={v.reply === r.id} onClick={() => { tick(); v.setReply(r.id); }}>{r.label}</button>
                 ))}
               </div>
-              <button type="button" className="room-go" aria-label={say("发送", "Send")} disabled={v.busy || !v.target || (v.reply === "link" && !v.link.trim())} onClick={() => { tick(); v.send(); }}>
+              <button type="button" className="room-go" aria-label={say("发送", "Send")} disabled={!ready} onClick={send}>
                 <Icon name="arrowUp" size={22} />
               </button>
             </div>

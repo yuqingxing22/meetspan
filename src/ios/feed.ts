@@ -20,6 +20,7 @@ export interface Notice {
   /** Who did it, latest first. */
   who: Somebody[];
   kind: "friend" | "group" | "invite" | "reply" | "set" | "cancelled" | "ready";
+  /** Empty where the title says it all. */
   text: string;
   /** What it is about. */
   title?: string;
@@ -195,7 +196,7 @@ export function buildFeed({ data, polls, uid, now, zone, kept, later, read }: {
     });
     else if (g.unread) last.push({
       key: "group-" + g.id, to: "/contacts?group=" + g.id, kind: "group", fresh: false, at: 0, who, count: g.unread,
-      text: g.name, detail: say(g.unread + " 条新回复", g.unread === 1 ? "1 new reply" : g.unread + " new replies"),
+      text: "", title: g.name, detail: say(g.unread + " 条新回复", g.unread === 1 ? "1 new reply" : g.unread + " new replies"),
     });
   }
   const unread = (n: Notice): Notice => n.fresh && read(mark(n)) ? { ...n, fresh: false } : n;
