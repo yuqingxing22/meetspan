@@ -114,7 +114,7 @@ export interface ZonePickerProps {
   labelledBy?: string;
 }
 
-type Row =
+export type ZoneRow =
   | { kind: "header"; key: string; label: string }
   | { kind: "option"; key: string; info: TzInfo };
 
@@ -187,10 +187,10 @@ export function useZoneRows(value: string, query: string, open: boolean) {
     return { sections, seen, quick };
   }, [open, lang, minute, selected]);
 
-  const rows = useMemo<Row[]>(() => {
+  const rows = useMemo<ZoneRow[]>(() => {
     if (!shortcuts) return [];
     const { sections, seen, quick } = shortcuts;
-    const out: Row[] = [];
+    const out: ZoneRow[] = [];
     if (query.trim()) {
       const results = zones.length
         ? searchTimeZones(zones, query)

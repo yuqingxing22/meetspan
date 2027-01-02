@@ -526,6 +526,11 @@ export function matchTz(info: TzInfo, query: string): number | null {
   return matchTerms(info, searchTerms(query));
 }
 
+/** Is this an offset ("+8", "utc-5") rather than the name of a place? */
+export function isOffsetQuery(query: string): boolean {
+  return searchTerms(query).some(({ term, off }) => off || /^(utc|gmt)/.test(term) || /^[+-]?\d/.test(term));
+}
+
 function searchTerms(query: string) {
   return norm(query).trim().split(/\s+/).filter(Boolean).map((term) => ({ term, off: parseOffset(term) }));
 }

@@ -7,6 +7,7 @@ import { t } from "../lib/i18n";
 import { tick } from "../lib/native";
 import { rememberTz } from "../lib/recentZones";
 import { say } from "../lib/social";
+import { hasSystemList, inkColor, placeQuery, zoneSections, zones, type Place } from "./zones";
 
 const PAGE = 40;
 
@@ -14,8 +15,20 @@ const PAGE = 40;
 export default function ZoneField({ value, onChange, label, placeholder, id, labelledBy }: ZonePickerProps) {
   const own = useId();
   const [open, setOpen] = useState(false);
+  const [failed, setFailed] = useState(false);
   const { shown } = useZoneRows(value, "", false);
   const field = id ?? own;
+  const sheet = {
+    title: label ?? say("选择时区", "Time zone"),
+    value,
+    onClose: () => setOpen(false),
+    onPick: (tz: string) => {
+      tick();
+      rememberTz(tz);
+      setOpen(false);
+      onChange(tz);
+    },
+  };
   return (
     <div className="field tz-field">
       {label && <span className="field-label" id={field + "-label"}>{label}</span>}
@@ -31,25 +44,63 @@ export default function ZoneField({ value, onChange, label, placeholder, id, lab
         <span>{shown || placeholder || t("Choose a time zone")}</span>
         <Icon name="chevronRight" size={16} />
       </button>
-      {open && createPortal(
-        <ZoneSheet
-          title={label ?? say("选择时区", "Time zone")}
-          value={value}
-          onClose={() => setOpen(false)}
-          onPick={(tz) => {
-            tick();
-            rememberTz(tz);
-            setOpen(false);
-            onChange(tz);
-          }}
-        />,
-        document.querySelector(".ios-app") ?? document.body,
-      )}
+      {open && (hasSystemList() && !failed
+        ? <SystemZones {...sheet} onFail={() => setFailed(true)} />
+        : createPortal(<ZoneSheet {...sheet} />, document.querySelector(".ios-app") ?? document.body))}
     </div>
   );
 }
 
-function ZoneSheet({ title, value, onPick, onClose }: { title: string; value: string; onPick: (tz: string) => void; onClose: () => void }) {
+interface SheetProps {
+  title: string;
+  value: string;
+  onPick: (tz: string) => void;
+  onClose: () => void;
+}
+
+/** The iPhone's own list and search field, in a sheet over the page. This only keeps it filled in. */
+function SystemZones({ title, value, onPick, onClose, onFail }: SheetProps & { onFail: () => void }) {
+  const [query, setQuery] = useState("");
+  const [found, setFound] = useState<{ text: string; places: Place[] }>();
+  const { rows, ready, selected, timeLabels } = useZoneRows(value, query, true);
+  const done = useRef({ onPick, onClose, onFail });
+  done.current = { onPick, onClose, onFail };
+  useEffect(() => {
+    let live = true;
+    const typing = zones.addListener("query", ({ text }) => { if (live) setQuery(text); });
+    zones.open({
+      title, close: t("Close"), prompt: t("City or UTC offset"), none: t("No matching time zone"), loading: t("Loading…"), tint: inkColor(),
+    }).then(
+      ({ tz }) => { if (live) { live = false; if (tz) done.current.onPick(tz); else done.current.onClose(); } },
+      () => { if (live) { live = false; done.current.onFail(); } },
+    );
+    return () => {
+      void typing.then((t) => t.remove());
+      // Something else took the page away while the sheet was open.
+      if (live) { live = false; void zones.close(); }
+    };
+  }, []);
+
+  const asked = placeQuery(query, rows);
+  useEffect(() => {
+    if (!asked) return;
+    let live = true;
+    const timer = window.setTimeout(() => {
+      zones.places({ text: asked }).then(({ places }) => { if (live) setFound({ text: asked, places }); }, () => {});
+    }, 250);
+    return () => { live = false; window.clearTimeout(timer); };
+  }, [asked]);
+
+  const places = asked && found?.text === asked ? found.places : undefined;
+  useEffect(() => {
+    // "No matching time zone" waits for Apple's answer.
+    void zones.show({ text: query, ready: ready && (!asked || !!places || rows.length > 0), sections: zoneSections(rows, timeLabels, selected?.key, places) }).catch(() => {});
+  }, [query, rows, ready, timeLabels, selected?.key, asked, places]);
+  return null;
+}
+
+/** The same list drawn by the page, for previews in a browser. */
+function ZoneSheet({ title, value, onPick, onClose }: SheetProps) {
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(PAGE);
   const { rows, ready, selected, timeLabels } = useZoneRows(value, query, true);
