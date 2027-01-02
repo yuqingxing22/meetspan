@@ -21,6 +21,7 @@ import { detectTz, localRange } from "../lib/slots";
 import { say, useSocial } from "../lib/social";
 import { deletePolls } from "../lib/useMyPolls";
 import { useToast } from "../lib/useToast";
+import { span } from "./feed";
 import { OfflineNote } from "./kit";
 import Ready from "./Ready";
 import { Sky } from "./Sky";
@@ -39,6 +40,8 @@ interface Item {
   weekly?: boolean;
   /** One line: who and by when, or the time that was chosen. */
   note: string;
+  /** The date, where the note leaves it to the one on the left. */
+  day?: string;
   /** The deadline or the dates on their own. */
   when?: string;
   /** Who has replied so far. */
@@ -59,6 +62,13 @@ interface Item {
 const zh = () => getLang() === "zh";
 const replies = (n: number) => n ? t(n === 1 ? "1 reply" : "{n} replies", { n }) : t("No replies yet");
 
+/** When a meeting is. The date is already on the left, so only the weekday and the hours follow, and VoiceOver hears the date. */
+export function setAt(start: number, end: number, tz: string): Pick<Item, "note" | "day"> {
+  const s = DateTime.fromMillis(start, { zone: tz });
+  const day = s.toFormat("ccc, LLL d"), full = span(start, end, tz);
+  return full.startsWith(day) ? { note: full.replace(day, s.toFormat("ccc")), day: s.toFormat("LLL d") } : { note: full };
+}
+
 function fromPoll(c: PollCard, tz: string): Item {
   const { meta, participants = [] } = c;
   const guest = c.role === "guest";
@@ -75,7 +85,7 @@ function fromPoll(c: PollCard, tz: string): Item {
     ? deadlinePassed(meta) ? say("已截止", "deadline passed") : say("", "due ") + DateTime.fromISO(meta.deadline).toFormat("LLL d") + say("截止", "")
     : pollDatesLabel(meta, { short: true, tz });
   const note = !meta ? (c.failed ? t("Open this poll to try again.") : t("Loading…"))
-    : final.length ? localRange(final[0].startMs, final[0].endMs, tz, weekly)
+    : final.length ? span(final[0].startMs, final[0].endMs, tz, weekly)
     : [
         guest && meta.organizerName ? t("From {name}", { name: meta.organizerName })
           // Their faces come first, so the number can be short.
@@ -89,6 +99,7 @@ function fromPoll(c: PollCard, tz: string): Item {
     at: first ? DateTime.fromMillis(first, { zone: tz }) : undefined,
     weekly,
     note,
+    ...(final.length && !weekly && first === final[0].startMs ? setAt(first, final[0].endMs, tz) : undefined),
     when,
     badge: ready ? { text: say("可以定了", "Ready to set"), tone: "new" }
       : c.fresh ? { text: t("+{n} new", { n: c.fresh }), tone: "new" }
@@ -152,8 +163,8 @@ export default function PollsHome({ state }: { state: ReturnType<typeof usePollC
       to: "/private/" + c.id,
       title: c.title,
       at: DateTime.fromMillis(set ? c.start : c.first, { zone: tz }),
-      note: set ? localRange(c.start, end, tz)
-        : host ? c.minutes + say(" 分钟 · ", " min · ") + c.available + "/" + c.total + say(" 人已选时间", " replied") : t("From {name}", { name: c.host }),
+      note: host ? c.minutes + say(" 分钟 · ", " min · ") + c.available + "/" + c.total + say(" 人已选时间", " replied") : t("From {name}", { name: c.host }),
+      ...(set ? setAt(c.start, end, tz) : undefined),
       closed: true,
       badge: c.state === "cancelled" ? { text: say("已取消", "Cancelled"), tone: "muted" }
         : gone ? { text: c.status === "declined" ? replyLabel(c.status) : say("已结束", "Ended"), tone: "muted" }
@@ -273,6 +284,7 @@ function Row({ item: i, remove }: { item: Item; remove: (c: PollCard) => void })
         <small>
           {i.closed && <><Icon name="lock" size={13} /><span className="sr-only">{say("仅受邀账号 · ", "Invite only · ")}</span></>}
           {!!i.people?.length && <Faces people={i.people} />}
+          {i.day && <span className="sr-only">{i.day + say("，", ", ")}</span>}
           {i.note.split(" · ").map((part, n) => n ? <Fragment key={n}> · <span>{part}</span></Fragment> : part)}
         </small>
       </span>

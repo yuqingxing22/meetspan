@@ -54,6 +54,7 @@ export default function SwipeRow({ actions, open: enter, id, children }: {
       el.style.transition = slide ? "" : "none";
       el.style.transform = x ? `translateX(${x}px)` : "";
       slip.toggleAttribute("data-out", !!x);
+      slip.toggleAttribute("data-held", !slide);
     };
     const close = () => set(false);
     const set = (next: boolean) => {
@@ -64,6 +65,8 @@ export default function SwipeRow({ actions, open: enter, id, children }: {
       if (next && !state.current.open) tick();
       state.current.open = next;
       setOpen(next);
+      // The actions shrink back along with the row, or it would cover the first of them.
+      slip.style.setProperty("--shown", width + "px");
       place(next ? -width : 0, true);
     };
     const down = (e: TouchEvent) => {

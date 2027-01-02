@@ -104,8 +104,9 @@ html.native .ios-app :is(.ios-seg, .ms-switch):has(> .thumb) > :is([aria-pressed
 .ios-app .btn:active:not(:disabled) { transform: scale(.96); transition-duration: .08s; }
 .slip-row { transition: transform .42s var(--spring); }
 /* At rest nothing of them may show through at the rounded edge. */
-.slip-actions { visibility: hidden; transition: visibility 0s .45s; }
+.slip-actions { visibility: hidden; transition: visibility 0s .45s, width .42s var(--spring); }
 .slip[data-out] .slip-actions { visibility: visible; transition-delay: 0s; }
+.slip[data-held] .slip-actions { transition-property: visibility; }
 .slip-actions { width: var(--shown, auto); min-width: max-content; justify-content: flex-end; }
 .slip-actions button { flex: 1 0 76px; overflow: hidden; transition: flex-grow .26s var(--spring), opacity .18s; }
 .slip[data-full] .slip-actions button:last-child { flex-grow: 400; }
@@ -159,5 +160,5 @@ html.native .ios-app :is(.ios-seg, .ms-switch):has(> .thumb) > :is([aria-pressed
 /* ---------- Less motion ---------- */
 @media (prefers-reduced-motion: reduce) {
   .native :is(.modal, .bar-pop, .ios-bar, .poll-set, .day-tab-dot, .slot-check svg, .ios-dock svg), .poll-app > .detail-main > *, .poll-app > .detail-more, .detail-more > * { animation: none !important; }
-  .native :is(.thumb, .slip, .slip-row, .slot-row, .slot-row::before, .hours-thumb, .hours-on, .hours-off, .btn, .flow-steps li::after) { transition: none !important; }
+  .native :is(.thumb, .slip, .slip-row, .slip-actions, .slot-row, .slot-row::before, .hours-thumb, .hours-on, .hours-off, .btn, .flow-steps li::after) { transition: none !important; }
 }

@@ -62,7 +62,7 @@ export function ago(at: number, now: number, zone: string): string {
 }
 
 /** A day and its hours, tight enough for one line beside a button. */
-const span = (start: number, end: number, zone: string, weekly = false) => localRange(start, end, zone, weekly).replace(" – ", "–");
+export const span = (start: number, end: number, zone: string, weekly = false) => localRange(start, end, zone, weekly).replace(" – ", "–");
 
 const day = (ms: number, zone: string) => DateTime.fromMillis(ms, { zone }).toFormat("LLL d");
 

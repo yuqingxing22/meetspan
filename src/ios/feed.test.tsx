@@ -6,6 +6,7 @@ import type { Card, GroupMessage, Overview, PrivateMeeting } from "../lib/social
 import type { Participant, PollMeta } from "../lib/types";
 import type { PollCard as Poll } from "../lib/usePollCards";
 import { ago, buildFeed, mark, names } from "./feed";
+import { setAt } from "./PollsHome";
 import { PollCard } from "./Room";
 import { stampOf, talk } from "./talk";
 
@@ -157,5 +158,13 @@ describe("a group's conversation", () => {
     expect(show({ state: "cancelled" })).toContain("已取消");
     expect(show({ deadline: now - 1 })).not.toContain("选时间");
     expect(show()).toContain("查看投票");
+  });
+});
+
+describe("a row on the first tab", () => {
+  it("leaves the date to the tile beside it, and still says it aloud", () => {
+    const at = Date.UTC(2027, 0, 5, 6);
+    expect(withLang("zh", () => setAt(at, at + HOUR, zone))).toEqual({ note: "周二 · 14:00–15:00", day: "1月5日" });
+    expect(withLang("en", () => setAt(at, at + HOUR, zone))).toEqual({ note: "Tue · 2:00–3:00 PM", day: "Jan 5" });
   });
 });
