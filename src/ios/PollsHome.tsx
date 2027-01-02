@@ -273,7 +273,7 @@ function Row({ item: i, remove }: { item: Item; remove: (c: PollCard) => void })
         <small>
           {i.closed && <><Icon name="lock" size={13} /><span className="sr-only">{say("仅受邀账号 · ", "Invite only · ")}</span></>}
           {!!i.people?.length && <Faces people={i.people} />}
-          {i.note.split(" · ").map((part, n, all) => <Fragment key={n}>{n > 0 && " "}<span>{part}{n < all.length - 1 && " ·"}</span></Fragment>)}
+          {i.note.split(" · ").map((part, n) => n ? <Fragment key={n}> · <span>{part}</span></Fragment> : part)}
         </small>
       </span>
       {i.badge && <b className="poll-badge" data-tone={i.badge.tone}>{i.badge.text}</b>}
