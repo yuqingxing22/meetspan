@@ -180,7 +180,7 @@ html.native { --tabbar-h: 70px; }
   line-height: 1.25;
   white-space: normal;
 }
-.ios-app .btn:where(:not(.btn-primary, .btn-ghost, .btn-link, .btn-danger, .btn-danger-ghost, .btn-success, .btn-dark, .btn-on-dark)) {
+.ios-app .btn:where(:not(.signin-btn, .btn-primary, .btn-ghost, .btn-link, .btn-danger, .btn-danger-ghost, .btn-success, .btn-dark, .btn-on-dark)) {
   border-color: transparent;
   background: var(--brand-soft);
   color: var(--brand-ink);
@@ -195,7 +195,10 @@ html.native { --tabbar-h: 70px; }
 .ios-app .ms-trailing .btn { padding-inline: 16px; }
 /* Deleting is never the button that stands out. */
 .ios-app :is(.btn-danger, .btn-danger-ghost) { border-color: transparent; background: color-mix(in srgb, var(--danger) 13%, var(--surface)); color: var(--danger); }
-.ios-app .signin-btn { border-radius: 999px; }
+/* Apple's and Google's buttons keep the colors their rules allow. */
+.ios-app .signin-btn { border-radius: 999px; font-size: min(1.015rem, 22px); }
+.ios-app .content:has(.ios-welcome)::before { display: none; }
+.ios-intro h1 { color: var(--ink); }
 .ios-app :is(.ios-skip, .ios-tutorial, .bar-text, .btn-link):active { opacity: .55; }
 .ios-app :is(.flow-chips button, .chip, .day-tab, .private-day button, .flow-week button, .flow-people button, .flow-summary button, .room-go) { transition: background .14s, color .14s, transform .14s var(--ease-out); }
 .ios-app :is(.flow-chips button, .private-day button, .flow-week button, .flow-people button, .flow-summary button, .room-go):active { transform: scale(.96); }
@@ -367,7 +370,9 @@ html[data-theme="dark"] .ios-app :is(.ios-seg button[aria-pressed="true"], .sett
 [data-type="large"] .flow-row { flex-wrap: wrap; row-gap: 0; }
 [data-type="large"] .flow-row input { flex-basis: 100%; text-align: start; }
 [data-type="large"] .ios-bar-note { flex-wrap: wrap; justify-content: center; text-align: center; }
-[data-type="large"] .ios-row { flex-wrap: wrap; }
+[data-type="large"] .ios-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; }
+[data-type="large"] .ios-row > :is(small, .ios-line-value) { grid-column: 2; grid-row: 2; margin: 0; text-align: start; }
+[data-type="large"] .ios-row > svg:last-child { grid-column: 3; grid-row: 1 / span 2; }
 
 /* ---------- Increase contrast ---------- */
 @media (prefers-contrast: more) {
@@ -384,6 +389,13 @@ html.native[data-transparency="reduced"] { --glass-fill: var(--surface); }
   .ios-top h1, .bar-btn, .slip-row { transition: none !important; }
   .ios-app :is(.btn, .bar-btn, button):active { transform: none !important; }
 }
+
+/* Empty screens: one centered message and what to do next */
+.ios-empty h2, .ios-app .ms-empty h2 { color: var(--ink); }
+.ios-empty > .btn-primary { margin-top: 22px; }
+.ios-app .ms-empty.card { align-items: center; text-align: center; justify-content: flex-start; padding-top: min(9dvh, 76px); }
+.ios-app .ms-empty p { max-width: 24em; text-wrap: balance; }
+.ios-app .ms-empty .signin-buttons { margin-inline: auto; }
 
 /* Pull to refresh: the page makes room for the spinner, the bars stay put */
 .ios-app .ios-page { transition: margin-top .32s cubic-bezier(.2, .8, .2, 1); }

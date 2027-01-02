@@ -34,6 +34,10 @@ describe("iOS system settings", () => {
     expect(done).toBe(true);
   });
 
+  it("does not tint the Apple and Google sign-in buttons", () => {
+    expect(css).toMatch(/\.btn:where\(:not\(\.signin-btn,/);
+  });
+
   it("leaves as much room for the spinner as the script takes back", () => {
     const room = readFileSync("src/ios/system.ts", "utf8").match(/const ROOM = (\d+)/)?.[1];
     expect(css).toContain(`.refreshing .ios-app .ios-page { margin-top: ${room}px; }`);
