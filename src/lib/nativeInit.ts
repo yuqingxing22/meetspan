@@ -33,6 +33,11 @@ export function startNative(go: (route: string) => void): () => void {
       go(target);
     }),
     device.addListener("inboxUpdated", () => window.dispatchEvent(new Event("meetspan.inbox"))),
+    device.addListener("refresh", () => window.dispatchEvent(new Event("meetspan.refresh"))),
+    device.addListener("refreshReleased", () => window.dispatchEvent(new Event("meetspan.released"))),
+    device.addListener("shortcut", ({ action }) => {
+      if (action === "new") go("/new");
+    }),
     App.addListener("appUrlOpen", ({ url }) => {
       const route = routeFromUrl(url);
       if (route) go(route);

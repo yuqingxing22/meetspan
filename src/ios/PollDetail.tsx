@@ -113,61 +113,64 @@ function Dashboard({ v }: { v: PollView }) {
           { label: t("Delete poll"), icon: "trash", danger: true, onSelect: () => v.remove?.(), hidden: !v.mine || !v.remove },
         ]} />
       </NavBar>
-      <header className="poll-head">
-        <h1 className="page-title">{v.title}</h1>
-        <p className="page-sub">{[v.dates, v.hours].filter(Boolean).join(" · ")}<br />{v.zone}</p>
-        <p className="poll-facts">
-          <span className={`status-pill ${v.locked ? "set" : v.open ? "ok" : "muted"}`}>
-            <span className="dot" />{v.locked ? t("Time set") : v.open ? say("收集中", "Collecting") : t("Closed")}
-          </span>
-          {v.open && v.deadline && !v.locked && (
-            <span className={v.deadlinePassed ? "deadline passed" : "deadline"}>
-              {v.deadlinePassed ? say("已于", "Was due ") + day(v.deadline) + say("截止", "") : day(v.deadline) + say("截止", " deadline")}
+      <div className="detail-main">
+        <header className="poll-head">
+          <h1 className="page-title">{v.title}</h1>
+          <p className="page-sub">{[v.dates, v.hours].filter(Boolean).join(" · ")}<br />{v.zone}</p>
+          <p className="poll-facts">
+            <span className={`status-pill ${v.locked ? "set" : v.open ? "ok" : "muted"}`}>
+              <span className="dot" />{v.locked ? t("Time set") : v.open ? say("收集中", "Collecting") : t("Closed")}
             </span>
-          )}
-        </p>
-      </header>
-      {v.notices}
-      {v.locked && (
-        <section className="poll-set">
-          {v.locked.fresh && <Confetti />}
-          <small>{say("已定时间", "Confirmed")}</small>
-          {v.locked.sessions.map((s) => <strong key={s.startMs}>{formatRange(s.startMs, s.endMs, v.locked!.tz)}</strong>)}
-          {v.locked.band}
-          {v.locked.link && (
-            <a href={v.locked.link} target="_blank" rel="noopener noreferrer">
-              <Icon name="video" size={18} /><span>{t("Join on {service}", { service: t(meetingService(v.locked.link)) })}</span>
-            </a>
-          )}
-          <button type="button" className="btn" onClick={v.locked.notify}>
-            <Icon name="mail" size={18} /> {say("发送通知和日历邀请", "Send email and invite")}
-          </button>
-        </section>
-      )}
-      {v.canEdit && (
-        <div className="ios-rows">
-          <RowButton icon="calendar" label={say("我的时间", "My times")} onClick={() => v.go("times")}
-            value={v.hasTimes ? say("已填写", "Added") : say("去填写", "Add")} />
-          {v.locked && !v.locked.link && (
-            <RowButton icon="video" label={say("会议链接", "Meeting link")} value={say("添加", "Add")} onClick={v.edit} />
-          )}
-        </div>
-      )}
-      {waiting ? (
-        <section className="poll-wait">
-          <img src={waitArt} alt="" />
-          <h2>{v.open ? say("等大家回复", "Waiting for replies") : say("没有收到回复", "No replies")}</h2>
-          <p>{v.open
-            ? say("把邀请链接发给大家，有人选好时间后，这里会给出推荐。", "Send the invite link. Suggested times appear here as people reply.")
-            : say("重新开启后可以继续收集回复。", "Reopen the poll to collect replies.")}</p>
-          {v.open && (
-            <button type="button" className="btn btn-primary" onClick={v.share}>
-              <Icon name="share" size={18} /> {say("分享邀请链接", "Share invite link")}
+            {v.open && v.deadline && !v.locked && (
+              <span className={v.deadlinePassed ? "deadline passed" : "deadline"}>
+                {v.deadlinePassed ? say("已于", "Was due ") + day(v.deadline) + say("截止", "") : day(v.deadline) + say("截止", " deadline")}
+              </span>
+            )}
+          </p>
+        </header>
+        {v.notices}
+        {v.locked && (
+          <section className="poll-set">
+            {v.locked.fresh && <Confetti />}
+            <small>{say("已定时间", "Confirmed")}</small>
+            {v.locked.sessions.map((s) => <strong key={s.startMs}>{formatRange(s.startMs, s.endMs, v.locked!.tz)}</strong>)}
+            {v.locked.band}
+            {v.locked.link && (
+              <a href={v.locked.link} target="_blank" rel="noopener noreferrer">
+                <Icon name="video" size={18} /><span>{t("Join on {service}", { service: t(meetingService(v.locked.link)) })}</span>
+              </a>
+            )}
+            <button type="button" className="btn" onClick={v.locked.notify}>
+              <Icon name="mail" size={18} /> {say("发送通知和日历邀请", "Send email and invite")}
             </button>
-          )}
-        </section>
-      ) : (
-        <>
+          </section>
+        )}
+        {v.canEdit && (
+          <div className="ios-rows">
+            <RowButton icon="calendar" label={say("我的时间", "My times")} onClick={() => v.go("times")}
+              value={v.hasTimes ? say("已填写", "Added") : say("去填写", "Add")} />
+            {v.locked && !v.locked.link && (
+              <RowButton icon="video" label={say("会议链接", "Meeting link")} value={say("添加", "Add")} onClick={v.edit} />
+            )}
+          </div>
+        )}
+        {waiting && (
+          <section className="poll-wait">
+            <img src={waitArt} alt="" />
+            <h2>{v.open ? say("等大家回复", "Waiting for replies") : say("没有收到回复", "No replies")}</h2>
+            <p>{v.open
+              ? say("把邀请链接发给大家，有人选好时间后，这里会给出推荐。", "Send the invite link. Suggested times appear here as people reply.")
+              : say("重新开启后可以继续收集回复。", "Reopen the poll to collect replies.")}</p>
+            {v.open && (
+              <button type="button" className="btn btn-primary" onClick={v.share}>
+                <Icon name="share" size={18} /> {say("分享邀请链接", "Share invite link")}
+              </button>
+            )}
+          </section>
+        )}
+      </div>
+      {!waiting && (
+        <div className="detail-more">
           <Segments<Tab> label={t("View")} value={tab} onChange={setTab} options={[
             { id: "best", label: say("推荐", "Best") },
             { id: "grid", label: say("时间表", "Timetable") },
@@ -193,7 +196,7 @@ function Dashboard({ v }: { v: PollView }) {
           )}
           {tab === "grid" && <div className="poll-grid">{v.everyone}</div>}
           {tab === "people" && v.people}
-        </>
+        </div>
       )}
       {details && (
         <Dialog title={t("Meeting details")} onClose={() => setDetails(false)}>

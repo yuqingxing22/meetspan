@@ -105,6 +105,6 @@ export function usePollCards() {
   return {
     cards, total: polls.length, more, showMore: () => setLimit(n => n + CARD_LIMIT),
     loading: loading || cards.some(c => !c.participants && !c.failed),
-    failed: failed || cardError, retry,
+    failed: failed || cardError, retry, refresh,
   };
 }

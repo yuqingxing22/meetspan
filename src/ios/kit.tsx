@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import Dialog from "../components/Dialog";
@@ -24,6 +24,19 @@ interface BarProps {
   children?: ReactNode;
 }
 
+/** Whether the page has moved past a mark at the top of the screen. */
+function useScrolled() {
+  const mark = useRef<HTMLSpanElement>(null);
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    if (!mark.current || typeof IntersectionObserver === "undefined") return;
+    const seen = new IntersectionObserver(([e]) => setScrolled(!e.isIntersecting));
+    seen.observe(mark.current);
+    return () => seen.disconnect();
+  }, []);
+  return { mark, scrolled: scrolled || undefined };
+}
+
 /**
  * The bar at the top of every screen below a tab: one way out on the left,
  * the title once the large one has scrolled away, actions on the right.
@@ -31,9 +44,8 @@ interface BarProps {
  */
 export function NavBar({ title, back, stacked, onBack, kind = "back", pinned, children }: BarProps) {
   const navigate = useNavigate();
-  const mark = useRef<HTMLSpanElement>(null);
+  const { mark, scrolled } = useScrolled();
   const bar = useRef<HTMLElement>(null);
-  const [scrolled, setScrolled] = useState(false);
   const leave = () => {
     tick();
     if (onBack) return onBack();
@@ -43,13 +55,6 @@ export function NavBar({ title, back, stacked, onBack, kind = "back", pinned, ch
   };
   const latest = useRef(leave);
   latest.current = leave;
-
-  useEffect(() => {
-    if (!mark.current || typeof IntersectionObserver === "undefined") return;
-    const seen = new IntersectionObserver(([e]) => setScrolled(!e.isIntersecting));
-    seen.observe(mark.current);
-    return () => seen.disconnect();
-  }, []);
 
   useEffect(() => {
     if (kind !== "back") return;
@@ -93,7 +98,7 @@ export function NavBar({ title, back, stacked, onBack, kind = "back", pinned, ch
   return (
     <>
       <span ref={mark} className="ios-nav-mark" aria-hidden="true" />
-      <header ref={bar} className="ios-nav" data-scrolled={scrolled || undefined} data-pinned={pinned || undefined}>
+      <header ref={bar} className="ios-nav" data-kind={kind} data-scrolled={scrolled} data-pinned={pinned || undefined}>
         <button
           type="button"
           className="bar-btn"
@@ -104,6 +109,30 @@ export function NavBar({ title, back, stacked, onBack, kind = "back", pinned, ch
         </button>
         <span className="ios-nav-title" aria-hidden={!pinned || undefined}>{title}</span>
         <span className="ios-nav-actions">{children}</span>
+      </header>
+    </>
+  );
+}
+
+/**
+ * A tab's large title. It shrinks into a bar as the page scrolls, with the
+ * tab's actions beside it the whole way.
+ */
+export function TabTitle({ title, over, heading, children }: {
+  title: ReactNode;
+  /** A line above the title that scrolls away. */
+  over?: ReactNode;
+  heading?: Ref<HTMLHeadingElement>;
+  children?: ReactNode;
+}) {
+  const { mark, scrolled } = useScrolled();
+  return (
+    <>
+      {over && <p className="ios-over">{over}</p>}
+      <span className="ios-top-mark" ref={mark} aria-hidden="true" />
+      <header className="ios-top" data-scrolled={scrolled}>
+        <h1 className="page-title" ref={heading} tabIndex={-1}>{title}</h1>
+        {children && <span className="ios-nav-actions">{children}</span>}
       </header>
     </>
   );

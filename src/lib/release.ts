@@ -17,6 +17,12 @@ export const device = registerPlugin<{
   openSettings(): Promise<void>;
   enablePush(): Promise<PushToken>;
   disablePush(): Promise<void>;
+  /** Keyboards, menus and the area behind the page follow the app's own light or dark setting. */
+  appearance(options: { theme: "auto" | "light" | "dark"; background: number[] }): Promise<void>;
+  pullToRefresh(options: { enabled: boolean; top: number }): Promise<void>;
+  endRefresh(): Promise<void>;
+  addListener(event: "refresh" | "refreshReleased", handler: () => void): Promise<PluginListenerHandle>;
+  addListener(event: "shortcut", handler: (event: { action: string }) => void): Promise<PluginListenerHandle>;
   addListener(event: "inbox" | "inboxUpdated", handler: (event: { route?: string }) => void): Promise<PluginListenerHandle>;
 }>("MeetSpanDevice");
 export interface Policy {

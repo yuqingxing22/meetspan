@@ -12,7 +12,7 @@ import { useUser } from "../lib/useUser";
 import { Preferences, type PreferencePanel } from "../pages/Settings";
 import MySchedule from "../pages/MySchedule";
 import SettingsTemplates from "../pages/SettingsTemplates";
-import { NavBar } from "./kit";
+import { NavBar, TabTitle } from "./kit";
 import ManagePolls from "./ManagePolls";
 
 type Panel = PreferencePanel | "schedule" | "templates" | "polls";
@@ -82,7 +82,7 @@ export default function Me() {
 
   return (
     <div className="ios-me">
-      <h1 className="page-title" ref={header} tabIndex={-1}>{title}</h1>
+      <TabTitle title={title} heading={header} />
       <Link to="/settings?tab=account" className="ios-identity" onClick={tick}>
         <span className="ios-portrait" aria-hidden="true" style={signedIn ? { backgroundColor: avatarColor(data?.me?.id || user.uid), color: "white" } : undefined}>{signedIn ? initial(name) : <Icon name="user" size={29} />}</span>
         <span>

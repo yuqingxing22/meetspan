@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import Icon from "./Icon";
 import { t } from "../lib/i18n";
+import { nativeUI } from "../lib/nativeUI";
 
 interface Props {
   title: string;
@@ -22,7 +23,11 @@ export default function Dialog({ title, onClose, busy, alert, className = "", ch
     // The browser focuses the close button, which draws a ring around it.
     // Start on the sheet itself; the first Tab still reaches that button.
     if (document.activeElement?.closest(".modal-head")) sheet.current?.focus({ preventScroll: true });
-    return () => dialog.close();
+    const release = nativeUI.sheet?.(dialog);
+    return () => {
+      release?.();
+      dialog.close();
+    };
   }, []);
 
   return (

@@ -1,6 +1,12 @@
 import UIKit
 
-// Deliberately empty. SwiftUI owns the window, and a scene delegate that implements
+// Nearly empty on purpose. SwiftUI owns the window, and a scene delegate that implements
 // scene(_:openURLContexts:) would take URL delivery away from App.swift's .onOpenURL.
-// This exists so per-scene UIKit APIs that SwiftUI does not surface have somewhere to go.
-class SceneDelegate: UIResponder, UIWindowSceneDelegate {}
+// It only receives what SwiftUI does not surface: Home Screen quick actions.
+class SceneDelegate: UIResponder, UIWindowSceneDelegate {
+    func windowScene(_ windowScene: UIWindowScene, performActionFor shortcutItem: UIApplicationShortcutItem,
+                     completionHandler: @escaping (Bool) -> Void) {
+        MeetSpanDevicePlugin.open(shortcutItem)
+        completionHandler(true)
+    }
+}

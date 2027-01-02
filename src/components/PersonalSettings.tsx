@@ -60,12 +60,8 @@ export function Gate({
           {back.label}
         </Link>
       ))}
-      {actions ? (
-        <header className="ios-title">
-          <h1 className="page-title">{title}</h1>
-          {data?.me && <span>{actions}</span>}
-        </header>
-      ) : <h1 className="page-title">{title}</h1>}
+      {nativeUI.TabTitle && !back ? <nativeUI.TabTitle title={title}>{data?.me && actions}</nativeUI.TabTitle>
+        : <h1 className="page-title">{title}</h1>}
       {mobileWeb && deepLink && (
         <a className="btn" href={deepLink}>
           {say("在几时见 App 中打开", "Open in MeetSpan")}

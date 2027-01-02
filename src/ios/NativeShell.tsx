@@ -3,7 +3,7 @@ import { DateTime } from "luxon";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { subscribeUserChanges, isFirebaseConfigured } from "../firebase";
 import { t, useLang } from "../lib/i18n";
-import { canSignIn, tap, tick } from "../lib/native";
+import { canSignIn, reducedMotion, tap, tick } from "../lib/native";
 import { say, useSocial } from "../lib/social";
 import { usePrefs } from "../lib/prefs";
 import Icon from "../components/Icon";
@@ -13,7 +13,7 @@ import { nativeUI } from "../lib/nativeUI";
 import CreateFlow from "./CreateFlow";
 import CreatedScreen from "./CreatedScreen";
 import Guide from "./Guide";
-import { AskHost, BottomBar, going, NavBar } from "./kit";
+import { AskHost, BottomBar, going, NavBar, TabTitle } from "./kit";
 import PollDetail from "./PollDetail";
 import PrivateDetail from "./PrivateDetail";
 import Room from "./Room";
@@ -21,11 +21,13 @@ import Notices from "./Notices";
 import PollsHome from "./PollsHome";
 import ReplyFlow from "./ReplyFlow";
 import { Sky } from "./Sky";
+import { followTextSize, matchAppearance, sheet, usePullToRefresh, useRefresh } from "./system";
 import "./native.css";
 import "./screens.css";
+import "./system.css";
 
 Object.assign(nativeUI, {
-  Home: PollsHome, Create: CreateFlow, Created: CreatedScreen, Poll: PollDetail, Reply: ReplyFlow, Private: PrivateDetail, Room, Notices, NavBar, BottomBar,
+  Home: PollsHome, Create: CreateFlow, Created: CreatedScreen, Poll: PollDetail, Reply: ReplyFlow, Private: PrivateDetail, Room, Notices, NavBar, BottomBar, TabTitle, sheet,
 } satisfies typeof nativeUI);
 
 const roots = ["/", "/contacts", "/notifications", "/settings"];
@@ -80,14 +82,23 @@ function Today() {
   }, []);
   const date = DateTime.fromJSDate(now).setZone(tz || "local").setLocale(lang === "zh" ? "zh-CN" : "en-US");
   const label = (date.isValid ? date : DateTime.fromJSDate(now)).toFormat(lang === "zh" ? "M月d日 cccc" : "cccc, LLLL d");
-  return <header className="ios-today">
-    <div><span>{label}</span><h1>{say("我的排期", "My polls")}</h1></div>
-    <Link className="btn btn-primary" to="/new" onClick={tap}><Icon name="plus" size={18} />{t("New poll")}</Link>
-  </header>;
+  return (
+    <TabTitle title={say("我的排期", "My polls")} over={label}>
+      <Link className="bar-btn bar-add" to="/new" aria-label={t("New poll")} onClick={tap}><Icon name="plus" size={22} /></Link>
+    </TabTitle>
+  );
 }
 
 function TabBar({ unread }: { unread: number }) {
   const { data } = useSocial();
+  const { pathname, search } = useLocation();
+  // Tapping the tab you are on goes back to the top of its list.
+  function choose(e: React.MouseEvent, to: string) {
+    tick();
+    if (to !== pathname || search) return;
+    e.preventDefault();
+    window.scrollTo({ top: 0, behavior: reducedMotion() ? "auto" : "smooth" });
+  }
   const togetherUnread = (data?.groups || []).reduce((n, g) => n + (g.status === "invited" ? 1 : g.unread), 0) + (data?.requests.filter(r => r.incoming).length || 0);
   const tabs = [
     ["/", "calendar", say("排期", "Polls"), "polls"],
@@ -98,7 +109,7 @@ function TabBar({ unread }: { unread: number }) {
   return (
     <nav className="tabbar ios-dock" aria-label={t("Main")}>
       {tabs.map(([to, icon, label, target]) => (
-        <NavLink key={to} to={to} end data-tour={target} data-action={icon} onClick={tick}>
+        <NavLink key={to} to={to} end data-tour={target} data-action={icon} onClick={(e) => choose(e, to)}>
           <span><Icon name={icon} size={23} strokeWidth={1.85} /></span>
           {label}
           {icon === "users" && togetherUnread > 0 && <b className="ms-dot">{togetherUnread > 99 ? "99+" : togetherUnread}</b>}
@@ -152,6 +163,12 @@ export default function NativeShell({ pageKey, unread, touring, toggleTour }: Pr
       window.removeEventListener("scroll", save);
     };
   }, [pathname]);
+  useLayoutEffect(followTextSize, []);
+  useEffect(matchAppearance, []);
+  const { refresh } = useSocial();
+  useRefresh(refresh);
+  const listing = roots.slice(0, 3).includes(pathname) && !new URLSearchParams(search).has("group") && entry === "app";
+  usePullToRefresh(listing);
   const legal = pathname === "/privacy" || pathname === "/terms";
   const fromWelcome = legal && new URLSearchParams(search).has("welcome") && entry !== "app";
   useEffect(() => {

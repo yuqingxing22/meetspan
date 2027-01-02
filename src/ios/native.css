@@ -1,7 +1,6 @@
 /* Only the native shell imports this sheet. All screen insets are in CSS pixels. */
 html.native {
-  --tabbar-h: 76px;
-  --ios-gutter: clamp(18px, 5vw, 36px);
+  --ios-gutter: clamp(16px, 4.7vw, 36px);
   scroll-padding-top: calc(var(--safe-top) + 14px);
 }
 html.native body { background: var(--bg); }
@@ -24,26 +23,15 @@ html.native body { background: var(--bg); }
 .ios-page:is([data-screen="home"],[data-screen="settings"],[data-screen="contacts"],[data-screen="notifications"]) {
   max-width: 760px;
 }
-.ios-app .ios-page :is(.page-title,.ios-today h1) {
-  font-size: clamp(1.85rem, 5vw, 2.18rem);
-  letter-spacing: -.035em;
-  font-weight: 750;
-  line-height: 1.23;
+.ios-app .ios-page .page-title {
   text-wrap: balance;
   margin: 0;
 }
 .ios-app .ios-page h1[tabindex="-1"]:focus { outline: none; }
-.ios-app .card {
-  border-radius: 22px;
-  box-shadow: none;
-  border-color: var(--border-card);
-}
-.ios-app .ios-page .card .card { border-radius: 15px; }
+.ios-app .card { box-shadow: none; }
 .ios-app .ios-page .ms-list.card { padding: 0; }
 .ios-app .ios-page .page-head { margin-bottom: 22px; }
 .ios-app .ios-page .page-sub { line-height: 1.52; margin-top: 9px; color: var(--text-dim); }
-.ios-app .btn { min-height: 44px; }
-.ios-app .btn-primary { border-radius: 15px; }
 .ios-tutorial, .ios-skip, .ios-legal a {
   display: inline-flex;
   align-items: center;
@@ -71,19 +59,10 @@ html.native body { background: var(--bg); }
 .ios-app .ios-dock {
   display: grid;
   position: fixed;
-  bottom: max(10px, calc(var(--safe-bottom) - 8px));
-  inset-inline: calc(12px + var(--safe-left)) calc(12px + var(--safe-right));
   margin-inline: auto;
-  max-width: 540px;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  height: 68px;
   z-index: 30;
-  padding: 5px;
-  background: color-mix(in srgb, var(--surface) 89%, transparent);
-  backdrop-filter: saturate(1.6) blur(22px);
-  box-shadow: 0 4px 22px #10133817, 0 1px 4px #1013380d;
-  border: 1px solid var(--border-card);
-  border-radius: 36px;
+  backdrop-filter: saturate(1.7) blur(22px);
   transition: transform .18s;
 }
 .kb-open .ios-app .ios-dock { transform: translateY(calc(115% + var(--safe-bottom))); }
@@ -94,18 +73,11 @@ html.native body { background: var(--bg); }
   align-items: center;
   position: relative;
   height: 100%;
-  gap: 3px;
-  font-size: clamp(11px, .72rem, 13px);
-  font-weight: 550;
   line-height: 1.16;
-  color: var(--text-dim);
   text-decoration: none;
-  border-radius: 29px;
 }
 .ios-dock a > span { display: grid; place-items: center; height: 26px; }
-.ios-dock a.active { background: var(--brand-soft); color: var(--brand-ink); font-weight: 700; }
 .ios-dock .ms-dot { background: var(--danger); border: 1px solid var(--surface); color: white; }
-.ios-dock a:active, .ios-identity:active, .ios-row:active { background: var(--surface-3); }
 .ios-app .content:has(.ios-welcome) {
   padding-top: var(--safe-top) !important;
   padding-bottom: var(--safe-bottom) !important;
@@ -136,12 +108,10 @@ html.native body { background: var(--bg); }
 .ios-access { margin: clamp(26px, 7vh, 82px) auto 0; width: min(100%, 354px); }
 .ios-access p { color: var(--text-dim); font-size: .9rem; text-wrap: balance; line-height: 1.55; margin: 0 auto 16px; }
 .ios-app .signin-buttons { gap: 12px; margin-inline: auto; width: min(100%, 354px); max-width: none; }
-.ios-app .signin-btn { min-height: 51px; border-radius: 15px; font-size: 1.015rem; }
+.ios-app .signin-btn { min-height: 51px; font-size: 1.015rem; }
 .ios-skip { margin: 8px 0 0; min-height: 48px; }
 .ios-legal { display: flex; gap: 12px; align-items: center; margin-top: clamp(8px, 3vh, 32px); }
 .ios-legal, .ios-legal a { color: var(--text-faint); font-size: .8125rem; font-weight: 450; }
-.ios-today { margin-bottom: 22px; }
-.ios-today span { color: var(--text-dim); font-size: .93rem; font-weight: 550; display: block; margin-bottom: 5px; }
 .ios-empty, .ios-app .ms-empty.card {
   align-items: center;
   text-align: center;
@@ -181,8 +151,6 @@ html.native body { background: var(--bg); }
 .ios-me > .page-title { margin-bottom: 20px !important; }
 .ios-group,.ios-identity {
   margin-bottom: 20px;
-  border: 1px solid var(--border-card);
-  border-radius: 20px;
   background: var(--surface);
   overflow: hidden;
 }
@@ -237,9 +205,7 @@ html.native body { background: var(--bg); }
 .ios-detail .setting-note { font-size: .875rem; }
 .ios-detail .setting-input { font-size: max(1rem, 16px); }
 @media (min-width: 700px) {
-  .ios-app .content { padding-top: calc(32px + var(--safe-top)) !important; }
   .ios-welcome { padding-bottom: 4vh; }
-  .ios-today { margin-bottom: 32px; }
   .ios-row { min-height: 60px; }
 }
 @media (max-height: 540px) and (min-width: 580px) {
@@ -298,15 +264,12 @@ html.native body { background: var(--bg); }
   .ios-app .ios-dock { transition: none; }
 }
 
-.ios-today { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.ios-today .btn { white-space: normal; }
 .ios-empty p { margin-bottom: 6px; }
 .ios-settings-section h2 { font-size: .94rem; font-weight: 600; color: var(--text-dim); margin: 22px 14px 8px; }
 .ios-app .ios-page[data-screen="new"] { max-width: 760px; }
 .ios-page[data-screen="new"] .create-layout { display: grid; grid-template-columns: minmax(0, 1fr); }
 .ios-page[data-screen="new"] .create-aside { position: static; }
 .ios-page[data-screen="new"] .create-main > .card { padding: clamp(16px, 4vw, 26px); }
-:lang(zh) .ios-page :is(.page-title,.ios-today h1) { letter-spacing: 0; }
 
 .ios-app .ms-empty.card {
   align-items: flex-start;
@@ -321,4 +284,3 @@ html.native body { background: var(--bg); }
 .ios-app .ms-empty .signin-buttons { margin-inline: 0; }
 .ios-app .ms-empty > a.btn { padding-inline: 0; }
 .ios-app .ms-switch button { min-height: 44px; }
-.ios-app .ios-identity { background: var(--brand-soft); border-color: transparent; }

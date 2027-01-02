@@ -79,7 +79,7 @@ export function routeFromUrl(url: string): string | null {
   }
 }
 
-function reducedMotion(): boolean {
+export function reducedMotion(): boolean {
   return typeof window !== "undefined" && (document.documentElement.dataset.motion === "reduced" || !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
 }
 

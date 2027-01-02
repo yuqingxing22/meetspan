@@ -1,0 +1,393 @@
+/* The parts that follow Apple's Human Interface Guidelines: type, colors, bars,
+   controls, sheets and text sizes. Loaded after the screens, so it has the last word. */
+
+/* ---------- Type and color ---------- */
+html.native {
+  --font-sans: -apple-system, system-ui, "PingFang SC", sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  /* Surfaces stand apart by tone, not by outlines. */
+  --border-card: transparent;
+  --group: 24px;
+  --press: color-mix(in srgb, var(--text-faint) 16%, transparent);
+  --glass-fill: color-mix(in srgb, var(--surface) 72%, transparent);
+  --glass-edge: inset 0 0 0 .5px #ffffffb3, 0 0 0 .5px #10133814, 0 3px 14px #10133817;
+  --large-title: min(calc(1rem + 17px), 11.5vw);
+}
+html.native[data-theme="light"] {
+  --bg: #f2f2f7;
+  --surface-2: #f2f2f7;
+  --surface-3: #e5e5ec;
+  --border: #d8d9e0;
+  --text-dim: #565a69;
+  --brand-soft: color-mix(in srgb, var(--accent-base) 12%, #ffffff);
+}
+html.native[data-theme="dark"] { --glass-edge: inset 0 0 0 .5px #ffffff26, 0 3px 14px #00000059; }
+html.native body { overscroll-behavior-y: auto; }
+
+.ios-app .ios-page .page-title { font-size: calc(.88rem + 13px); font-weight: 700; letter-spacing: 0; line-height: 1.22; }
+.ios-app .ios-page .ios-top .page-title { font-size: var(--large-title); line-height: 1.15; text-wrap: nowrap; }
+
+/* Labels don't get selected by a long press, and links don't open a browser preview. */
+.ios-app { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.ios-app :is(input, textarea, .group-message p, .ms-code, [data-screen="faq"] .content-card, .legal),
+.ios-page:is([data-screen="privacy"], [data-screen="terms"], [data-screen="faq"], [data-screen="support"], [data-screen="about"]) {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* ---------- Bars ---------- */
+/* Content fades out under the bar instead of meeting a painted edge. */
+.ios-nav::before, .ios-top::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 -16px;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(to bottom, var(--bg) 52%, color-mix(in srgb, var(--bg) 78%, transparent) 76%, transparent);
+  opacity: 0;
+  transition: opacity .2s;
+}
+.ios-top::before { inset: calc(-1 * var(--safe-top)) calc(-1 * var(--pad)) -14px; }
+:is(.ios-nav, .ios-top)[data-scrolled]::before { opacity: 1; }
+
+.ios-nav > .bar-btn, .ios-nav > .ios-nav-actions:not(:empty), .ios-top .bar-btn:not(.bar-add) {
+  border: 0;
+  border-radius: 999px;
+  background: var(--glass-fill);
+  backdrop-filter: blur(14px) saturate(1.7);
+  box-shadow: var(--glass-edge);
+  color: var(--ink);
+}
+.ios-nav .ios-nav-actions { justify-self: end; gap: 0; }
+.ios-nav .ios-nav-actions :is(.bar-btn, .bar-text, .smart-entry-trigger) { color: var(--ink); }
+.ios-nav { padding-inline: calc(var(--pad) - 2px); }
+.ios-nav-title { font-size: min(1rem, 21px); font-weight: 600; }
+.bar-btn { transition: transform .16s var(--ease-out), background .12s; }
+.bar-btn:active { background: var(--press); transform: scale(1.06); }
+.bar-text { padding-inline: 16px; font-size: min(1rem, 21px); border-radius: 999px; color: var(--ink); }
+.bar-text:active, .ios-app .ios-nav .smart-entry-trigger:active { background: var(--press); }
+
+.ios-over { margin: 0 0 1px; font-size: .88rem; font-weight: 600; color: var(--text-dim); }
+.ios-top {
+  --pad: calc(50vw - 50%);
+  position: sticky;
+  top: var(--safe-top);
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+  margin-bottom: 14px;
+}
+.ios-top-mark { position: absolute; width: 1px; height: 1px; margin-top: calc(4px - var(--safe-top)); }
+.ms-stack > .ios-top { margin-bottom: 0; }
+.ios-top h1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; transform-origin: left center; transition: transform .24s var(--ease-out); }
+.ios-top[data-scrolled] h1 { transform: scale(.62); }
+.ios-top .ios-nav-actions { flex: none; gap: 10px; }
+.ios-top .bar-add { background: var(--accent-base); color: #fff; box-shadow: none; }
+.ios-top .bar-add:active { background: var(--brand-hover); }
+.ios-top .request-icon { position: relative; text-decoration: none; }
+.ios-top .request-icon .group-count { position: absolute; top: -4px; right: -4px; }
+
+/* Menus put the symbol first. */
+.bar-pop { padding: 6px; border-radius: 24px; box-shadow: 0 0 0 .5px var(--border), 0 14px 44px #10133833; }
+.bar-pop button { flex-direction: row-reverse; justify-content: flex-end; gap: 14px; min-height: 46px; padding: 8px 14px; border-radius: 18px; }
+.bar-pop button + button { box-shadow: none; }
+.bar-pop button[data-danger] { position: relative; margin-top: 13px; }
+.bar-pop button[data-danger]::before { content: ""; position: absolute; inset: -7px 14px auto; height: .5px; background: var(--border); }
+.bar-pop button:active { background: var(--press); }
+
+/* The main action floats over the end of the page. */
+.ios-bar { padding-top: 26px; border: 0; background: none; backdrop-filter: none; pointer-events: none; }
+.ios-bar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(to top, var(--bg) calc(100% - 34px), color-mix(in srgb, var(--bg) 70%, transparent) calc(100% - 16px), transparent);
+}
+.ios-bar > div > * { pointer-events: auto; }
+.ios-bar .btn-primary { min-height: 52px; font-size: 1.03rem; }
+.ios-bar .room-compose input { border-radius: 999px; padding-inline: 18px; }
+
+/* ---------- Tab bar ---------- */
+html.native { --tabbar-h: 70px; }
+.ios-app .ios-dock {
+  height: 62px;
+  padding: 4px;
+  inset-inline: calc(20px + var(--safe-left)) calc(20px + var(--safe-right));
+  bottom: max(12px, calc(var(--safe-bottom) - 10px));
+  max-width: 440px;
+  border: 0;
+  border-radius: 31px;
+  background: color-mix(in srgb, var(--surface) 80%, transparent);
+  box-shadow: var(--glass-edge), 0 8px 30px #1013381f;
+}
+.ios-dock a { gap: 1px; border-radius: 27px; font-size: 11px; font-weight: 600; color: var(--text-body); transition: background .18s; }
+.ios-dock a.active { background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--brand-ink); font-weight: 650; }
+.ios-dock a.active svg { fill: color-mix(in srgb, currentColor 24%, transparent); }
+.ios-dock a:active { background: var(--press); }
+.ios-app :is(.ms-dot, .request-icon .group-count) { background: #d0271b; border-color: transparent; color: #fff; font-size: 11.5px; line-height: 1; }
+
+/* ---------- Groups ---------- */
+/* A finger leaves no hover behind. */
+.ios-app a:where(.poll-row, .ios-line, .ios-row, .ios-identity, .poll-set > a:first-child, .ms-item):hover { color: inherit; }
+.ios-app :is(.card, .ios-rows, .ios-group, .ios-identity, .flow-calendar, .grid-wrap, .no-times, .slot-part > div, .option-card) { border: 0; border-radius: var(--group); }
+.ios-app .card .grid-wrap { border-radius: 0; }
+.ios-app .ios-page .card .card { border-radius: 16px; }
+.ios-app :is(.poll-set, .final-card) { border-radius: 28px; }
+:is(.ios-line, .poll-row, .slip):first-child { border-radius: var(--group) var(--group) 0 0; }
+:is(.ios-line, .poll-row, .slip):last-child { border-radius: 0 0 var(--group) var(--group); }
+:is(.ios-line, .poll-row, .slip):only-child { border-radius: var(--group); }
+:is(.ios-line:is(button, a), .poll-row, .ios-row, .ios-identity, .row-cover):active { background: var(--press); }
+.ios-line + .ios-line::before, .ios-row + .ios-row::before { right: 16px; }
+.ios-section > h2, .ios-settings-section h2 { font-size: .94rem; }
+
+/* A row that slides aside to show its actions. */
+.slip { position: relative; overflow: hidden; }
+.slip-row { position: relative; background: var(--surface); touch-action: pan-y; transition: transform .28s cubic-bezier(.2, .85, .2, 1); }
+.slip-row > .poll-row { border-radius: 0; }
+.slip-row > .poll-row:active { background: var(--press); }
+.ios-rows > :is(.poll-row, .slip) + .poll-row::before,
+.ios-rows > :is(.poll-row, .slip) + .slip .poll-row::before { content: ""; position: absolute; inset: 0 16px auto 74px; height: .5px; background: var(--border); }
+.slip-actions { position: absolute; inset: 0 0 0 auto; display: flex; }
+.slip-actions button {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 4px;
+  width: 76px;
+  padding: 0;
+  border: 0;
+  background: var(--accent-base);
+  color: #fff;
+  font: inherit;
+  font-size: .8rem;
+  font-weight: 600;
+}
+.slip-actions button[data-danger] { background: #c8281b; }
+.slip-actions button:active { filter: brightness(.88); }
+
+/* ---------- Buttons ---------- */
+.ios-app .btn {
+  height: auto;
+  min-height: 44px;
+  padding-block: 8px;
+  border-radius: 999px;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: normal;
+}
+.ios-app .btn:where(:not(.btn-primary, .btn-ghost, .btn-link, .btn-danger, .btn-danger-ghost, .btn-success, .btn-dark, .btn-on-dark)) {
+  border-color: transparent;
+  background: var(--brand-soft);
+  color: var(--brand-ink);
+}
+.ios-app .ios-nav .smart-entry-trigger { padding-inline: 14px; background: none; font-size: min(1rem, 21px); }
+.ios-app .btn:hover { transform: none; }
+.ios-app .btn:active:not(:disabled) { transform: scale(.97); filter: brightness(.94); }
+.ios-app .btn-primary, .ios-app .btn-primary:hover { border: 0; background: var(--accent-base); color: #fff; }
+.ios-app .btn-primary, .ios-app .btn-primary:not(:disabled):is(:hover, :active) { box-shadow: none; }
+.ios-app .btn-primary:disabled { background: var(--surface-3); color: var(--text-dim); }
+.ios-app .btn-sm { font-size: .94rem; }
+.ios-app .ms-trailing .btn { padding-inline: 16px; }
+/* Deleting is never the button that stands out. */
+.ios-app :is(.btn-danger, .btn-danger-ghost) { border-color: transparent; background: color-mix(in srgb, var(--danger) 13%, var(--surface)); color: var(--danger); }
+.ios-app .signin-btn { border-radius: 999px; }
+.ios-app :is(.ios-skip, .ios-tutorial, .bar-text, .btn-link):active { opacity: .55; }
+.ios-app :is(.flow-chips button, .chip, .day-tab, .private-day button, .flow-week button, .flow-people button, .flow-summary button, .room-go) { transition: background .14s, color .14s, transform .14s var(--ease-out); }
+.ios-app :is(.flow-chips button, .private-day button, .flow-week button, .flow-people button, .flow-summary button, .room-go):active { transform: scale(.96); }
+.flow-chips button, .private-day button { border-color: transparent; }
+.flow-chips button[aria-pressed="true"] { border-color: var(--brand); }
+
+/* iOS has no square checkboxes: a choice is a circle that fills in. */
+.ios-app input[type="checkbox"]:not([role="switch"]) {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  border: 1.5px solid var(--text-faint);
+  border-radius: 50%;
+  background: none;
+}
+.ios-app input[type="checkbox"]:not([role="switch"]):checked {
+  border-color: var(--accent-base);
+  background: var(--accent-base) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6.5 12.5 3.7 3.7 7.3-8'/%3E%3C/svg%3E") center / 20px no-repeat;
+}
+.ios-app input[type="checkbox"]:disabled { opacity: .45; }
+
+/* ---------- Segmented controls ---------- */
+/* The selected part is drawn inside a target that fills the control's height. */
+.ios-seg, .ios-app .ms-switch, .ios-app .ios-detail .setting-control .seg, .ios-app .board-toolbar .seg {
+  gap: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--surface-3);
+}
+:is(.ios-seg, .ios-detail .setting-control .seg, .board-toolbar .seg) button, .ios-app .ms-switch > * {
+  position: relative;
+  z-index: 0;
+  min-height: 44px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  box-shadow: none;
+  font-size: .94rem;
+  font-weight: 550;
+  color: var(--text-body);
+}
+:is(.ios-seg, .ios-detail .setting-control .seg, .board-toolbar .seg) button::before, .ios-app .ms-switch > *::before {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  z-index: -1;
+  border-radius: 999px;
+  transition: background .18s;
+}
+.ios-app :is(.ios-seg button[aria-pressed="true"], .setting-control .seg button.active, .board-toolbar .seg button.active, .ms-switch > :is([aria-current], [aria-pressed="true"])) { background: none; box-shadow: none; color: var(--ink); font-weight: 650; }
+.ios-app :is(.ios-seg button[aria-pressed="true"], .setting-control .seg button.active, .board-toolbar .seg button.active, .ms-switch > :is([aria-current], [aria-pressed="true"]))::before { background: var(--surface); box-shadow: 0 1px 5px #1013381f; }
+html[data-theme="dark"] .ios-app :is(.ios-seg button[aria-pressed="true"], .setting-control .seg button.active, .board-toolbar .seg button.active, .ms-switch > :is([aria-current], [aria-pressed="true"]))::before { background: #4a4f63; }
+
+.native .cal-head .icon-btn { border: 0; border-radius: 50%; background: none; color: var(--brand-ink); }
+.native .cal-head .icon-btn:disabled { color: var(--disabled); }
+
+/* ---------- Sheets and alerts ---------- */
+.native .modal-backdrop::backdrop { background: #0000005c; backdrop-filter: none; }
+.native .modal { border: 0; border-radius: 34px; background: var(--surface); }
+.native .modal-head { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; gap: 8px; padding-block: 16px 8px; touch-action: none; }
+.native .modal-head h2 { grid-column: 2; grid-row: 1; margin: 0; font-size: 1.03rem; font-weight: 650; text-align: center; }
+.native .modal-head .btn.icon-only { grid-column: 1; grid-row: 1; width: 44px; height: 44px; padding: 0; border-radius: 50%; background: var(--surface-3); color: var(--ink); }
+.native .modal-actions .btn { min-height: 52px; border-radius: 999px; }
+@media (max-width: 699px) {
+  .native .modal { border-radius: 34px 34px 0 0; }
+  .native .modal-backdrop:not([role="alertdialog"]) .modal-head::before {
+    content: "";
+    position: absolute;
+    top: 6px;
+    left: calc(50% - 18px);
+    width: 36px;
+    height: 5px;
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--text-faint) 46%, transparent);
+  }
+}
+.native .modal-backdrop[role="alertdialog"] .modal { max-width: 330px; border-radius: 34px; }
+.native [role="alertdialog"] .modal-head { display: block; }
+.native [role="alertdialog"] .modal-head h2 { text-align: start; font-size: 1.06rem; line-height: 1.35; }
+.native [role="alertdialog"] .modal-text { color: var(--text-dim); font-size: .97rem; }
+.native [role="alertdialog"] .modal-actions .btn { min-height: 48px; }
+
+/* ---------- iPad and other wide windows ---------- */
+/* The tabs sit at the top, in the same row as a screen's own bar. */
+@media (min-width: 700px) {
+  html.native { --tabbar-h: 0px; --tabs-h: 52px; --tabs-w: 372px; }
+  .ios-app .ios-dock {
+    top: calc(8px + var(--safe-top));
+    bottom: auto;
+    inset-inline: 0;
+    width: var(--tabs-w);
+    max-width: none;
+    height: var(--tabs-h);
+    border-radius: 26px;
+  }
+  .ios-app .ios-dock a { flex-direction: row; gap: 6px; border-radius: 21px; font-size: 15px; }
+  .ios-dock a > span { display: none; }
+  .ios-app .ios-dock .ms-dot { position: static; margin: 0; }
+  .kb-open .ios-app .ios-dock { transform: none; }
+  .ios-app .content { padding-top: calc(var(--tabs-h) + 26px + var(--safe-top)) !important; }
+  .ios-app .content:has(.ios-dock)::after { display: none; }
+  .ios-app .content::before { height: calc(var(--safe-top) + var(--tabs-h) + 14px); background: linear-gradient(to bottom, var(--bg) 60%, transparent); backdrop-filter: none; }
+  .ios-app .toast { bottom: calc(24px + var(--safe-bottom)); }
+
+  /* A screen's bar spans the window, so its buttons sit beside the tabs. */
+  .ios-nav {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    margin-top: calc(-26px - var(--tabs-h) - var(--safe-top));
+    margin-bottom: 18px;
+    padding: calc(8px + var(--safe-top)) calc(20px + var(--safe-right)) 0 calc(20px + var(--safe-left));
+    min-height: calc(var(--tabs-h) + 8px);
+  }
+  .ios-nav-title { max-width: calc(50vw - var(--tabs-w) / 2 - 92px); text-align: start; }
+  .ios-app:has(.ios-bar) .ios-dock { display: grid; }
+  /* Only a full-screen task covers the tabs. */
+  .ios-app:has([data-screen="new"]) .ios-dock { display: none; }
+  .ios-app [data-screen="new"] .ios-nav-title { max-width: none; text-align: center; }
+
+  .ios-top { top: calc(var(--safe-top) + var(--tabs-h) + 12px); }
+  .ios-top::before { inset: -14px calc(-1 * var(--pad)) -14px; }
+  .ios-top-mark { margin-top: calc(-1 * var(--tabs-h) - var(--safe-top) - 8px); }
+  .ios-app .ios-page .ios-top .page-title { font-size: calc(1rem + 17px); }
+}
+/* Two columns once both fit: what it is on the left, the choices on the right. */
+@media (min-width: 960px) {
+  .ios-app .ios-page:is([data-screen="home"], [data-screen="o"]) { max-width: 1040px; }
+  .polls-home:has(> .polls-now):has(> .polls-rest),
+  .poll-app:has(> .detail-more) { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); column-gap: 28px; align-items: start; }
+  .poll-app:has(> .detail-more) > :not(.detail-main, .detail-more) { grid-column: 1 / -1; }
+  .poll-app > .detail-main { position: sticky; top: calc(var(--safe-top) + var(--tabs-h) + 24px); }
+  .detail-more > .ios-seg { margin-top: 0; }
+  .polls-rest > .ios-section:first-child { margin-top: 0; }
+}
+
+/* ---------- Large text ---------- */
+/* What people read grows; the frame around it (bars, badges, portraits) needn't. */
+.ios-app .ms-avatar { font-size: min(1.05rem, 19px); }
+.ios-app .ms-identity > span, .ios-app .account-avatar { font-size: min(1.12rem, 20px); line-height: 1; }
+.ios-app .group-message .ms-avatar { font-size: min(.88rem, 15px); }
+.ios-app .ms-group-avatar .ms-avatar, .ios-app .invited-by .ms-avatar { font-size: min(.78rem, 13px); }
+.ios-app .ms-group-avatar[data-count="1"] .ms-avatar, .ios-app .flow-face .ms-avatar { font-size: min(1.1rem, 20px); }
+.ios-app .hours-scale { font-size: min(.78rem, 14px); }
+.ios-app .hours-values select { height: auto; padding-block: 8px; }
+.ios-app .flow-title input { font-size: max(1.06rem, 18px) !important; }
+.ios-seg button:lang(zh) { white-space: nowrap; }
+[data-type="large"] .ios-nav .smart-entry-trigger { width: 44px; padding: 0; font-size: 0; }
+[data-type="large"] .ios-app:has(.ios-bar) .content { padding-bottom: calc(13rem + var(--safe-bottom)) !important; }
+[data-type="large"] .poll-row, [data-type="large"] .ios-line { flex-wrap: wrap; row-gap: 6px; }
+[data-type="large"] .poll-row { padding-right: 34px; }
+[data-type="large"] .poll-row > .ios-line-chevron { position: absolute; right: 12px; top: 50%; }
+[data-type="large"] .poll-date { width: 2.7rem; height: 2.9rem; }
+[data-type="large"] .poll-text { flex-basis: calc(100% - 2.7rem - 12px); }
+[data-type="large"] .poll-row > .poll-badge { margin-left: calc(2.7rem + 12px); }
+[data-type="large"] .poll-badge { max-width: 100%; white-space: normal; text-align: start; }
+[data-type="large"] .poll-text strong { -webkit-line-clamp: 4; }
+[data-type="large"] .ios-notices .poll-text small { white-space: normal; }
+[data-type="large"] .ios-line-value { flex: 1 1 100%; max-width: none; text-align: start; }
+[data-type="large"] .ios-line:has(.ios-line-value) { padding-right: 34px; }
+[data-type="large"] .ios-line:has(.ios-line-value) > .ios-line-chevron { position: absolute; right: 12px; top: 50%; }
+[data-type="large"] .ios-line select { max-width: 100%; margin-left: -8px; text-align: start; }
+[data-type="large"] .ios-line:has(select) > .ios-line-label { flex-basis: 100%; }
+[data-type="large"] .ios-app :is(input[type="text"], input[type="email"], input[type="number"], input[type="date"]) { height: auto; min-height: 1.9em; }
+[data-type="large"] .ios-app .page-title { text-wrap: wrap; }
+[data-type="large"] :is(.flow-summary, .bar-pair, [role="alertdialog"] .modal-actions) { grid-template-columns: 1fr; grid-auto-flow: row; }
+[data-type="large"] .flow-row { flex-wrap: wrap; row-gap: 0; }
+[data-type="large"] .flow-row input { flex-basis: 100%; text-align: start; }
+[data-type="large"] .ios-bar-note { flex-wrap: wrap; justify-content: center; text-align: center; }
+[data-type="large"] .ios-row { flex-wrap: wrap; }
+
+/* ---------- Increase contrast ---------- */
+@media (prefers-contrast: more) {
+  html.native { --border-card: var(--text-faint); --border: var(--text-faint); --border-input: var(--text-dim); --glass-fill: var(--surface); --press: color-mix(in srgb, var(--ink) 20%, transparent); }
+  html.native[data-theme="light"] { --text-body: #1c1d26; --text-dim: #333644; --text-faint: #4a4e5e; --brand-ink: #2a2391; --good: #14552f; --warn-ink: #663300; --danger: #8f150c; }
+  html.native[data-theme="dark"] { --text-body: #f0f1f7; --text-dim: #d3d6e2; --text-faint: #c0c4d4; --brand-ink: #dcdcff; --good: #8df0b6; --warn-ink: #ffdb9f; --danger: #ffb0a8; }
+  .ios-app :is(.card, .ios-rows, .ios-group, .ios-identity, .poll-set, .flow-calendar, .ios-seg, .ms-switch, .ios-dock) { border: 1px solid var(--border-card); }
+  .ios-nav > .bar-btn, .ios-nav > .ios-nav-actions:not(:empty), .ios-top .bar-btn:not(.bar-add) { border: 1px solid var(--border-card); backdrop-filter: none; }
+  .ios-nav::before, .ios-top::before { background: var(--bg); border-bottom: 1px solid var(--border); bottom: 0; }
+}
+@media (prefers-reduced-transparency: reduce) { html.native { --glass-fill: var(--surface); } }
+html.native[data-transparency="reduced"] { --glass-fill: var(--surface); }
+@media (prefers-reduced-motion: reduce) {
+  .ios-top h1, .bar-btn, .slip-row { transition: none !important; }
+  .ios-app :is(.btn, .bar-btn, button):active { transform: none !important; }
+}
+
+/* Pull to refresh: the page makes room for the spinner, the bars stay put */
+.ios-app .ios-page { transition: margin-top .32s cubic-bezier(.2, .8, .2, 1); }
+.refreshing .ios-app .ios-page { margin-top: 52px; }
+.no-slide .ios-app .ios-page { transition: none; }
+@media (prefers-reduced-motion: reduce) { .ios-app .ios-page { transition: none; } }
+.ios-app [data-panel="schedule"] .link-btn { min-height: 44px; }

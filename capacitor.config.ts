@@ -20,7 +20,7 @@ const config: CapacitorConfig = {
     // The page draws under the status bar and home indicator and pads itself
     // with safe-area insets (see styles/shell.css).
     contentInset: "never",
-    backgroundColor: "#f7f7fb",
+    backgroundColor: "#f2f2f7",
   },
   ...(devUrl ? { server: { url: devUrl, cleartext: true } } : {}),
   plugins: {

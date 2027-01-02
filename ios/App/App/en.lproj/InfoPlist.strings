@@ -2,3 +2,4 @@
 "CFBundleName" = "MeetSpan";
 
 "NSCameraUsageDescription" = "Scan meeting details to fill your scheduling draft.";
+"NewPollShortcut" = "New Poll";

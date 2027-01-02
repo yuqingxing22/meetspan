@@ -1,7 +1,7 @@
 import type { ComponentType } from "react";
 import type { CreateForm } from "../ios/CreateFlow";
 import type { CreatedView } from "../ios/CreatedScreen";
-import type { BottomBar, NavBar } from "../ios/kit";
+import type { BottomBar, NavBar, TabTitle } from "../ios/kit";
 import type { NoticesView } from "../ios/Notices";
 import type { PollView } from "../ios/PollDetail";
 import type { PrivateView } from "../ios/PrivateDetail";
@@ -25,4 +25,7 @@ export const nativeUI: {
   Notices?: ComponentType<{ view: NoticesView }>;
   NavBar?: typeof NavBar;
   BottomBar?: typeof BottomBar;
+  TabTitle?: typeof TabTitle;
+  /** Lets a sheet be pulled down to close it. */
+  sheet?: (dialog: HTMLDialogElement) => () => void;
 } = {};

@@ -1,17 +1,25 @@
+import { useEffect, useRef, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { DateTime } from "luxon";
 import DayBand from "../components/DayBand";
 import Icon from "../components/Icon";
 import { localTime, replyLabel } from "../components/Inbox";
+import { ask } from "../lib/ask";
 import { finalizedSessions } from "../lib/finalized";
 import { getLang, t } from "../lib/i18n";
+import { mailerEnabled } from "../lib/mailer";
 import { meetingService } from "../lib/meetingLink";
+import { inviteLink, shareLink, tap } from "../lib/native";
 import { pollDatesLabel } from "../lib/pollLabel";
 import { usePrefs } from "../lib/prefs";
 import { sessionsInFirstWeek } from "../lib/repeat";
 import { detectTz, formatRange } from "../lib/slots";
 import { say, useSocial } from "../lib/social";
+import { deletePolls } from "../lib/useMyPolls";
+import { useToast } from "../lib/useToast";
 import { Sky } from "./Sky";
+import SwipeRow from "./SwipeRow";
+import { useRefresh } from "./system";
 import { CARD_LIMIT, type PollCard, type usePollCards } from "../lib/usePollCards";
 
 interface Item {
@@ -26,6 +34,8 @@ interface Item {
   section: "todo" | "open" | "done";
   /** Where it goes in its section: soonest first while open, latest first after. */
   order: number;
+  /** A poll this account runs: it can be shared and deleted from the list. */
+  mine?: PollCard;
   next?: { start: number; end: number; link?: string; people: { id: string; name: string; tz: string }[] };
 }
 
@@ -67,6 +77,7 @@ function fromPoll(c: PollCard, tz: string): Item {
       : meta?.status === "closed" ? { text: t("Closed"), tone: "muted" } : undefined,
     section: ended ? "done" : c.fresh ? "todo" : "open",
     order: first ?? Infinity,
+    mine: guest || !meta ? undefined : c,
     next: final.length && !weekly && !over ? {
       start: final[0].startMs, end: final[0].endMs, link: meta?.meetingLink,
       people: participants.map((p) => ({ id: p.id, name: p.codename, tz: p.tz })),
@@ -78,6 +89,27 @@ function fromPoll(c: PollCard, tz: string): Item {
 export default function PollsHome({ state }: { state: ReturnType<typeof usePollCards> }) {
   const tz = usePrefs().tz || detectTz();
   const { data } = useSocial();
+  const { show, node } = useToast();
+  // Pulling the list down waits until the polls have loaded again.
+  const loaded = useRef<() => void>();
+  useEffect(() => {
+    if (!state.loading) loaded.current?.();
+  }, [state.loading]);
+  useRefresh(() => new Promise<void>((done) => {
+    loaded.current = done;
+    state.refresh();
+  }));
+  async function remove(c: PollCard) {
+    if (!(await ask({
+      title: c.title ? say("删除“" + c.title + "”？", "Delete “" + c.title + "”?") : say("删除这场排期？", "Delete this poll?"),
+      body: say("所有回复会一起删除，无法恢复。", "All replies go with it. This can’t be undone."),
+      yes: t("Delete"), danger: true,
+    }))) return;
+    const r = await deletePolls([{ pollId: c.pollId, token: c.token, title: c.title, createdAt: c.createdAt }]);
+    show(r.failed ? t("{n} couldn't be changed. Please try again.", { n: r.failed }) : t("Deleted 1 poll"));
+    if (r.done) state.refresh();
+  }
+  const row = (i: Item) => <Row key={i.key} item={i} remove={remove} />;
   const now = Date.now();
   const items = state.cards.map((c) => fromPoll(c, tz));
   for (const c of data?.cards ?? []) {
@@ -113,35 +145,40 @@ export default function PollsHome({ state }: { state: ReturnType<typeof usePollC
   const todo = pick("todo"), open = pick("open"), done = pick("done");
   if (!items.length && !requests) return state.loading
     ? <p role="status" className="ios-footnote">{t("Loading…")}</p>
-    : <Empty />;
+    : <><Empty />{node}</>;
   return (
     <div className="polls-home">
-      {next && <Next item={next} tz={tz} />}
-      {(todo.length > 0 || requests > 0) && (
-        <section className="ios-section">
-          <h2>{say("等你处理", "Needs attention")}</h2>
-          <div className="ios-rows">
-            {requests > 0 && (
-              <Link className="poll-row" to="/contacts?tab=friends&requests=1">
-                <span className="poll-date" data-icon><Icon name="userCheck" size={22} /></span>
-                <span className="poll-text"><strong>{say("好友申请", "Friend requests")}</strong><small>{say("确认后可以互发邀请", "Accept to invite each other")}</small></span>
-                <b className="poll-badge" data-tone="new">{requests}</b>
-                <Icon name="chevronRight" size={16} className="ios-line-chevron" />
-              </Link>
-            )}
-            {todo.map((i) => <Row key={i.key} item={i} />)}
-          </div>
-        </section>
-      )}
-      {open.length > 0 && <List title={say("进行中", "In progress")} items={open} />}
-      {state.more && (
-        <button type="button" className="btn" onClick={state.showMore}>{t("Show more invitations")}</button>
-      )}
-      {done.length > 0 && <List title={say("已结束", "Past")} items={done} />}
-      {state.total > CARD_LIMIT && (
-        <Link className="btn" to="/settings?tab=polls">{t("All {n} polls", { n: state.total })}</Link>
-      )}
+      {(next || todo.length > 0 || requests > 0) && <div className="polls-now">
+        {next && <Next item={next} tz={tz} />}
+        {(todo.length > 0 || requests > 0) && (
+          <section className="ios-section">
+            <h2>{say("等你处理", "Needs attention")}</h2>
+            <div className="ios-rows">
+              {requests > 0 && (
+                <Link className="poll-row" to="/contacts?tab=friends&requests=1">
+                  <span className="poll-date" data-icon><Icon name="userCheck" size={22} /></span>
+                  <span className="poll-text"><strong>{say("好友申请", "Friend requests")}</strong><small>{say("确认后可以互发邀请", "Accept to invite each other")}</small></span>
+                  <b className="poll-badge" data-tone="new">{requests}</b>
+                  <Icon name="chevronRight" size={16} className="ios-line-chevron" />
+                </Link>
+              )}
+              {todo.map(row)}
+            </div>
+          </section>
+        )}
+      </div>}
+      {(open.length > 0 || done.length > 0 || state.more || state.total > CARD_LIMIT) && <div className="polls-rest">
+        {open.length > 0 && <List title={say("进行中", "In progress")} rows={open.map(row)} />}
+        {state.more && (
+          <button type="button" className="btn" onClick={state.showMore}>{t("Show more invitations")}</button>
+        )}
+        {done.length > 0 && <List title={say("已结束", "Past")} rows={done.map(row)} />}
+        {state.total > CARD_LIMIT && (
+          <Link className="btn" to="/settings?tab=polls">{t("All {n} polls", { n: state.total })}</Link>
+        )}
+      </div>}
       {state.loading && <span className="sr-only" role="status">{t("Loading…")}</span>}
+      {node}
     </div>
   );
 }
@@ -152,6 +189,7 @@ function Empty() {
       <Sky small />
       <h2>{say("还没有排期", "No polls yet")}</h2>
       <p>{say("选几个合适的日期，让大家在各自的时区里选时间。", "Pick a few dates. Everyone can reply in their own time zone.")}</p>
+      <Link className="btn btn-primary" to="/new" onClick={tap}>{t("New poll")}</Link>
       <Link className="ios-tutorial" to="/new?tour=1">
         <Icon name="help" size={17} />{say("看看怎么用", "Take a quick tour")}
       </Link>
@@ -159,17 +197,18 @@ function Empty() {
   );
 }
 
-function List({ title, items }: { title: string; items: Item[] }) {
+function List({ title, rows }: { title: string; rows: ReactNode }) {
   return (
     <section className="ios-section">
       <h2>{title}</h2>
-      <div className="ios-rows">{items.map((i) => <Row key={i.key} item={i} />)}</div>
+      <div className="ios-rows">{rows}</div>
     </section>
   );
 }
 
-function Row({ item: i }: { item: Item }) {
-  return (
+function Row({ item: i, remove }: { item: Item; remove: (c: PollCard) => void }) {
+  const mine = i.mine;
+  const link = (
     <Link className="poll-row" to={i.to} data-done={i.section === "done" || undefined}>
       <span className="poll-date" aria-hidden="true">
         {i.weekly ? <Icon name="repeat" size={22} /> : i.at ? <>
@@ -183,6 +222,22 @@ function Row({ item: i }: { item: Item }) {
       {i.badge && <b className="poll-badge" data-tone={i.badge.tone}>{i.badge.text}</b>}
       <Icon name="chevronRight" size={16} className="ios-line-chevron" />
     </Link>
+  );
+  if (!mine) return link;
+  return (
+    <SwipeRow actions={[
+      ...(mine.meta?.status === "open" ? [{
+        label: say("分享", "Share"), icon: "share" as const,
+        onSelect: () => void shareLink({
+          title: i.title,
+          text: t("Choose the times you’re free in your own time zone. No sign-up needed."),
+          url: inviteLink(mine.pollId),
+        }),
+      }] : []),
+      ...(mailerEnabled ? [{ label: t("Delete"), icon: "trash" as const, danger: true, onSelect: () => remove(mine) }] : []),
+    ]}>
+      {link}
+    </SwipeRow>
   );
 }
 

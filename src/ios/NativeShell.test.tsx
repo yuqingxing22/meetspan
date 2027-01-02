@@ -42,6 +42,13 @@ describe("iOS navigation", () => {
       expect(html).toContain('href="' + path + '"');
     }
   });
+  it("offers a new poll from the home header, not from the tab bar", () => {
+    const html = view("/", 0, "en");
+    const add = html.match(/<a\b[^>]*class="[^"]*bar-add[^"]*"[^>]*>/)?.[0];
+    expect(add).toContain('href="/new"');
+    expect(add).toContain('aria-label="New poll"');
+    expect(html.match(/<h1\b/g)).toHaveLength(1);
+  });
   it("routes links and notification taps straight to the requested screen", () => {
     expect(view("/contacts?code=ABCD234567")).toContain("direct invite");
     const html = view("/notifications", 101);

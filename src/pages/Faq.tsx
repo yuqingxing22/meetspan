@@ -97,6 +97,7 @@ const EN: Item[] = [
     a: [
       "Guests can open invite links in a browser without installing anything. The iPhone and iPad app is being prepared for the App Store and isn’t available to download yet.",
       "In the app, you can use the share sheet and open a new event with “Add to Calendar”. MeetSpan doesn’t read your device’s calendar. Google Calendar import is available on the website. If a web poll doesn’t appear in the app, open its organizer link on that device.",
+      "In the app, tap the plus button at the top of Polls to start a poll, or touch and hold the app icon and choose “New Poll”. Swipe left on a poll you created to share or delete it. Pull down on Polls, Together or Alerts to refresh. Text follows the size you set in iOS. On iPad, the tabs are at the top.",
       "To get alerts for invitations, changes and group replies, sign in to the app and go to Me → Notifications. You can turn each type on or off and set quiet hours.",
     ],
   },
@@ -239,6 +240,7 @@ const ZH: Item[] = [
     a: [
       "参与者可以直接用浏览器打开邀请链接，无需安装应用。iPhone 和 iPad 版正在准备上架 App Store，暂时还不能下载。",
       "在 App 中可以使用系统分享面板，点“添加到日历”即可打开新建日程页面。几时见不会读取设备日历。从 Google 日历导入忙闲时段请使用网页版。如果 App 里没有显示你在网页上创建的排期，可以在这台设备上打开管理链接。",
+      "在 App 里，点“排期”页右上角的加号新建排期，也可以长按 App 图标选择“新建排期”。在自己创建的排期上向左滑，可以分享或删除。在“排期”“一起”“通知”页下拉即可刷新。文字大小跟随 iOS 设置。iPad 上的标签栏在顶部。",
       "想收到邀请、改期和小组回复的提醒，请在 App 中登录，前往“我的 → 通知”开启。每类提醒都可以单独开关，也可以设置免打扰时段。",
     ],
   },

@@ -12,7 +12,7 @@
   min-width: 17px;
   padding: 1px 4px;
   border-radius: 12px;
-  font-size: 11px;
+  font-size: 0.6875rem;
   background: var(--brand);
   color: var(--on-brand);
   text-align: center;
@@ -115,7 +115,7 @@
   text-align: center;
 }
 .ms-identity > span {
-  font-size: 23px;
+  font-size: 1.4375rem;
   width: 44px;
   height: 44px;
   flex: none;
@@ -157,7 +157,7 @@
   min-width: 0;
 }
 .ms-stack :is(input:not([type="checkbox"]), select) {
-  font-size: 16px;
+  font-size: 1rem;
   min-width: 0;
   max-width: 100%;
   min-height: 44px;
@@ -363,16 +363,16 @@ a.ms-item:active { background: var(--surface-3); }
 .ms-person .btn-ghost { margin-inline: -6px -10px; }
 .ms-identity strong { font-weight: 620; }
 .ms-glyph { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 11px; background: var(--brand-soft); color: var(--brand-ink); }
-.ms-avatar { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%; color: #fff; font-size: 14px; font-weight: 650; line-height: 1; }
+.ms-avatar { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%; color: #fff; font-size: 0.875rem; font-weight: 650; line-height: 1; }
 .ms-avatars { display: flex; flex: none; }
 .ms-avatars .ms-avatar { box-shadow: 0 0 0 2px var(--surface); }
 .ms-avatars .ms-avatar + .ms-avatar { margin-left: -11px; }
 .group-members > span:nth-child(2) { white-space: nowrap; }
 .ms-group-avatar { position: relative; flex: none; width: 44px; height: 44px; }
 .ms-group-avatar[data-count="0"] { display: grid; place-items: center; border-radius: 50%; color: var(--brand-ink); background: var(--brand-soft); }
-.ms-group-avatar .ms-avatar { position: absolute; inset: 0 auto auto 0; width: 29px; height: 29px; font-size: 13px; box-shadow: 0 0 0 2px var(--surface); }
+.ms-group-avatar .ms-avatar { position: absolute; inset: 0 auto auto 0; width: 29px; height: 29px; font-size: 0.8125rem; box-shadow: 0 0 0 2px var(--surface); }
 .ms-group-avatar .ms-avatar + .ms-avatar { inset: auto 0 0 auto; }
-.ms-group-avatar[data-count="1"] .ms-avatar { width: 44px; height: 44px; font-size: 18px; }
+.ms-group-avatar[data-count="1"] .ms-avatar { width: 44px; height: 44px; font-size: 1.125rem; }
 
 .ms-section { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .ms-stack h3 { margin: 0; font-size: .95rem; font-weight: 600; line-height: 1.4; color: var(--text-dim); }
@@ -444,7 +444,7 @@ a.ms-item:active { background: var(--surface-3); }
 .smart-warnings { margin: 0; padding-inline-start: 32px; }
 .smart-warnings li + li { margin-top: 6px; }
 .modal:focus { outline: none; }
-.ms-field textarea { font: inherit; font-weight: 400; font-size: 16px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; color: var(--text); background: var(--surface); resize: vertical; min-height: 130px; width: 100%; }
+.ms-field textarea { font: inherit; font-weight: 400; font-size: 1rem; padding: 12px; border: 1px solid var(--border); border-radius: 12px; color: var(--text); background: var(--surface); resize: vertical; min-height: 130px; width: 100%; }
 .appearance-preview { background: var(--surface-2); border-radius: 16px; padding: 14px; }
 .appearance-preview .ms-row { padding-block: 14px; }
 [data-spacing="compact"] :is(.ms-row, .ms-cardlink, .appearance-preview .ms-row) { padding-block: 8px; }
