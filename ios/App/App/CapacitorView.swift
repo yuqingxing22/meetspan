@@ -26,6 +26,7 @@ class MeetSpanViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(MeetSpanDevicePlugin())
         bridge?.registerPluginInstance(MeetSpanTextPlugin())
         bridge?.registerPluginInstance(MeetSpanZonePlugin())
+        bridge?.registerPluginInstance(MeetSpanTapPlugin())
         // Capacitor turns the system's elastic scrolling off.
         webView?.scrollView.bounces = true
         webView?.scrollView.alwaysBounceVertical = true

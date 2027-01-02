@@ -8,7 +8,7 @@ import ScheduleFill from "../components/ScheduleFill";
 import CalendarImport from "../components/CalendarImport";
 import Icon from "../components/Icon";
 import DayBand from "../components/DayBand";
-import { canAddToCalendar, success } from "../lib/native";
+import { inviteLink, canAddToCalendar, success } from "../lib/native";
 import { addSessionsToCalendar } from "../lib/nativeCalendar";
 import { detectTz, formatRange, formatSlot, localRange, tzInfo } from "../lib/slots";
 import {
@@ -521,7 +521,7 @@ function Participate() {
 
   if (nativeUI.Reply) return (
     <nativeUI.Reply view={{
-      title: meta.title || t("When are you free?"), closed, host: meta.organizerName, hostId: meta.organizerUid,
+      link: inviteLink(pollId), title: meta.title || t("When are you free?"), closed, host: meta.organizerName, hostId: meta.organizerUid,
       dates: datesLabel, weekly: meta.dateMode === "weekly", replies: respondedCount, deadline: meta.deadline, deadlinePassed,
       manage: organizerToken ? `/o/${pollId}?k=${organizerToken}` : undefined,
       outcome, decided: finalSessions.length > 0, name: codename.trim(), city: myCity, email: email.trim(),

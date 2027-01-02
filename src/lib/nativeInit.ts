@@ -36,7 +36,7 @@ export function startNative(go: (route: string) => void): () => void {
     device.addListener("refresh", () => window.dispatchEvent(new Event("meetspan.refresh"))),
     device.addListener("refreshReleased", () => window.dispatchEvent(new Event("meetspan.released"))),
     device.addListener("shortcut", ({ action }) => {
-      if (action === "new") go("/new");
+      if (action === "new" || action === "tap") go("/" + action);
     }),
     App.addListener("appUrlOpen", ({ url }) => {
       const route = routeFromUrl(url);

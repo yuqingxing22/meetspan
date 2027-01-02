@@ -3,3 +3,6 @@
 
 "NSCameraUsageDescription" = "Scan meeting details to fill your scheduling draft.";
 "NewPollShortcut" = "New Poll";
+"NSLocalNetworkUsageDescription" = "Finds the phone next to you that has “Tap Phones” open, to swap free times.";
+"NSNearbyInteractionUsageDescription" = "Notices when two phones are brought together, to swap free times.";
+"TapShortcut" = "Tap Phones";

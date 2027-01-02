@@ -8,9 +8,12 @@ import { getLang, t } from "../lib/i18n";
 import { tap, tick } from "../lib/native";
 import { say } from "../lib/social";
 import { BottomBar, NavBar, RowButton, Segments, useTapHint } from "./kit";
+import { useAirDrop } from "./tapPhone";
 
 /** What the reply page hands over: its state and shared parts. */
 export interface ReplyView {
+  /** The invitation itself, to pass on. */
+  link: string;
   title: string;
   closed: boolean;
   host: string;
@@ -53,6 +56,7 @@ const day = (iso: string) => DateTime.fromISO(iso).toFormat(getLang() === "zh" ?
 export default function ReplyFlow({ view: v }: { view: ReplyView }) {
   const navigate = useNavigate();
   const hint = useTapHint();
+  useAirDrop(v.link, v.title);
   const [tab, setTab] = useState<"mine" | "group">("mine");
   const [who, setWho] = useState(false);
   // Once a time is chosen, that is what people come for. Their answer waits behind a row.

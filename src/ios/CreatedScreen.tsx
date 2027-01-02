@@ -9,6 +9,7 @@ import { shareLink, tap } from "../lib/native";
 import { say } from "../lib/social";
 import { copyText } from "../lib/useToast";
 import { BottomBar, Group, NavBar, RowButton } from "./kit";
+import { useAirDrop } from "./tapPhone";
 
 export interface CreatedView {
   id: string;
@@ -28,6 +29,7 @@ export default function CreatedScreen({ view: v }: { view: CreatedView }) {
   const [qr, setQr] = useState(false);
   const name = v.title || t("Untitled poll");
   const poll = `/o/${v.id}?k=${v.token}`;
+  useAirDrop(v.invite, name);
   return (
     <div className="created-app">
       <NavBar title={say("投票已建好", "Poll ready")} kind="close" back="/" />
@@ -46,6 +48,7 @@ export default function CreatedScreen({ view: v }: { view: CreatedView }) {
           v.show(ok ? t("Invite link copied") : t("Couldn’t copy. Select the text and copy it manually."));
         }} />
         <RowButton icon="qr" label={say("显示二维码", "Show QR code")} onClick={() => setQr(true)} />
+        <RowButton icon="tap" label={say("贴一贴，传给旁边的人", "Tap phones with someone here")} onClick={() => navigate("/tap?poll=" + v.id)} />
       </Group>
       <Group note={say("管理链接能修改和删除这个投票，请自己保存，不要转发。", "The organizer link can change or delete this poll. Keep it to yourself.")}>
         <RowButton icon="calendar" label={say("填写我的时间", "Add my times")} onClick={() => navigate(poll + "&view=times")} />

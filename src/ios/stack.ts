@@ -58,6 +58,8 @@ export function screenOf(route: string): string {
 }
 
 const ROOTS = ["/", "/contacts", "/notifications", "/settings"];
+/** Full-screen tasks rise from below. */
+const TASKS = ["/new", "/tap"];
 export const isRoot = (screen: string) => ROOTS.includes(screen);
 /** How deep a screen lies: 0 for a tab, 1 for what it opens, 2 for a part of that. */
 export const depthOf = (screen: string) =>
@@ -256,7 +258,7 @@ export class Screen extends Component<Props> {
     const next = this.props.screen, depth = this.props.depth ?? depthOf(next);
     const back = going.back || depth < old.depth;
     going.back = false;
-    stack.move = next === "/new" ? "up" : back ? (old.screen === "/new" ? "down" : "back") : depth ? "push" : "tab";
+    stack.move = TASKS.includes(next) && !back ? "up" : back ? (TASKS.includes(old.screen) ? "down" : "back") : depth ? "push" : "tab";
     if (left && !back) {
       shots.delete(old.screen);
       shots.set(old.screen, left);

@@ -17,6 +17,8 @@
 		50B271D11FEDC1A000F3C39B /* public in Resources */ = {isa = PBXBuildFile; fileRef = 50B271D01FEDC1A000F3C39B /* public */; };
 		9575E845302683A8004C1ED7 /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E844302683A6004C1ED7 /* App.swift */; };
 		9575E847302683C1004C1ED7 /* CapacitorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E846302683BC004C1ED7 /* CapacitorView.swift */; };
+		7A9E10022F0A000100000001 /* Tap.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A9E10012F0A000100000001 /* Tap.swift */; };
+		7A9E10042F0A000100000001 /* TapCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A9E10032F0A000100000001 /* TapCore.swift */; };
 		9575E849302683D7004C1ED7 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E848302683D5004C1ED7 /* SceneDelegate.swift */; };
 		7A30E1022F90A1B200C4D5E6 /* ZonePicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A30E1012F90A1B200C4D5E6 /* ZonePicker.swift */; };
 /* End PBXBuildFile section */
@@ -34,6 +36,8 @@
 		50B271D01FEDC1A000F3C39B /* public */ = {isa = PBXFileReference; lastKnownFileType = folder; path = public; sourceTree = "<group>"; };
 		9575E844302683A6004C1ED7 /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
 		9575E846302683BC004C1ED7 /* CapacitorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CapacitorView.swift; sourceTree = "<group>"; };
+		7A9E10012F0A000100000001 /* Tap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tap.swift; sourceTree = "<group>"; };
+		7A9E10032F0A000100000001 /* TapCore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TapCore.swift; sourceTree = "<group>"; };
 		9575E848302683D5004C1ED7 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		7A30E1012F90A1B200C4D5E6 /* ZonePicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZonePicker.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -75,6 +79,8 @@
 				504EC3071FED79650016851F /* AppDelegate.swift */,
 				9575E848302683D5004C1ED7 /* SceneDelegate.swift */,
 				7A30E1012F90A1B200C4D5E6 /* ZonePicker.swift */,
+				7A9E10032F0A000100000001 /* TapCore.swift */,
+				7A9E10012F0A000100000001 /* Tap.swift */,
 				504EC30E1FED79650016851F /* Assets.xcassets */,
 				504EC3101FED79650016851F /* LaunchScreen.storyboard */,
 				504EC3131FED79650016851F /* Info.plist */,
@@ -172,6 +178,8 @@
 				9575E847302683C1004C1ED7 /* CapacitorView.swift in Sources */,
 				9575E849302683D7004C1ED7 /* SceneDelegate.swift in Sources */,
 				7A30E1022F90A1B200C4D5E6 /* ZonePicker.swift in Sources */,
+				7A9E10042F0A000100000001 /* TapCore.swift in Sources */,
+				7A9E10022F0A000100000001 /* Tap.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -14,6 +14,7 @@ import { say } from "../lib/social";
 import type { Contact, GroupDetail, Overview, Person } from "../lib/socialTypes";
 import { Group, RowButton, Segments } from "./kit";
 import { Scene } from "./Sky";
+import { useAirDrop } from "./tapPhone";
 
 /** What every sheet here needs. Messages appear inside it: a toast would sit underneath. */
 interface SheetProps {
@@ -187,6 +188,7 @@ export function AddFriend({ own, url, start, code, setCode, lookup, looking, pee
 }) {
   const [tab, setTab] = useState(start);
   useEffect(() => setTab(start), [start]);
+  useAirDrop(own && tab === "mine" ? url : undefined, say("加我为好友", "Add me as a friend"));
   const field = useRef<HTMLInputElement>(null);
   const typing = useRef(false);
   const turn = (next: typeof start) => {

@@ -189,6 +189,13 @@ const PATHS = {
       <path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21" />
     </>
   ),
+  tap: (
+    <>
+      <rect x="2.5" y="8" width="7.5" height="13" rx="2" />
+      <rect x="14" y="8" width="7.5" height="13" rx="2" />
+      <path d="M12 2v3M7.8 2.8l1.1 2M16.2 2.8l-1.1 2" />
+    </>
+  ),
   leave: <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />,
   lock: (
     <>

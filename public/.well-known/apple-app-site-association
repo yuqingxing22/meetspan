@@ -1,0 +1,15 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["A6ZK4BUP49.app.meetspan.ios"],
+        "components": [
+          { "/": "/", "#": "/p/*", "comment": "Invitations" },
+          { "/": "/", "#": "/o/*", "comment": "An organizer's own poll" },
+          { "/": "/", "#": "/private/*", "comment": "Invite-only polls" },
+          { "/": "/", "#": "/contacts*", "comment": "Friend invitations" }
+        ]
+      }
+    ]
+  }
+}

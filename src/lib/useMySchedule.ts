@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { User } from "firebase/auth";
 import { currentUid } from "../firebase";
 import { useUser } from "./useUser";
+import { keepSchedule } from "./offlineCopy";
 import { loadSchedule, type WeeklySchedule } from "./schedule";
 
 export interface MySchedule {
@@ -33,7 +34,11 @@ export function useMySchedule(): MySchedule {
     if (!uid) return;
     let alive = true;
     loadSchedule(uid)
-      .then((schedule) => alive && currentUid() === uid && setResult({ uid, schedule }))
+      .then((schedule) => {
+        if (!alive || currentUid() !== uid) return;
+        keepSchedule(uid, schedule);
+        setResult({ uid, schedule });
+      })
       .catch((e) => {
         console.error("Couldn't load your schedule", e);
         if (alive) setFailed(true);
@@ -45,7 +50,9 @@ export function useMySchedule(): MySchedule {
 
   const schedule = result?.uid === uid ? result.schedule : undefined;
   const setSchedule = useCallback((next: WeeklySchedule) => {
-    if (uid && currentUid() === uid) setResult({ uid, schedule: next });
+    if (!uid || currentUid() !== uid) return;
+    keepSchedule(uid, next);
+    setResult({ uid, schedule: next });
   }, [uid]);
   return { signedIn, uid, user, schedule, setSchedule, failed, retry: () => setAttempt((n) => n + 1) };
 }

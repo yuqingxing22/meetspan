@@ -38,6 +38,7 @@ import "./system.css";
 import "./sheets.css";
 import "./people.css";
 import "./motion.css";
+import "./tap.css";
 
 setSprings();
 
@@ -99,6 +100,7 @@ function Today() {
   const label = (date.isValid ? date : DateTime.fromJSDate(now)).toFormat(lang === "zh" ? "M月d日 cccc" : "cccc, LLLL d");
   return (
     <TabTitle title={say("我的投票", "My polls")} over={label}>
+      <Link className="bar-btn bar-tap" to="/tap" aria-label={say("贴一贴", "Tap phones")} onClick={tap}><Icon name="tap" size={22} /></Link>
       <Link className="bar-btn bar-add" to="/new" aria-label={t("New poll")} onClick={tap}><Icon name="plus" size={22} /></Link>
     </TabTitle>
   );

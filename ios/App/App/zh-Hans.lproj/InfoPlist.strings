@@ -5,3 +5,6 @@
 
 "NSCameraUsageDescription" = "拍摄会议通知，识别文字后填写投票草稿。";
 "NewPollShortcut" = "新建投票";
+"NSLocalNetworkUsageDescription" = "用来找到旁边也打开了“贴一贴”的手机，互传空闲时间。";
+"NSNearbyInteractionUsageDescription" = "用来判断两台手机是否贴近，互传空闲时间。";
+"TapShortcut" = "贴一贴";

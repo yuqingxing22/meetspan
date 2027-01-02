@@ -8,11 +8,12 @@ import Menu from "../components/Menu";
 import type { Question } from "../lib/ask";
 import { t, uses24h } from "../lib/i18n";
 import { meetingService } from "../lib/meetingLink";
-import { tick } from "../lib/native";
+import { SITE_URL, tick } from "../lib/native";
 import { localRange, tzInfo } from "../lib/slots";
 import { say } from "../lib/social";
 import type { Command, PrivateMeeting, Reply } from "../lib/socialTypes";
 import { BottomBar, moment, NavBar, OfflineNote, RowButton } from "./kit";
+import { useAirDrop } from "./tapPhone";
 import { Screen } from "./stack";
 
 /** What the private poll page hands over: its state and actions. */
@@ -78,6 +79,8 @@ export default function PrivateDetail({ view }: { view: PrivateView }) {
 
 function Detail({ view: v }: { view: PrivateView }) {
   const { m } = v;
+  // Only invited accounts can open it, so its name stays out of the offer.
+  useAirDrop(v.share && !v.closed ? SITE_URL + "#/private/" + m.id : undefined, "MeetSpan");
   const [person, setPerson] = useState<string>();
   const [other, setOther] = useState(false);
   const [extra, setExtra] = useState(() => later(m.options[m.options.length - 1], v.zone, { days: 1 }));

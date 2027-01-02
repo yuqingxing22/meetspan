@@ -1,0 +1,135 @@
+/* "Tap phones": two phones side by side. `--near` runs from 0 (apart) to 1 (touching). */
+.ios-app .ios-page[data-screen="tap"] { max-width: 560px; }
+/* A full-screen task: the tabs are out of the way. */
+.ios-app:has([data-screen="tap"]) .ios-dock, .ios-app:has([data-screen="tap"]) .content::after { display: none; }
+.tap-stage { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 6px 0 4px; text-align: center; }
+.tap-stage h1 { margin: 0; font-size: 1.5rem; font-weight: 720; line-height: 1.25; letter-spacing: -.015em; text-wrap: balance; }
+.tap-stage p { max-width: 24em; margin: 7px auto 0; line-height: 1.55; color: var(--text-dim); text-wrap: pretty; }
+.tap-stage > .btn { min-width: 110px; min-height: 44px; border-radius: 999px; }
+.tap-note { margin: 14px 16px 0; text-align: center; color: var(--text-dim); }
+
+.tap-scene { position: relative; display: grid; place-items: center; width: 100%; height: 226px; overflow-x: clip; margin-bottom: 2px; }
+/* Searching: rings go out from between the phones. */
+.tap-scene > i {
+  position: absolute; width: 190px; height: 190px; border-radius: 50%;
+  border: 1.5px solid var(--brand); opacity: 0;
+}
+.tap-stage[data-on] .tap-scene > i { animation: tap-ring 3.6s linear infinite; }
+.tap-scene > i:nth-child(2) { animation-delay: 1.2s !important; }
+.tap-scene > i:nth-child(3) { animation-delay: 2.4s !important; }
+@keyframes tap-ring {
+  from { transform: scale(.35); opacity: 0; }
+  18% { opacity: calc(.28 + .3 * var(--near)); }
+  to { transform: scale(1.75); opacity: 0; }
+}
+.tap-phone {
+  --side: 1;
+  grid-area: 1 / 1;
+  display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+  width: 98px; height: 196px; padding: 16px 12px 15px;
+  border-radius: 25px;
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--border-card), 0 16px 34px -12px #10133840;
+  transform: translateX(calc(var(--side) * (58px + 42px * (1 - var(--near))))) rotate(calc(var(--side) * 9deg * (1 - var(--near))));
+  transition: transform .5s var(--glide), opacity .35s;
+}
+.tap-phone[data-mine] { --side: -1; }
+/* Nobody is there yet. */
+.tap-phone[data-ghost] { background: none; box-shadow: none; border: 1.5px dashed var(--border-input); }
+.tap-phone[data-ghost] em { background: var(--surface-3); }
+.tap-phone[data-ghost] .tap-week { opacity: .35; }
+.tap-stage[data-on]:not([data-found]) .tap-phone:not([data-mine]) { animation: tap-wait 3.6s ease-in-out infinite; }
+@keyframes tap-wait {
+  0%, 100% { transform: translateX(100px) rotate(9deg); }
+  50% { transform: translateX(70px) rotate(2deg); }
+}
+.tap-phone em {
+  display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%;
+  color: #fff; font-size: 20px; font-style: normal; font-weight: 650;
+}
+.tap-week { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; width: 100%; }
+.tap-week u { height: 13px; border-radius: 5px; background: var(--surface-3); transition: background .3s, transform .4s var(--bounce); }
+.tap-week u[data-on] { background: color-mix(in srgb, var(--brand) 42%, var(--surface)); }
+.tap-phone:not([data-mine]) .tap-week u[data-on] { background: color-mix(in srgb, var(--tod-dusk) 62%, var(--surface)); }
+.tap-phone[data-ghost] .tap-week u[data-on] { background: var(--surface-3); }
+/* They touch: what both have in common lights up. */
+.tap-stage[data-phase="swapping"] .tap-phone { transform: translateX(calc(var(--side) * 50px)); transition: transform .42s var(--bounce); }
+.tap-stage[data-phase="swapping"] .tap-week u:is(:nth-child(3), :nth-child(8), :nth-child(9)) { background: var(--good) !important; transform: scale(1.14); }
+.tap-spark { position: absolute; width: 180px; height: 180px; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--brand) 55%, transparent), transparent); opacity: 0; pointer-events: none; }
+.tap-stage[data-phase="swapping"] .tap-spark { animation: tap-spark .9s var(--ease-out) both; }
+@keyframes tap-spark {
+  from { transform: scale(.2); opacity: .9; }
+  to { transform: scale(2.6); opacity: 0; }
+}
+
+.tap-people { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 6px; margin-top: 2px; }
+.tap-people button {
+  display: inline-flex; align-items: center; gap: 9px; max-width: 100%; min-height: 48px; padding: 5px 16px 5px 6px;
+  border: 0; border-radius: 999px; background: var(--brand-soft); color: var(--brand-ink); font: inherit; font-weight: 600;
+  animation: tap-pop .5s var(--bounce) backwards;
+}
+.tap-people button:active { transform: scale(1.04); }
+.tap-people button > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tap-people .ms-avatar { flex: none; width: 36px; height: 36px; font-size: 16px; }
+@keyframes tap-pop { from { transform: scale(.6); opacity: 0; } }
+.tap-problem { margin: 16px 0 0; }
+.tap-link { color: var(--brand-ink); font-weight: 600; }
+.native .tap-app .ios-rows > .field-line + .ios-line::before { content: ""; }
+.tap-app .field-line { border-radius: 0; }
+
+/* ---------- What came out of it ---------- */
+.tap-pair { position: relative; display: grid; justify-items: center; gap: 2px; padding: 2px 0 4px; text-align: center; }
+.tap-pair > span:not(.confetti) { display: flex; margin-bottom: 10px; }
+.ios-app .tap-pair .ms-avatar { width: 68px; height: 68px; font-size: 28px; box-shadow: 0 0 0 4px var(--bg); }
+.tap-pair .ms-avatar + .ms-avatar { margin-left: -14px; }
+.tap-pair:has(.confetti) .ms-avatar { animation: tap-join .7s var(--bounce) backwards; --from: -56px; }
+.tap-pair:has(.confetti) .ms-avatar + .ms-avatar { --from: 56px; }
+@keyframes tap-join { from { transform: translateX(var(--from)) scale(.7); } }
+.tap-pair .page-sub { text-wrap: balance; margin: 4px 0 0; color: var(--text-dim); }
+.tap-plan { margin-top: 18px; }
+.tap-plan strong { text-wrap: balance; }
+.tap-plan + .tap-plan { margin-top: 10px; }
+.tap-plan > span:not(.confetti) > span { display: block; }
+.tap-times > .ios-footnote { margin: -3px 16px 10px; }
+.tap-day { position: relative; display: grid; grid-template-columns: 5.1em minmax(0, 1fr); align-items: start; gap: 12px; padding: 10px 12px 10px 16px; }
+.tap-day + *::before { content: ""; position: absolute; inset: 0 0 auto 16px; height: .5px; background: var(--border); }
+.tap-day h3 { margin: 0; padding-top: 5px; font-size: 1rem; font-weight: 600; line-height: 1.3; }
+.tap-day h3 small { display: block; font-size: .84rem; font-weight: 400; color: var(--text-dim); }
+.tap-day > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.tap-day button {
+  min-height: 44px; padding: 6px 14px; border: 0; border-radius: 14px;
+  background: var(--good-soft); color: var(--good); font: inherit; font-weight: 600; font-variant-numeric: tabular-nums;
+}
+.tap-day button:active { transform: scale(1.03); }
+.tap-day button:disabled { opacity: 1; background: var(--surface-3); color: var(--text-dim); }
+.tap-none { margin-top: 26px; padding: 20px 18px; border-radius: var(--group); background: var(--surface); text-align: center; }
+.tap-none h2 { margin: 0 0 6px; font-size: 1.08rem; }
+.tap-none p { margin: 0; line-height: 1.6; color: var(--text-dim); text-wrap: pretty; }
+.tap-sent { position: sticky; z-index: 20; bottom: calc(86px + var(--safe-bottom)); display: flex; align-items: center; gap: 12px; margin-top: 16px; padding: 10px 10px 10px 16px; border-radius: 20px; background: var(--inverse); color: var(--on-inverse); font-weight: 600; animation: tap-rise .5s var(--spring) backwards; }
+@keyframes tap-rise { from { transform: translateY(40px); opacity: 0; } }
+.tap-sent > span:nth-child(2) { flex: 1; min-width: 0; }
+.tap-sent small { display: block; font-size: .88rem; font-weight: 400; color: var(--on-inverse-dim); }
+.ios-app .tap-sent .btn { flex: none; min-height: 44px; border: 0; border-radius: 999px; background: #ffffff24; color: var(--on-inverse); }
+.tap-sent .spinner { flex: none; width: 18px; height: 18px; border: 2px solid #ffffff40; border-top-color: var(--on-inverse); border-radius: 50%; animation: turn .8s linear infinite; }
+
+/* ---------- Asking for a time ---------- */
+.tap-when { display: grid; gap: 3px; padding: 14px 16px; border-radius: 18px; background: var(--brand-soft); }
+.tap-when strong { font-size: 1.12rem; font-weight: 700; color: var(--ink); }
+.tap-when small { font-size: .9rem; color: var(--text-dim); }
+.tap-propose h3 { margin: 18px 4px 8px; font-size: .92rem; font-weight: 600; color: var(--text-dim); }
+.native .tap-propose .flow-chips { margin-block: 0; }
+.tap-propose .flow-chips button:not([aria-pressed="true"]) { background: var(--surface-3); }
+.tap-ask strong { text-wrap: balance; display: block; margin: 2px 0 6px; font-size: 1.16rem; line-height: 1.35; }
+.tap-ask .modal-text > span { display: block; text-wrap: balance; }
+
+[data-type="large"] .tap-scene { height: 210px; }
+[data-type="large"] .tap-day { grid-template-columns: 1fr; gap: 6px; }
+[data-type="large"] .tap-sent { flex-wrap: wrap; }
+@media (max-height: 700px) { .tap-scene { height: 206px; } .tap-phone { width: 86px; height: 172px; padding-block: 13px; } }
+@media (prefers-reduced-motion: reduce) {
+  .tap-stage .tap-scene > i { animation: none !important; opacity: .18; }
+  .tap-scene > i:nth-child(2) { transform: scale(.62); }
+  .tap-scene > i:nth-child(3) { transform: scale(1.3); }
+  .tap-stage .tap-phone { animation: none !important; transition: none; }
+  .tap-stage[data-phase="swapping"] .tap-spark, .tap-people button, .tap-pair .ms-avatar, .tap-sent { animation: none !important; }
+}

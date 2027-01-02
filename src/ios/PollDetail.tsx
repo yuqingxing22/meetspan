@@ -7,13 +7,14 @@ import Dialog from "../components/Dialog";
 import Icon from "../components/Icon";
 import Menu from "../components/Menu";
 import { getLang, t } from "../lib/i18n";
-import { tick } from "../lib/native";
+import { inviteLink, tick } from "../lib/native";
 import { meetingService } from "../lib/meetingLink";
 import type { Session } from "../lib/overlap";
 import { localRange, tzInfo } from "../lib/slots";
 import { say } from "../lib/social";
 import waitArt from "../assets/illustrations/wait-in-line.svg";
 import { BottomBar, Group, NavBar, RowButton, Segments, useTapHint } from "./kit";
+import { useAirDrop } from "./tapPhone";
 
 /** What the organizer page hands over: its state, actions and shared parts. */
 export interface PollView {
@@ -130,6 +131,7 @@ function Dashboard({ v }: { v: PollView }) {
   const chosen = v.locked?.sessions.map((s) => s.startMs).join();
   useEffect(() => setChanging(false), [chosen]);
   const settled = !!v.locked && !changing;
+  useAirDrop(v.open || v.locked ? inviteLink(v.id) : undefined, v.title);
   return (
     <div className="poll-app">
       <NavBar title={v.title} back="/" stacked={listed}>
@@ -142,6 +144,7 @@ function Dashboard({ v }: { v: PollView }) {
           { label: say("我的时间", "My times"), icon: "calendar", onSelect: () => v.go("times"), hidden: !v.canEdit },
           { label: t("Copy invite link"), icon: "copy", onSelect: v.copyInvite, hidden: !v.open },
           { label: say("邀请二维码", "Invite QR code"), icon: "qr", onSelect: v.showQR, hidden: !v.open },
+          { label: say("贴一贴传给对方", "Tap phones to share"), icon: "tap", onSelect: () => navigate("/tap?poll=" + v.id), hidden: !v.open && !v.locked },
           { label: say("提醒大家回复", "Remind everyone"), icon: "bell", onSelect: v.remind, hidden: !v.canEdit || waiting },
           { label: say("修改投票", "Edit poll"), icon: "settings", onSelect: v.edit, hidden: !v.mine },
           { label: say("照这个再建一个", "Use as a template"), icon: "repeat", onSelect: () => navigate("/new?from=" + v.id), hidden: !v.mine },

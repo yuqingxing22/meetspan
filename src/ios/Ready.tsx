@@ -6,6 +6,7 @@ import { canSignIn, tick } from "../lib/native";
 import { say, useSocial } from "../lib/social";
 import { useMySchedule } from "../lib/useMySchedule";
 import { ADD_FRIEND } from "./People";
+import { tapStage } from "./tapPhone";
 
 const KEY = "meetspan.ready.v1";
 
@@ -42,6 +43,8 @@ function Steps({ hide }: { hide: () => void }) {
     steps.push({ to: "/settings?tab=notifications", icon: "bell", label: say("打开通知", "Turn on notifications"), why: say("收到邀请或时间有变化时告诉你", "Know about invitations and changes") });
   if (uid && data && !data.contacts.length)
     steps.push({ to: ADD_FRIEND, icon: "userPlus", label: say("添加好友", "Add a friend"), why: say("不用发链接，直接约时间", "Plan without sending links") });
+  if (tapStage() !== "met")
+    steps.push({ to: "/tap", icon: "tap", label: say("和身边的人贴一贴", "Tap phones with someone"), why: say("手机靠近，就知道都有空的时间", "See at once when you’re both free") });
   if (!steps.length) return null;
   return (
     <section className="ios-section ready">

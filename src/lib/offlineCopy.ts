@@ -1,5 +1,6 @@
 import { accountKey } from "./accountStorage";
 import { isNative } from "./native";
+import type { WeeklySchedule } from "./schedule";
 import type { Overview, PrivateMeeting } from "./socialTypes";
 import type { Participant, PollMeta } from "./types";
 
@@ -122,6 +123,9 @@ export function keepOverview(uid: string, data: Overview) {
   } catch { /* unavailable */ }
 }
 export const privateCopy = (id: string, uid: string | null) => uid ? read<PrivateMeeting>("private." + id, uid) : undefined;
+/** The usual week, so that two phones can compare free times anywhere. */
+export const scheduleCopy = (uid: string) => read<WeeklySchedule>("schedule", uid);
+export const keepSchedule = (uid: string, s: WeeklySchedule | null) => write("schedule", uid, s);
 export const keepPrivate = (uid: string, m: PrivateMeeting) => write("private." + m.id, uid, m);
 
 /** Another account took over: nothing of the one before stays readable here. */

@@ -54,6 +54,14 @@
 	<string>Scan meeting details to fill your scheduling draft.</string>
 	<key>NSCalendarsUsageDescription</key>
 	<string>MeetSpan adds the meeting time you confirm to your calendar.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_meetspan-tap._tcp</string>
+	</array>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Finds the phone next to you that has “Tap Phones” open, to swap free times.</string>
+	<key>NSNearbyInteractionUsageDescription</key>
+	<string>Notices when two phones are brought together, to swap free times.</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationShortcutItems</key>
@@ -65,6 +73,14 @@
 			<string>NewPollShortcut</string>
 			<key>UIApplicationShortcutItemIconSymbolName</key>
 			<string>calendar.badge.plus</string>
+		</dict>
+		<dict>
+			<key>UIApplicationShortcutItemType</key>
+			<string>tap</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>TapShortcut</string>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>iphone.radiowaves.left.and.right</string>
 		</dict>
 	</array>
 	<key>UIApplicationSceneManifest</key>

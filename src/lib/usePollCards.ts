@@ -125,8 +125,12 @@ export function usePollCards() {
     return () => window.removeEventListener("online", retry);
   }, [failed, cardError, retry]);
 
+  const older = useMemo(() => polls.slice(CARD_LIMIT), [polls]);
   return {
-    cards, total: polls.length, more, showMore: () => setLimit(n => n + CARD_LIMIT),
+    cards, total: polls.length,
+    /** The organizer's own polls beyond the ones on show, without their replies. */
+    older,
+    more, showMore: () => setLimit(n => n + CARD_LIMIT),
     loading: loading || cards.some(c => !c.failed && (!c.participants || !!c.savedAt)),
     /** The oldest copy on show, in the app without a connection. */
     savedAt: Math.min(...cards.map(c => c.savedAt ?? Infinity)),

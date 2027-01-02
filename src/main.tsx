@@ -50,6 +50,8 @@ const Terms = screen(() => import("./pages/Terms"));
 const Contacts = screen(() => import("./pages/Contacts"));
 const Notifications = screen(() => import("./pages/Notifications"));
 const PrivatePoll = screen(() => import("./pages/PrivatePoll"));
+// Two phones next to each other: only the app can do that.
+const Tap = isNative ? screen(() => import("./ios/TapScreen")) : undefined;
 
 if (isNative) window.setTimeout(() => {
   for (const load of waiting) void load().catch(() => { /* Opening the page tries again. */ });
@@ -64,6 +66,7 @@ function AppRoutes() {
       <Route element={<App />}>
         <Route index element={<Home />} />
         <Route path="new" element={<Create />} />
+        {Tap && <Route path="tap" element={<Tap />} />}
         <Route path="contacts" element={<Contacts />} />
         <Route path="notifications" element={<Notifications />} />
         <Route path="private/:id" element={<PrivatePoll />} />

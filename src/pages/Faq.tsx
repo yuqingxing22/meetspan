@@ -104,6 +104,14 @@ const EN: Item[] = [
     ],
   },
   {
+    q: "How do two iPhones swap free times with “Tap phones”?",
+    a: [
+      "In the app, both people tap the two-phones button beside the plus button on Polls. Hold the iPhones back to back and each gets the other’s free times for the next two weeks. On an iPhone that can’t measure distance, knock them together gently or tap the other person’s name, and both agree first. You see when you’re both free. Tap a time to suggest it. Once the other person agrees, you can both add it to your calendars. You can also hand over polls and add each other as friends.",
+      "Free times come from My schedule, minus the meetings confirmed in MeetSpan. The other person sees when you’re free, not what you’re doing. Turn on Wi-Fi and Bluetooth on both phones; you don’t have to be connected to the internet. The first time, allow Local Network and Nearby Interaction. If the phones don’t react to each other, or one of you has an iPad, tap the other person’s name instead. If the iPhone’s own contact-sharing card appears, close it.",
+      "If the other person doesn’t have the app, open a poll and hold the top edges of the two iPhones together: iOS offers to send the invite link with AirDrop (iOS 17 or later). You can also choose AirDrop in the share sheet.",
+    ],
+  },
+  {
     q: "What do the colored band and moon mean?",
     a: [
       "The band shows a full day from midnight to midnight. Each marker shows the meeting time on that person’s clock. A moon means it’s between 10 PM and 7 AM for them.",
@@ -247,6 +255,14 @@ const ZH: Item[] = [
       "在 App 里更改时区时，点一下当前时区，就可以搜索任意城市，比如尔湾或牛津。较小的城市通过 Apple 地图查找，需要联网，但不需要你的位置。",
       "没有网络时，App 仍会显示上次加载过的投票，包括已确定的时间和会议链接；修改内容需要联网。退出登录后，这份副本会从设备上清除。",
       "想收到邀请、改期和小组回复的提醒，请在 App 中登录，前往“我的 → 通知”开启。每类提醒都可以单独开关，也可以设置免打扰时段。",
+    ],
+  },
+  {
+    q: "“贴一贴”怎么让两台 iPhone 互传空闲时间？",
+    a: [
+      "在 App 里，两个人都点“投票”页加号旁边的双手机按钮，把两台 iPhone 背对背靠近，就会互相收到对方未来两周的空闲时间，并看到你们都有空的时段。有的 iPhone 不能测距离，轻碰一下或点对方的名字，双方都同意后再传。点一个时间发给对方，对方同意后就约好了，两边都可以加入日历。还可以顺便把投票传给对方、互加好友。",
+      "空闲时间来自“我的常用时间”，并去掉几时见里已经确定的会议。对方只能看到你什么时候有空，看不到你在忙什么。两台手机都要打开 Wi-Fi 和蓝牙，但不需要连上网络。第一次使用时，请允许“本地网络”和“附近互动”。如果手机靠近后没有反应，或者有一方用的是 iPad，点对方的名字也可以。如果 iPhone 弹出系统自己的名片分享，关掉它就行。",
+      "对方没有安装 App 时，打开一个投票，把两台 iPhone 的顶部靠在一起，系统会询问是否用隔空投送发送邀请链接（需要 iOS 17 或更新版本）。在分享面板里选“隔空投送”也可以。",
     ],
   },
   {
