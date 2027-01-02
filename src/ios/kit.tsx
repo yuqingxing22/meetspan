@@ -1,11 +1,15 @@
 import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
+import { DateTime } from "luxon";
 import Dialog from "../components/Dialog";
 import { usePhoneLayout } from "../components/useGridModel";
 import Icon, { type IconName } from "../components/Icon";
 import { setAskHost, type Question } from "../lib/ask";
+import { getLang } from "../lib/i18n";
 import { tick } from "../lib/native";
+import { getPrefs } from "../lib/prefs";
+import { detectTz } from "../lib/slots";
 import { say } from "../lib/social";
 
 /** Set as a bar's back button is used, so the next screen slides in from the left. */
@@ -206,6 +210,16 @@ export function RowButton({ icon, label, value, onClick, danger, chevron = true 
       {value && <span className="ios-line-value">{value}</span>}
       {chevron && <Icon name="chevronRight" size={16} className="ios-line-chevron" />}
     </button>
+  );
+}
+
+/** The day a poll starts or a meeting is on, at the head of its row. */
+export function DateTile({ at, zone, isNew }: { at: number; zone?: string; isNew?: boolean }) {
+  const day = DateTime.fromMillis(at, { zone: zone ?? (getPrefs().tz || detectTz()) });
+  return (
+    <span className="poll-date" aria-hidden="true" data-new={isNew || undefined}>
+      <small>{day.toFormat(getLang() === "zh" ? "M月" : "LLL")}</small><b>{day.toFormat("d")}</b>
+    </span>
   );
 }
 

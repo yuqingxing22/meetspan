@@ -4,7 +4,7 @@ import Icon from "../components/Icon";
 import { localTime, replyLabel } from "../components/Inbox";
 import { say, useSocial } from "../lib/social";
 import type { Card } from "../lib/socialTypes";
-import { Segments } from "./kit";
+import { DateTile, Segments } from "./kit";
 
 export interface NoticesView {
   filters: string[];
@@ -64,7 +64,7 @@ export default function Notices({ view: v }: { view: NoticesView }) {
             const b = badge(c);
             return (
               <Link className="poll-row" key={c.id} to={"/private/" + c.id}>
-                <span className="poll-date" data-icon data-new={c.changed > c.seen || undefined}><Icon name="calendar" size={22} /></span>
+                <DateTile at={c.state === "confirmed" ? c.start : c.first} isNew={c.changed > c.seen} />
                 <span className="poll-text">
                   <strong>{c.changed > c.seen && <span className="sr-only">{say("有更新：", "Updated: ")}</span>}{c.title}</strong>
                   <small>{c.status === "host" ? say("我发起的", "You’re the organizer") : c.host} · {c.minutes}{say(" 分钟", " min")}</small>

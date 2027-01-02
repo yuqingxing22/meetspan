@@ -76,8 +76,11 @@
   z-index: 40;
   min-width: 232px;
   max-width: min(300px, 82vw);
+  /* With large text a long menu scrolls, and it opens over the tab bar. */
+  max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 84px);
   display: grid;
-  overflow: hidden;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
   border-radius: 16px;
   background: var(--surface);
   box-shadow: 0 0 0 .5px var(--border), 0 12px 40px #1013382e;
@@ -102,6 +105,7 @@
 .bar-pop button:focus { outline: none; }
 .keyboard-focus .bar-pop button:focus-visible { background: var(--surface-3); }
 .bar-pop svg { flex: none; }
+:is(.ios-nav, .ios-top):has(.bar-pop) { z-index: 35; }
 
 /* ---------- Main action at the bottom of a task ---------- */
 .ios-bar {
@@ -455,8 +459,17 @@
 .poll-wait p { margin: 0 0 16px; max-width: 22em; line-height: 1.6; color: var(--text-dim); text-wrap: balance; }
 .poll-wait .btn { min-width: 220px; min-height: 50px; }
 .poll-best .options { margin-top: 0; }
-.poll-app .people-card { padding: 4px 16px; }
-.poll-app .people-card .results-head { padding-top: 12px; }
+.detail-change { display: flex; align-items: center; justify-content: space-between; margin: 14px 0 0; padding-left: 16px; }
+.detail-change h2 { margin: 0; font-size: 1.12rem; }
+.detail-change button { min-width: 64px; min-height: 44px; border: 0; background: none; color: var(--brand-ink); font: inherit; font-weight: 600; }
+.poll-set > span { color: var(--text-dim); font-size: .94rem; }
+.poll-people > .ios-section:first-child { margin-top: 0; }
+.poll-set + .ios-rows + *, .detail-more > .poll-people { margin-top: 24px; }
+.ios-seg + .poll-people { margin-top: 18px; }
+.avatar-blank { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--surface-3); color: var(--text-dim); }
+.ios-line-value[data-attends="yes"] { color: var(--good); }
+.ios-line-value[data-attends="maybe"] { color: var(--warn-ink); }
+.ios-line-value[data-attends="no"] { color: var(--danger); }
 .poll-app .no-times { margin: 16px 0 0; padding: 14px 16px; min-height: 54px; border: 1px solid var(--border-card); border-radius: 18px; background: var(--surface); }
 /* Filling in from elsewhere: one row of buttons, a line under it once used. */
 .poll-app .fill-box { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 4px; border: 0; background: none; }
@@ -509,31 +522,78 @@
 .slot-part { margin-top: 8px; }
 .slot-part:first-child { margin-top: 0; }
 .slot-part header { display: flex; align-items: center; min-height: 44px; padding: 0 4px 0 16px; }
-.slot-part h3 { flex: 1; }
-.slot-part h3 { margin: 0; font-size: .95rem; font-weight: 620; color: var(--text-dim); }
+.slot-part h3 { flex: 1; margin: 0; font-size: .95rem; font-weight: 620; color: var(--text-dim); }
+.slot-part h3 small { margin-left: 8px; font-size: .88rem; font-weight: 400; font-variant-numeric: tabular-nums; }
 .slot-part header button { min-width: 64px; min-height: 44px; border: 0; background: none; color: var(--brand-ink); font: inherit; font-size: .95rem; font-weight: 600; }
-.slot-part > div { overflow: hidden; border: 1px solid var(--border-card); border-radius: 18px; background: var(--surface); }
-.ios-app .slot-part .slot-row { min-height: 46px; padding: 0 16px; border: 0; border-radius: 0; background: none; transform: none; }
-.ios-app .slot-part .slot-row + .slot-row { box-shadow: inset 0 .5px 0 var(--border); }
-.ios-app .slot-part .slot-row.on { background: var(--brand-soft); }
-.ios-app .slot-part .slot-row.on .slot-time { color: var(--brand-ink); font-weight: 620; }
-.ios-app .slot-part .slot-check { width: 24px; height: 24px; border-radius: 50%; }
+/* An hour to a row, its two halves side by side, so a working day fits on one screen. */
+.slot-part > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.ios-app .slot-part .slot-row { gap: 10px; min-height: 48px; padding: 0 12px; border: 0; border-radius: 16px; background: var(--surface); transform: none; }
+.ios-app .slot-part .slot-row:active { transform: scale(.97); }
+.ios-app .slot-part .slot-row[data-held] { transform: scale(1.05); box-shadow: 0 6px 18px #10133833; }
+.ios-app .slot-part .slot-check { width: 24px; height: 24px; border-radius: 50%; touch-action: auto; }
 .ios-app .slot-part .slot-time { font-size: 1rem; }
+.ios-app .slot-part .slot-tag { display: inline; margin: 0 0 0 6px; padding: 0; background: none; font-size: .82rem; font-weight: 600; white-space: nowrap; }
+.ios-app .slot-part .slot-row.on { background: var(--brand); color: var(--on-brand); }
+.ios-app .slot-part .slot-row.on :is(.slot-time, .slot-count) { color: inherit; font-weight: 620; }
+.ios-app .slot-part .slot-row.on .slot-check { border-color: var(--on-brand); background: var(--on-brand); color: var(--brand); }
+.ios-app .slot-part .slot-row.maybe { background: var(--brand-soft); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--brand) 45%, transparent); }
+.ios-app .slot-part .slot-row.maybe .slot-time { color: var(--brand-ink); font-weight: 620; }
 
 /* ---------- Everyone's times ---------- */
 .ios-app { --cellh: 32px; }
+/* Only looked at, so the whole day can fit. */
+.ios-app .grid-wrap:has(.heat) { --cellh: 26px; }
 .ios-app .grid-wrap { padding: 12px 10px 14px 4px; border: 1px solid var(--border-card); border-radius: 18px; background: var(--surface); }
 .ios-app .card .grid-wrap { padding-inline: 0; border: 0; }
 .ios-app .poll-app .poll-side-app { display: grid; gap: 14px; margin-top: 16px; }
-.ios-app .chip.time-chip, .ios-app .range-toggle { min-height: 44px; }
-.ios-app .chip.time-chip { padding-inline: 14px; border-radius: 14px; }
-.ios-app .req-toggle { min-width: 76px; min-height: 44px; border-radius: 22px; }
 .ios-app .fresh-note .icon-btn { width: 44px; height: 44px; margin: -8px -10px -8px 0; }
 .ios-app .option-card { padding: 16px 18px 18px; }
 .ios-app .option-card > .bar { display: none; }
 .ios-app .option-title { font-size: 1.06rem; margin-top: 8px; }
-.ios-app .option-card .btn-block { min-height: 50px; margin-top: 14px; }
-.ios-app .common-card .btn-block { min-height: 50px; }
+.ios-app .option-card .btn-block { min-height: 50px; margin-top: 16px; }
+.ios-app .best-card .option-title { margin: 8px 0 0; font-size: 1.24rem; font-weight: 700; letter-spacing: -.01em; }
+.ios-app .best-card .dayband { margin-top: 12px; }
+.best > .ios-footnote { margin: 4px 16px 10px; }
+.best-zones { display: grid; gap: 2px; margin: 10px 0 0; padding: 0; list-style: none; }
+.best-zones li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; padding: 4px 0; }
+.best-zones span { min-width: 0; overflow-wrap: anywhere; color: var(--text-dim); }
+.best-zones b { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
+.best-zones small { font-size: .88rem; font-weight: 500; }
+.best-zones [data-comfort="night"] b { color: var(--warn-ink); }
+.best-zones [data-comfort="edge"] small { color: var(--text-dim); }
+.best-first { margin: 10px 0 -6px; font-size: .88rem; color: var(--text-dim); }
+.best-note { margin: 10px 0 0; line-height: 1.5; color: var(--text-dim); }
+.best-note[data-missing] { color: var(--danger); }
+.best .ios-line-label small > span { display: block; font-variant-numeric: tabular-nums; }
+
+/* Times as buttons: shared starts, an invite-only poll's times, picking a few. */
+.time-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(5.9rem, 100%), 1fr)); gap: 8px; }
+.time-grid button { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 6px; min-height: 50px; padding: 4px 8px; border: 0; border-radius: 16px; background: var(--surface); color: var(--text); font: inherit; font-weight: 600; font-variant-numeric: tabular-nums; }
+.time-grid button svg { color: var(--text-faint); }
+.time-grid button[aria-pressed="true"] { background: var(--brand); color: var(--on-brand); }
+.time-grid button[aria-pressed="true"] svg { color: inherit; }
+.time-grid button[data-set] { background: var(--brand-soft); color: var(--brand-ink); }
+.time-grid[data-counts] button { flex-direction: column; gap: 0; min-height: 58px; line-height: 1.3; }
+.time-grid small { font-size: .82rem; font-weight: 500; color: var(--text-dim); }
+.time-grid button[data-free="none"] { color: var(--text-dim); }
+.time-grid button[data-free="some"] small { color: var(--brand-ink); }
+.time-grid button[data-free="most"] { background: var(--brand-soft); color: var(--brand-ink); box-shadow: inset 0 0 0 1.5px var(--brand); }
+.time-grid button[data-free="most"] small { color: inherit; font-weight: 600; }
+/* On white (a row that opened, a sheet) the buttons take the page's gray. */
+.ios-rows .time-grid { padding: 2px 16px 16px; }
+.ios-rows .time-grid button, .modal .time-grid button:not([aria-pressed="true"]) { background: var(--surface-2); }
+.ios-rows .time-grid button[data-set] { background: var(--brand-soft); }
+
+.all-times .ios-rows > div + div .ios-line::before, .all-times .ios-rows > div + .ios-line::before {
+  content: ""; position: absolute; inset: 0 16px auto 16px; height: .5px; background: var(--border);
+}
+.all-times .ios-line { position: relative; }
+.all-times .ios-line-value { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; max-width: 65%; }
+.all-times .ios-line-chevron { transition: transform .2s; }
+.all-times [aria-expanded="true"] .ios-line-chevron { transform: rotate(180deg); }
+.pick-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.pick-head p { flex: 1 1 10em; margin: 0; line-height: 1.5; color: var(--text-dim); }
+.ios-app .pick-head .btn { min-height: 44px; border: 0; background: var(--brand-soft); color: var(--brand-ink); font-weight: 600; }
 
 /* The confirmed time reads the same for hosts and guests. */
 .ios-app .final-card { display: block; padding: 18px; border-radius: 24px; background: var(--brand-soft); color: var(--ink); }
@@ -601,14 +661,8 @@
 .private-ask { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; margin: 22px 2px 0; font-size: 1.12rem; letter-spacing: -.01em; }
 .private-ask small { font-size: .88rem; font-weight: 400; letter-spacing: 0; color: var(--text-dim); }
 .private-ask + .private-day { margin-top: 12px; }
-.private-ask + .ios-section { margin-top: 14px; }
-.private-time { display: flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
 .private-day { margin-top: 18px; }
 .private-day h3 { margin: 0 2px 10px; font-size: .95rem; font-weight: 600; color: var(--text-dim); }
-.private-day > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; }
-.private-day button { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 50px; padding: 4px 8px; border: 1px solid var(--border-input); border-radius: 16px; background: var(--surface); color: var(--text); font: inherit; font-weight: 600; font-variant-numeric: tabular-nums; }
-.private-day button svg { color: var(--text-faint); }
-.private-day button[aria-pressed="true"] { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
 .private-add { display: flex; align-items: center; gap: 8px; padding: 8px; margin-top: 18px; }
 .private-add input { flex: 1; min-width: 0; min-height: 44px; border: 0; background: none; font-size: max(1rem, 16px); }
 .private-add .btn { flex: none; }
@@ -629,15 +683,13 @@
 .ios-bar-note > span { background: none; }
 .ios-bar-note button { flex: none; white-space: nowrap; }
 .poll-badge { white-space: nowrap; }
-.ios-line select { field-sizing: content; }
+.ios-line select { width: auto; field-sizing: content; }
 .flow-calendar { padding: 12px 6px 8px; }
 .flow-calendar .cal-grid { gap: 3px 2px; }
 .flow-calendar .cal-day { aspect-ratio: auto; height: clamp(44px, 11.4vw, 54px); border-radius: 14px; }
 .native .cal-head .icon-btn { width: 44px; height: 44px; }
 .native .cal-title-btn { min-height: 44px; }
 .ios-app .seg button { min-height: 44px; }
-.private-time { flex-wrap: wrap; }
-.private-time .poll-badge { max-width: none; }
 
 /* ---------- Settings as rows ---------- */
 .ios-detail > .ios-section:first-of-type { margin-top: 0; }
@@ -690,3 +742,13 @@
 
 /* Email templates */
 .tpl-more { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; margin-top: 18px; }
+
+/* ---------- Help and about ---------- */
+.release-rows summary { list-style: none; }
+.release-rows summary::-webkit-details-marker { display: none; }
+.release-rows details[open] .ios-line-chevron { transform: rotate(180deg); }
+.release-rows details p { margin: 0; padding: 0 16px 16px; line-height: 1.6; color: var(--text-dim); }
+.release-rows details, .release-rows details + .ios-line { position: relative; }
+.release-rows details::before, .release-rows details + .ios-line::before { content: ""; position: absolute; inset: 0 16px auto 16px; height: .5px; background: var(--border); }
+.release-rows [data-action] .ios-line-label { color: var(--brand-ink); }
+.release-rows .ios-footnote:empty { display: none; }

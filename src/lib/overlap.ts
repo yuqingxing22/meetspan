@@ -387,3 +387,14 @@ export function computeSchedule(input: ComputeInput): ComputeResult {
 
   return result;
 }
+
+/**
+ * Suggestions as a person picks them. The best partial times are alternatives
+ * to each other, so each is a choice of its own (and the sentence about all of
+ * them goes); every other suggestion is one plan, however many meetings it has.
+ */
+export function eachChoice(suggestions: Suggestion[]): Suggestion[] {
+  return suggestions.flatMap((s) => s.kind !== "better_days" || !s.sessions || s.sessions.length < 2 ? [s]
+    : [...s.sessions].sort((a, b) => b.count - a.count || a.startMs - b.startMs)
+        .map((session) => ({ ...s, detail: "", sessions: [session] })));
+}

@@ -10,6 +10,8 @@ import Icon from "../components/Icon";
 import { Release } from "../components/Release";
 import SignInButtons from "../components/SignInButtons";
 import { nativeUI } from "../lib/nativeUI";
+import AllTimes from "./AllTimes";
+import Best from "./Best";
 import CreateFlow from "./CreateFlow";
 import CreatedScreen from "./CreatedScreen";
 import Guide from "./Guide";
@@ -27,7 +29,7 @@ import "./screens.css";
 import "./system.css";
 
 Object.assign(nativeUI, {
-  Home: PollsHome, Create: CreateFlow, Created: CreatedScreen, Poll: PollDetail, Reply: ReplyFlow, Private: PrivateDetail, Room, Notices, NavBar, BottomBar, TabTitle, sheet,
+  Home: PollsHome, Create: CreateFlow, Created: CreatedScreen, Poll: PollDetail, Result: Best, Times: AllTimes, Reply: ReplyFlow, Private: PrivateDetail, Room, Notices, NavBar, BottomBar, TabTitle, sheet,
 } satisfies typeof nativeUI);
 
 const roots = ["/", "/contacts", "/notifications", "/settings"];

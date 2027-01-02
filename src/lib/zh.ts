@@ -183,6 +183,8 @@ export const ZH: Record<string, string> = {
   "Select a time to see who’s free.": "选择一个时段，查看谁有空。",
   "Previous month": "上个月",
   "Next month": "下个月",
+  "Next: {date}": "下次 {date}",
+  "Ended": "已结束",
   "Previous year": "上一年",
   "Next year": "下一年",
   "Choose month and year": "选择年份和月份",
@@ -813,7 +815,6 @@ export const ZH: Record<string, string> = {
   "the account itself": "账号本身",
   "It can't be undone, and we can't restore anything afterwards.": "此操作无法撤销，之后我们也无法恢复任何内容。",
   "Account deletion is incomplete. Some data may already be gone. Try again to finish, or write to privacy@meetspan.app.": "账号删除尚未完成，部分数据可能已删除。请重试以完成清理，或写信到 privacy@meetspan.app。",
-  "Saved on this device. Sign in under Account to use them on your other devices.": "保存在这台设备上。在“账号”里登录后，可以在其他设备上使用。",
   "Settings sync across devices when you sign in with the same account.": "登录同一账号后，设置会在各台设备间同步。",
   // Version 2: home page, navigation, dark mode, day band, reminders
   "+{n} more": "另有 {n} 个",

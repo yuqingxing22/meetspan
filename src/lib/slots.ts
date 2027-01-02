@@ -110,6 +110,12 @@ function clockLabel(dt: DateTime, ambiguous: boolean) {
   return dt.toFormat("h:mm a") + " " + (dt.setLocale("en-US").offsetNameShort || dt.toFormat("ZZ"));
 }
 
+/** When a slot starts, with its offset if that clock time comes twice that day. */
+export function slotStart(ms: number, tz: string) {
+  const start = DateTime.fromMillis(ms, { zone: tz });
+  return clockLabel(start, start.getPossibleOffsets().length > 1);
+}
+
 export function slotRange(ms: number, tz: string, granularityMin: number) {
   const start = DateTime.fromMillis(ms, { zone: tz });
   const end = start.plus({ minutes: granularityMin });
@@ -202,7 +208,8 @@ export function formatRange(startMs: number, endMs: number, tz: string, weekly =
 export function localRange(startMs: number, endMs: number, tz: string, weekly = false): string {
   const range = formatRange(startMs, endMs, tz, weekly);
   const shifts = DateTime.fromMillis(startMs, { zone: tz }).offset !== DateTime.fromMillis(endMs, { zone: tz }).offset;
-  return shifts ? range : range.replace(/ \S+$/, "");
+  // "9:00 – 10:00 AM": said once when both ends share it.
+  return shifts ? range : range.replace(/ \S+$/, "").replace(/ (AM|PM)( – \d+:\d+ \1)$/, "$2");
 }
 
 export function detectTz(): string {

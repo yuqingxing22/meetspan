@@ -52,11 +52,14 @@ export function t(text: string, vars?: Record<string, string | number>): string 
   return vars ? tpl.replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? "")) : tpl;
 }
 
-/** "A and B", "A, B and C" — or "A和B", "A、B和C" in Chinese. */
+/** "A and B", "A, B and C" — or "苏念和陈默", "苏念、陈默和 Morgan" in Chinese. */
 export function joinNames(names: string[]): string {
   if (names.length <= 1) return names.join("");
-  const head = names.slice(0, -1).join(current === "zh" ? "、" : ", ");
-  return `${head}${current === "zh" ? "和" : " and "}${names[names.length - 1]}`;
+  const last = names[names.length - 1];
+  if (current !== "zh") return `${names.slice(0, -1).join(", ")} and ${last}`;
+  // Latin letters and digits get a space next to Chinese text.
+  const before = /[\w.)]$/.test(names[names.length - 2]) ? " " : "";
+  return `${names.slice(0, -1).join("、")}${before}和${/^[\w(]/.test(last) ? " " : ""}${last}`;
 }
 
 /** Run `fn` with text and dates in `lang` (e.g. an email in another language). */

@@ -35,18 +35,17 @@ describe("mergeWindows", () => {
 describe("mergeSessions", () => {
   const s = (startH: number, freeIds = ["a", "b"]) => ({ ...w(startH), freeIds });
 
-  it("merges overlapping and touching sessions with the same people", () => {
-    const out = mergeSessions([s(10), s(9), s(9.5), s(11)]);
-    expect(out).toHaveLength(1);
-    expect(out[0]).toMatchObject({ startMs: 9 * H, endMs: 12 * H });
-    expect(out[0].sessions.map((x) => x.startMs / H)).toEqual([9, 9.5, 10, 11]);
+  it("merges starts that follow each other, and keeps a skipped one apart", () => {
+    const out = mergeSessions([s(10), s(9), s(9.5), s(11)], 30 * M);
+    expect(out.map((b) => [b.startMs / H, b.endMs / H])).toEqual([[9, 11], [11, 12]]);
+    expect(out[0].sessions.map((x) => x.startMs / H)).toEqual([9, 9.5, 10]);
   });
 
   it("keeps sessions apart when different people are free", () => {
-    expect(mergeSessions([s(9), s(9.5, ["a"])])).toHaveLength(2);
+    expect(mergeSessions([s(9), s(9.5, ["a"])], 30 * M)).toHaveLength(2);
   });
 
   it("keeps separate times separate", () => {
-    expect(mergeSessions([s(9), s(14)])).toHaveLength(2);
+    expect(mergeSessions([s(9), s(14)], 30 * M)).toHaveLength(2);
   });
 });

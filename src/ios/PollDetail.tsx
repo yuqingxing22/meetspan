@@ -1,17 +1,19 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { DateTime } from "luxon";
+import { Avatar } from "../components/Avatar";
 import Confetti from "../components/Confetti";
 import Dialog from "../components/Dialog";
 import Icon from "../components/Icon";
 import Menu from "../components/Menu";
 import { getLang, t } from "../lib/i18n";
+import { tick } from "../lib/native";
 import { meetingService } from "../lib/meetingLink";
 import type { Session } from "../lib/overlap";
-import { localRange } from "../lib/slots";
+import { localRange, tzInfo } from "../lib/slots";
 import { say } from "../lib/social";
 import waitArt from "../assets/illustrations/wait-in-line.svg";
-import { BottomBar, NavBar, RowButton, Segments, useTapHint } from "./kit";
+import { BottomBar, Group, NavBar, RowButton, Segments, useTapHint } from "./kit";
 
 /** What the organizer page hands over: its state, actions and shared parts. */
 export interface PollView {
@@ -46,7 +48,20 @@ export interface PollView {
   fillBox: ReactNode;
   myBoard: ReactNode;
   everyone: ReactNode;
-  people: ReactNode;
+  people: {
+    id: string;
+    name: string;
+    tz: string;
+    required: boolean;
+    /** Answered that no time works. */
+    none: boolean;
+    /** Whether they can make the confirmed time. */
+    attends?: "yes" | "maybe" | "no";
+  }[];
+  /** Expected names that haven't answered. */
+  waitingOn: string[];
+  toggleRequired?: (id: string) => void;
+  requiredBusy: boolean;
   duration: number;
   setDuration: (min: number) => void;
   durations: { min: number; label: string }[];
@@ -56,6 +71,9 @@ export interface PollView {
   locked?: {
     sessions: Session[];
     tz: string;
+    weekly: boolean;
+    /** For a weekly meeting: when it is next, and for how long it runs. */
+    note: string;
     band: ReactNode;
     link?: string;
     fresh: boolean;
@@ -101,6 +119,11 @@ function Dashboard({ v }: { v: PollView }) {
   const [tab, setTab] = useState<Tab>("best");
   const [details, setDetails] = useState(false);
   const waiting = v.replies === 0;
+  // Once the time is set the choices step back, until someone asks for them again.
+  const [changing, setChanging] = useState(false);
+  const chosen = v.locked?.sessions.map((s) => s.startMs).join();
+  useEffect(() => setChanging(false), [chosen]);
+  const settled = !!v.locked && !changing;
   return (
     <div className="poll-app">
       <NavBar title={v.title} back="/" stacked={listed}>
@@ -123,7 +146,7 @@ function Dashboard({ v }: { v: PollView }) {
       <div className="detail-main">
         <header className="poll-head">
           <h1 className="page-title">{v.title}</h1>
-          <p className="page-sub">{[v.dates, v.hours].filter(Boolean).join(" · ")}</p>
+          {!v.locked && <p className="page-sub">{[v.dates, v.hours].filter(Boolean).join(" · ")}</p>}
           <p className="poll-facts">
             <span className={`status-pill ${v.locked ? "set" : v.open ? "ok" : "muted"}`}>
               <span className="dot" />{v.locked ? t("Time set") : v.open ? say("收集中", "Collecting") : t("Closed")}
@@ -142,7 +165,8 @@ function Dashboard({ v }: { v: PollView }) {
           <section className="poll-set">
             {v.locked.fresh && <Confetti />}
             <small>{say("已定时间", "Confirmed")}</small>
-            {v.locked.sessions.map((s) => <strong key={s.startMs}>{localRange(s.startMs, s.endMs, v.locked!.tz)}</strong>)}
+            {v.locked.sessions.map((s) => <strong key={s.startMs}>{localRange(s.startMs, s.endMs, v.locked!.tz, v.locked!.weekly)}</strong>)}
+            {v.locked.note && <span>{v.locked.note}</span>}
             {v.locked.band}
             {v.locked.link && (
               <a className="btn" href={v.locked.link} target="_blank" rel="noopener noreferrer">
@@ -159,9 +183,9 @@ function Dashboard({ v }: { v: PollView }) {
             </div>
           </section>
         )}
-        {v.canEdit && (!v.hasTimes || (v.locked && !v.locked.link)) && (
+        {v.canEdit && (v.locked ? !v.locked.link : !v.hasTimes) && (
           <div className="ios-rows">
-            {!v.hasTimes && (
+            {!v.locked && (
               <RowButton icon="calendar" label={say("我的时间", "My times")} value={say("去填写", "Add")} onClick={() => v.go("times")} />
             )}
             {v.locked && !v.locked.link && (
@@ -186,6 +210,13 @@ function Dashboard({ v }: { v: PollView }) {
       </div>
       {!waiting && (
         <div className="detail-more">
+          {settled ? <People v={v} /> : <>
+          {v.locked && (
+            <div className="detail-change">
+              <h2>{v.mine ? say("更换时间", "Change the time") : say("大家的时间", "Everyone’s times")}</h2>
+              <button type="button" onClick={() => { tick(); setChanging(false); }}>{say("收起", "Done")}</button>
+            </div>
+          )}
           <Segments<Tab> label={t("View")} value={tab} onChange={setTab} options={[
             { id: "best", label: say("推荐", "Best") },
             { id: "grid", label: say("时间表", "Timetable") },
@@ -207,11 +238,15 @@ function Dashboard({ v }: { v: PollView }) {
             </div>
           )}
           {tab === "grid" && <div className="poll-grid">{v.everyone}</div>}
-          {tab === "people" && v.people}
-          {(v.mine || (v.canEdit && v.hasTimes)) && (
+          {tab === "people" && <People v={v} />}
+          </>}
+          {(v.mine || settled || (v.canEdit && v.hasTimes)) && (
             <div className="ios-rows detail-set">
               {v.canEdit && v.hasTimes && (
                 <RowButton icon="calendar" label={say("我的时间", "My times")} value={say("已填写", "Added")} onClick={() => v.go("times")} />
+              )}
+              {settled && (
+                <RowButton icon="clock" label={v.mine ? say("更换时间", "Change the time") : say("大家的时间", "Everyone’s times")} onClick={() => { tick(); setChanging(true); }} />
               )}
               {v.mine && <RowButton icon="settings" label={t("Meeting details")} value={say("名称、类型", "Name, type")} onClick={() => setDetails(true)} />}
             </div>
@@ -227,6 +262,63 @@ function Dashboard({ v }: { v: PollView }) {
         </Dialog>
       )}
       {v.dialogs}
+    </div>
+  );
+}
+
+/** Who answered and who hasn't; once the time is set, who can make it. */
+function People({ v }: { v: PollView }) {
+  const at = v.locked?.sessions[0];
+  const ways = { yes: say("能来", "Can make it"), maybe: say("勉强可以", "If needed"), no: say("来不了", "Can’t make it") };
+  return (
+    <div className="poll-people">
+      <Group
+        title={<>{say("已回复", "Replied")} · {v.people.length}</>}
+        note={!v.locked && v.toggleRequired && say("推荐的时间一定包含“必须到”的人。", "Suggested times always include anyone marked “Must attend”.")}
+      >
+        {v.people.map((p) => {
+          const where = [
+            tzInfo(p.tz).city,
+            at && p.tz !== v.locked!.tz && DateTime.fromMillis(at.startMs, { zone: p.tz }).toFormat("h:mm a ccc"),
+            !v.locked && p.none && say("没有合适的时间", "No times work"),
+          ].filter(Boolean).join(" · ");
+          const text = <>
+            <Avatar person={p} />
+            <span className="ios-line-label">{p.name}<small>{where}</small></span>
+          </>;
+          return !v.locked && v.toggleRequired ? (
+            <label className="ios-line" key={p.id}>
+              {text}
+              <select
+                aria-label={t("Require {name} to attend", { name: p.name })}
+                value={p.required ? "must" : "may"}
+                disabled={v.requiredBusy}
+                onChange={() => v.toggleRequired!(p.id)}
+              >
+                <option value="may">{say("可缺席", "Optional")}</option>
+                <option value="must">{say("必须到", "Must attend")}</option>
+              </select>
+            </label>
+          ) : (
+            <div className="ios-line" key={p.id}>
+              {text}
+              {p.attends ? <span className="ios-line-value" data-attends={p.attends}>{ways[p.attends]}</span>
+                : p.required && <span className="ios-line-value">{say("必须到", "Must attend")}</span>}
+            </div>
+          );
+        })}
+      </Group>
+      {!v.locked && v.waitingOn.length > 0 && (
+        <Group title={<>{say("还没回复", "No reply yet")} · {v.waitingOn.length}</>}>
+          {v.waitingOn.map((name) => (
+            <div className="ios-line" key={name}>
+              <span className="avatar-blank"><Icon name="user" size={18} /></span>
+              <span className="ios-line-label">{name}</span>
+            </div>
+          ))}
+          {v.canEdit && <RowButton icon="bell" label={say("提醒大家回复", "Remind everyone")} chevron={false} onClick={v.remind} />}
+        </Group>
+      )}
     </div>
   );
 }

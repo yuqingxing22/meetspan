@@ -9,14 +9,13 @@ import { avatarColor, initial } from "../lib/avatar";
 import { usePrefs } from "../lib/prefs";
 import { say, useSocial } from "../lib/social";
 import { useUser } from "../lib/useUser";
-import { Preferences, type PreferencePanel } from "../pages/Settings";
 import MySchedule from "../pages/MySchedule";
 import SettingsTemplates from "../pages/SettingsTemplates";
 import { NavBar, TabTitle } from "./kit";
 import ManagePolls from "./ManagePolls";
-import { Account, Appearance, Language, Meetings, Notifications } from "./Panels";
+import { About, Account, Appearance, Language, Meetings, Notifications } from "./Panels";
 
-type Panel = PreferencePanel | "schedule" | "templates" | "polls";
+type Panel = "account" | "notifications" | "appearance" | "language" | "meetings" | "schedule" | "templates" | "polls" | "about";
 interface Row {
   id: Panel | "tour";
   icon: IconName;
@@ -27,7 +26,7 @@ interface Row {
 
 const PANELS = {
   account: Account, notifications: Notifications, appearance: Appearance, language: Language, meetings: Meetings,
-  schedule: () => <MySchedule embedded />, templates: SettingsTemplates,
+  schedule: () => <MySchedule embedded />, templates: SettingsTemplates, about: About,
 };
 
 export default function Me() {
@@ -82,7 +81,7 @@ export default function Me() {
       {panel === "account" && failed && (
         <button className="btn" onClick={() => void refresh()}>{say("资料同步失败，点此重试", "Profile sync failed. Tap to retry.")}</button>
       )}
-      {Panel ? <Panel /> : <Preferences panel="about" />}
+      {Panel && <Panel />}
     </div>
   );
 

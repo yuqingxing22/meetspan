@@ -133,21 +133,11 @@
 .ms-stack .ms-actions {
   gap: 8px;
 }
-.ms-release summary {
-  cursor: pointer;
-  color: var(--brand);
-  font-weight: 550;
-  padding: 9px 0;
-}
-.ms-scope,
-.ms-release {
+.ms-scope {
   margin-bottom: 20px;
   padding-bottom: 16px;
   border-bottom: 1px solid var(--border);
   gap: 12px;
-}
-.ms-release {
-  margin-top: 12px;
 }
 .ms-field {
   display: grid;

@@ -36,12 +36,11 @@ function freqLabel(f: number, lang: Lang): string {
 }
 
 /**
- * Options that overlap or touch (back-to-back start times from one free
- * stretch) are sent as one option, "any 60 min between 9:00 and 12:00", so a
+ * Back-to-back start times from one free stretch are sent as one option, "any 60 min between 9:00 and 12:00", so a
  * long list of start times doesn't fill the email.
  */
 function optionBlocks(input: EmailInput) {
-  return mergeSessions(input.sessions);
+  return mergeSessions(input.sessions, input.meta.granularityMin * 60_000);
 }
 
 function optionLabel(index: number): string {

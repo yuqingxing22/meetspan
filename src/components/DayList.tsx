@@ -1,6 +1,6 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { DateTime } from "luxon";
-import { slotRange } from "../lib/slots";
+import { slotRange, slotStart } from "../lib/slots";
 import Icon from "./Icon";
 import { useGridModel } from "./useGridModel";
 import { t } from "../lib/i18n";
@@ -30,7 +30,8 @@ interface Props {
  * full-width tap target, with a small "n/N free" bar for the rest of the group.
  * Avoids drag-painting a wide grid on a touch screen. Dragging down the
  * checkboxes marks a run of blocks in one stroke; the rest of each row still
- * scrolls the page.
+ * scrolls the page. The app shows an hour to a row, so there the stroke starts
+ * with a press and hold anywhere on a time.
  */
 export default function DayList({
   slots,
@@ -155,6 +156,69 @@ export default function DayList({
     drag.current = null;
   }
 
+  // In the app: hold a time, then slide over the others.
+  const rows = useRef<HTMLDivElement>(null);
+  const latest = useRef({ todays, paint });
+  latest.current = { todays, paint };
+  const empty = !col;
+  useEffect(() => {
+    const list = rows.current;
+    if (!isNative || !list) return;
+    let timer: number | undefined;
+    let from: Touch | undefined;
+    let held: { last: number; mark: Mark; row: HTMLElement } | undefined;
+    const rowAt = (p: Touch) => {
+      const row = document.elementFromPoint(p.clientX, p.clientY)?.closest<HTMLElement>(".slot-row");
+      return row && list.contains(row) ? row : undefined;
+    };
+    const stop = () => {
+      window.clearTimeout(timer);
+      held?.row.removeAttribute("data-held");
+      from = held = undefined;
+    };
+    const down = (e: TouchEvent) => {
+      stop();
+      const row = e.touches.length === 1 ? rowAt(e.touches[0]) : undefined;
+      if (!row) return;
+      from = e.touches[0];
+      timer = window.setTimeout(() => {
+        const index = Number(row.dataset.index);
+        const ms = latest.current.todays[index];
+        const { selected, maybe } = working.current;
+        held = { last: index, mark: selected.has(ms) || maybe?.has(ms) ? "clear" : "yes", row };
+        row.setAttribute("data-held", "");
+        tick();
+      }, 280);
+    };
+    const move = (e: TouchEvent) => {
+      const p = e.touches[0];
+      if (!held) {
+        if (from && Math.hypot(p.clientX - from.clientX, p.clientY - from.clientY) > 8) stop();
+        return;
+      }
+      if (e.cancelable) e.preventDefault();
+      const row = rowAt(p);
+      const index = row ? Number(row.dataset.index) : held.last;
+      if (index === held.last) return;
+      // Letting go after a stroke isn't a tap on the time it started from.
+      suppressClick.current = true;
+      const [a, b] = [Math.min(held.last, index), Math.max(held.last, index)];
+      held.last = index;
+      latest.current.paint(latest.current.todays.slice(a, b + 1), held.mark);
+    };
+    list.addEventListener("touchstart", down, { passive: true });
+    list.addEventListener("touchmove", move, { passive: false });
+    list.addEventListener("touchend", stop);
+    list.addEventListener("touchcancel", stop);
+    return () => {
+      stop();
+      list.removeEventListener("touchstart", down);
+      list.removeEventListener("touchmove", move);
+      list.removeEventListener("touchend", stop);
+      list.removeEventListener("touchcancel", stop);
+    };
+  }, [empty]);
+
   if (!col) return null;
   const anyToday = todays.some((ms) => selected.has(ms) || maybe?.has(ms));
   const allToday = todays.length > 0 && todays.every((ms) => selected.has(ms));
@@ -173,6 +237,8 @@ export default function DayList({
     const ifNeeded = !mine && !!maybe?.has(ms);
     const taken = !mine && !ifNeeded && !!busy?.has(ms);
     const n = othersFree.get(ms) ?? 0;
+    // In the app each row is an hour: the half past sits beside the hour.
+    const column = isNative && granularityMin === 30 ? (DateTime.fromMillis(ms, { zone: tz }).minute < 30 ? 1 : 2) : undefined;
     return (
       <button
         type="button"
@@ -181,6 +247,7 @@ export default function DayList({
         data-slot={ms}
         data-index={i}
         aria-pressed={mine ? true : ifNeeded ? "mixed" : false}
+        style={column && { gridColumn: column }}
         onClick={(e) => {
           if (e.detail && suppressClick.current) return;
           toggle(ms);
@@ -188,16 +255,18 @@ export default function DayList({
       >
         <span
           className="slot-check"
-          onPointerDown={(e) => onHandleDown(e, i)}
-          onPointerMove={onHandleMove}
-          onPointerUp={onHandleUp}
-          onPointerCancel={onHandleUp}
-          onLostPointerCapture={onHandleUp}
+          {...(!isNative && {
+            onPointerDown: (e: React.PointerEvent<HTMLSpanElement>) => onHandleDown(e, i),
+            onPointerMove: onHandleMove,
+            onPointerUp: onHandleUp,
+            onPointerCancel: onHandleUp,
+            onLostPointerCapture: onHandleUp,
+          })}
         >
           <Icon name="check" size={14} strokeWidth={3} />
         </span>
         <span className="slot-time">
-          {dayRanges[i]}
+          {isNative ? <><span aria-hidden="true">{slotStart(ms, tz)}</span><span className="sr-only">{dayRanges[i]}</span></> : dayRanges[i]}
           {ifNeeded && <span className="slot-tag">{t("If needed")}</span>}
           {taken && <span className="slot-tag slot-tag-busy">{t("Busy on calendar")}</span>}
         </span>
@@ -271,7 +340,7 @@ export default function DayList({
           {othersTotal > 0 && <span>{t("Others free")}</span>}
         </div>
       </>}
-      <div className="daylist-rows" onPointerDownCapture={(e) => {
+      <div className="daylist-rows" ref={rows} onPointerDownCapture={(e) => {
         // A delayed touch click belongs to the preceding stroke until the next press.
         if (e.isPrimary && !drag.current) suppressClick.current = false;
       }}>
@@ -280,7 +349,7 @@ export default function DayList({
           return (
             <section key={part.name} className="slot-part">
               <header>
-                <h3>{part.name}</h3>
+                <h3>{part.name}<small>{slotRange(part.slots[0], tz, Math.round((part.slots[part.slots.length - 1] - part.slots[0]) / 60_000) + granularityMin)}</small></h3>
                 {part.slots.some((ms) => selected.has(ms) || maybe?.has(ms)) && (
                   <button type="button" aria-label={part.name + " · " + t("Clear")} onClick={() => paint(part.slots, "clear")}>{t("Clear")}</button>
                 )}
@@ -293,7 +362,9 @@ export default function DayList({
           );
         }) : todays.map(row)}
       </div>
-      {isNative && <p className="ios-footnote">{say("按住圆圈往下拖，可以一次选多个。", "Drag down the circles to mark several at once.")}</p>}
+      {isNative && <p className="ios-footnote">{granularityMin === 30
+        ? say("每格半小时，长按再拖动可以连选。", "Each box is half an hour. Hold one and drag to mark several.")
+        : say("长按再拖动可以连选。", "Hold a time and drag to mark several.")}</p>}
       {!isLast && (isNative ? (
         <div className="day-next">
           {anyToday && (

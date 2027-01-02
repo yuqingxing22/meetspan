@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DateTime } from "luxon";
-import { allTzNames, buildSlots, editWeeklyDates, formatRange, slotRange, buildGridModel, tzInfo, groupTimeZones, searchTimeZones } from "./slots";
+import { allTzNames, buildSlots, editWeeklyDates, formatRange, localRange, slotRange, slotStart, buildGridModel, tzInfo, groupTimeZones, searchTimeZones } from "./slots";
 
 const S30 = 30 * 60_000;
 
@@ -252,5 +252,19 @@ describe("timezone search", () => {
     expect(top("波士顿")).toBe("America/New_York");
     expect(top("墨尔本")).toBe("Australia/Melbourne");
     expect(top("北京")).toBe("Asia/Shanghai");
+  });
+});
+
+describe("times in the app", () => {
+  const at = (iso: string) => DateTime.fromISO(iso, { zone: "America/New_York" }).toMillis();
+  it("says AM or PM once when both ends share it", () => {
+    expect(localRange(at("2027-01-05T09:00"), at("2027-01-05T10:00"), "America/New_York")).toMatch(/ 9:00 – 10:00 AM$/);
+    expect(localRange(at("2027-01-05T11:30"), at("2027-01-05T12:30"), "America/New_York")).toMatch(/ 11:30 AM – 12:30 PM$/);
+  });
+  it("tells a repeated hour apart by its offset", () => {
+    expect(slotStart(at("2027-01-05T09:30"), "America/New_York")).toBe("9:30 AM");
+    const first = Date.UTC(2027, 10, 7, 5, 30);
+    expect(slotStart(first, "America/New_York")).toBe("1:30 AM EDT");
+    expect(slotStart(first + 3600_000, "America/New_York")).toBe("1:30 AM EST");
   });
 });

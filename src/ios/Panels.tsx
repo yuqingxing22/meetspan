@@ -6,11 +6,13 @@ import MeetingLinkField from "../components/MeetingLinkField";
 import { useNotifications } from "../components/NotificationSettings";
 import { PersonalSettings } from "../components/PersonalSettings";
 import TimezonePicker from "../components/TimezonePicker";
+import { Release } from "../components/Release";
 import Toggle from "../components/Toggle";
+import { ask } from "../lib/ask";
 import { hourLabel } from "../components/useHourOptions";
 import { t, useLang } from "../lib/i18n";
 import { tick } from "../lib/native";
-import { ACCENTS, setPrefs, TEXT_SIZES, usePrefs, type Accent, type TextSize } from "../lib/prefs";
+import { ACCENTS, DEFAULT_PREFS, setPrefs, TEXT_SIZES, usePrefs, type Accent, type TextSize } from "../lib/prefs";
 import { device } from "../lib/release";
 import { googleFirstName, useUser } from "../lib/useUser";
 import { detectTz, tzInfo } from "../lib/slots";
@@ -248,6 +250,40 @@ export function Notifications() {
           <SelectRow label={say("从", "From")} value={me.quietStart} options={hours.filter((h) => h.id !== me.quietEnd)} onChange={(quietStart) => void save({ quietStart })} />
           <SelectRow label={say("到", "To")} value={me.quietEnd} options={hours.filter((h) => h.id !== me.quietStart)} onChange={(quietEnd) => void save({ quietEnd })} />
         </>}
+      </Group>
+    </>
+  );
+}
+
+const PAGES = [["/faq", "FAQ"], ["/support", "Support"], ["/about", "About MeetSpan"], ["/privacy", "Privacy policy"], ["/terms", "Terms of use"]];
+
+export function About() {
+  const user = useUser();
+  const signedIn = !!user && !user.isAnonymous;
+  const [reset, setReset] = useState(false);
+  return (
+    <>
+      <Group>
+        {PAGES.map(([to, label]) => (
+          <Link className="ios-line" to={to} key={to} onClick={tick}>
+            <span className="ios-line-label">{t(label)}</span>
+            <Icon name="chevronRight" size={16} className="ios-line-chevron" />
+          </Link>
+        ))}
+      </Group>
+      <Release />
+      <Group note={<span role="status">{reset ? say("已恢复默认。", "Back to the defaults.")
+        : signedIn ? t("Settings sync across devices when you sign in with the same account.") : t("Saved on this device.")}</span>}>
+        <RowButton label={say("恢复默认外观和时间格式", "Reset appearance and time format")} chevron={false} onClick={async () => {
+          if (!(await ask({
+            title: say("恢复默认设置？", "Reset to the defaults?"),
+            body: say("深浅色、主题色、文字大小、时间格式和每周第一天会恢复默认。", "Light or dark, theme color, text size, time format and week start go back to the defaults."),
+            yes: say("恢复", "Reset"),
+          }))) return;
+          const { theme, accent, textSize, clock, weekStart } = DEFAULT_PREFS;
+          setPrefs({ theme, accent, textSize, clock, weekStart });
+          setReset(true);
+        }} />
       </Group>
     </>
   );

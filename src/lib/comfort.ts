@@ -32,6 +32,12 @@ export function windowComfort(startMs: number, endMs: number, tz: string): Comfo
   return worst;
 }
 
+/** Someone's hardest hour across all the meetings of one option. */
+export function worstComfort(sessions: readonly { startMs: number; endMs: number }[], tz: string): Comfort {
+  return sessions.map((s) => windowComfort(s.startMs, s.endMs, tz))
+    .reduce((a, c) => (RANK[c] > RANK[a] ? c : a), "day" as Comfort);
+}
+
 /** Short words for a non-daytime start, e.g. "late night", "early morning", "evening". */
 export function comfortLabel(startMs: number, tz: string, comfort: Comfort): string {
   if (comfort === "day") return "";

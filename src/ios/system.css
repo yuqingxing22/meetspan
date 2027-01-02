@@ -133,7 +133,7 @@ html.native { --tabbar-h: 70px; }
 /* ---------- Groups ---------- */
 /* A finger leaves no hover behind. */
 .ios-app a:where(.poll-row, .ios-line, .ios-row, .ios-identity, .poll-set > a:first-child, .ms-item):hover { color: inherit; }
-.ios-app :is(.card, .ios-rows, .ios-group, .ios-identity, .flow-calendar, .grid-wrap, .no-times, .slot-part > div, .option-card) { border: 0; border-radius: var(--group); }
+.ios-app :is(.card, .ios-rows, .ios-group, .ios-identity, .flow-calendar, .grid-wrap, .no-times, .option-card) { border: 0; border-radius: var(--group); }
 .ios-app .card .grid-wrap { border-radius: 0; }
 .ios-app .ios-page .card .card { border-radius: 16px; }
 .ios-app :is(.poll-set, .final-card) { border-radius: 28px; }
@@ -200,9 +200,9 @@ html.native { --tabbar-h: 70px; }
 .ios-app .content:has(.ios-welcome)::before { display: none; }
 .ios-intro h1 { color: var(--ink); }
 .ios-app :is(.ios-skip, .ios-tutorial, .bar-text, .btn-link):active { opacity: .55; }
-.ios-app :is(.flow-chips button, .chip, .day-tab, .private-day button, .flow-week button, .flow-people button, .flow-summary button, .room-go) { transition: background .14s, color .14s, transform .14s var(--ease-out); }
-.ios-app :is(.flow-chips button, .private-day button, .flow-week button, .flow-people button, .flow-summary button, .room-go):active { transform: scale(.96); }
-.flow-chips button, .private-day button { border-color: transparent; }
+.ios-app :is(.flow-chips button, .chip, .day-tab, .time-grid button, .flow-week button, .flow-people button, .flow-summary button, .room-go) { transition: background .14s, color .14s, transform .14s var(--ease-out); }
+.ios-app :is(.flow-chips button, .time-grid button, .flow-week button, .flow-people button, .flow-summary button, .room-go):active { transform: scale(.96); }
+.flow-chips button { border-color: transparent; }
 .flow-chips button[aria-pressed="true"] { border-color: var(--brand); }
 
 /* iOS has no square checkboxes: a choice is a circle that fills in. */
@@ -353,6 +353,12 @@ html[data-theme="dark"] .ios-app :is(.ios-seg button[aria-pressed="true"], .sett
 [data-type="large"] .poll-row, [data-type="large"] .ios-line { flex-wrap: wrap; row-gap: 6px; }
 [data-type="large"] .poll-row { padding-right: 34px; }
 [data-type="large"] .poll-row > .ios-line-chevron { position: absolute; right: 12px; top: 50%; }
+[data-type="large"] .bar-pop { width: min(330px, 86vw); max-width: none; }
+[data-type="large"] .dayband-dot { font-size: 11px; }
+[data-type="large"] .dayband-compact .dayband-dot { font-size: 9px; }
+[data-type="large"] .time-grid { grid-template-columns: repeat(auto-fill, minmax(min(5.2rem, 100%), 1fr)); }
+[data-type="large"] .slot-part > div { grid-template-columns: 1fr; }
+[data-type="large"] .slot-part .slot-row { grid-column: 1 !important; }
 [data-type="large"] .poll-date { width: 2.7rem; height: 2.9rem; }
 [data-type="large"] .poll-text { flex-basis: calc(100% - 2.7rem - 12px); }
 [data-type="large"] .poll-row > .poll-badge { margin-left: calc(2.7rem + 12px); }

@@ -7,7 +7,7 @@ import Icon from "../components/Icon";
 import { getLang, t } from "../lib/i18n";
 import { tap, tick } from "../lib/native";
 import { say } from "../lib/social";
-import { BottomBar, NavBar, Segments, useTapHint } from "./kit";
+import { BottomBar, NavBar, RowButton, Segments, useTapHint } from "./kit";
 
 /** What the reply page hands over: its state and shared parts. */
 export interface ReplyView {
@@ -55,6 +55,9 @@ export default function ReplyFlow({ view: v }: { view: ReplyView }) {
   const hint = useTapHint();
   const [tab, setTab] = useState<"mine" | "group">("mine");
   const [who, setWho] = useState(false);
+  // Once a time is chosen, that is what people come for. Their answer waits behind a row.
+  const [answer, setAnswer] = useState(false);
+  const folded = v.decided && !answer;
   const form = useRef<HTMLDivElement>(null);
   const field = useRef<"name" | "email">();
   useEffect(() => {
@@ -89,6 +92,12 @@ export default function ReplyFlow({ view: v }: { view: ReplyView }) {
         </div>
       )}
       {v.outcome}
+      {folded ? (
+        <div className="ios-rows">
+          <RowButton icon="calendar" label={v.closed ? say("大家的时间", "Everyone’s times") : say("我填的时间", "My answer")} value={v.closed ? undefined : say("查看或修改", "View or change")} onClick={() => { tick(); setAnswer(true); }} />
+          <RowButton icon="globe" label={say("时区", "Time zone")} value={v.city} onClick={() => open()} />
+        </div>
+      ) : <>
       <button type="button" className="who-line" onClick={() => open()} aria-haspopup="dialog">
         <Icon name={v.closed ? "globe" : "user"} size={17} />
         <span>{[!v.closed && (v.name || say("填写你的名字", "Add your name")), v.city + say("时间", " time")].filter(Boolean).join(" · ")}</span>
@@ -107,7 +116,8 @@ export default function ReplyFlow({ view: v }: { view: ReplyView }) {
         {v.group}
         {v.cards}
       </>}
-      {!v.closed && (!v.decided || v.status.tone !== "idle") && (
+      </>}
+      {!v.closed && !folded && (!v.decided || v.status.tone !== "idle") && (
         <BottomBar note={<>
           <span role="status" className={v.status.tone}>{v.status.tone === "idle" ? hint : v.status.text}</span>
           {v.setNone && <button type="button" aria-pressed={v.none} onClick={() => { tick(); v.setNone!(!v.none); }}>

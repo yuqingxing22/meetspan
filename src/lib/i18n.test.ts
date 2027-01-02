@@ -43,6 +43,8 @@ describe("i18n", () => {
   it("joins names per language", () => {
     expect(joinNames(["Alex", "Mei", "Sam"])).toBe("Alex, Mei and Sam");
     setLang("zh");
-    expect(joinNames(["Alex", "Mei", "Sam"])).toBe("Alex、Mei和Sam");
+    expect(joinNames(["Alex", "Mei", "Sam"])).toBe("Alex、Mei 和 Sam");
+    expect(joinNames(["苏念", "陈默"])).toBe("苏念和陈默");
+    expect(joinNames(["陈默", "Morgan"])).toBe("陈默和 Morgan");
   });
 });

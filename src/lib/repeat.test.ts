@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { DateTime } from "luxon";
 import { buildICS } from "./ics";
 import { generateEmail } from "./email";
-import { firstWeekMonday, repeatEndError, schedulableSlots, sessionInFirstWeek, sessionsInFirstWeek, invitationError, toFirstWeek, weeklyRRule } from "./repeat";
+import { firstWeekMonday, nextOccurrence, repeatEndError, schedulableSlots, sessionInFirstWeek, sessionsInFirstWeek, invitationError, toFirstWeek, weeklyRRule } from "./repeat";
 import type { PollMeta } from "./types";
 
 const LA = "America/Los_Angeles";
@@ -109,5 +109,39 @@ describe("weekly repeat", () => {
     const input = { meta: m, meetingName: "Lab sync", durationMin: 60, sessionsPerWeek: 1, type: "team" as const, sessions: [session], participants: [] };
     expect(generateEmail({ ...input, lang: "en" }).body).toContain("Starting the week of Jan 11, for 10 weeks.");
     expect(generateEmail({ ...input, lang: "zh" }).body).toContain("从 1月11日 那周开始，共 10 周。");
+  });
+});
+
+describe("the next occurrence", () => {
+  const at = (iso: string, zone = LA) => DateTime.fromISO(iso, { zone }).toMillis();
+  const hour = (iso: string) => ({ startMs: at(iso), endMs: at(iso) + 3600_000 });
+  const local = (s?: { startMs: number }) => s && DateTime.fromMillis(s.startMs, { zone: LA }).toFormat("yyyy-MM-dd HH:mm");
+
+  it("is the first one before the series starts, and stays until it ends", () => {
+    expect(local(nextOccurrence(meta(), [hour("2026-10-12T09:00")], at("2026-10-01T00:00")))).toBe("2026-10-12 09:00");
+    expect(local(nextOccurrence(meta(), [hour("2026-10-12T09:00")], at("2026-10-12T09:59")))).toBe("2026-10-12 09:00");
+    expect(local(nextOccurrence(meta(), [hour("2026-10-12T09:00")], at("2026-10-12T10:00")))).toBe("2026-10-19 09:00");
+  });
+  it("keeps the local clock time across a clock change", () => {
+    expect(local(nextOccurrence(meta(), [hour("2026-10-12T09:00")], at("2026-11-02T08:30")))).toBe("2026-11-02 09:00");
+    expect(local(nextOccurrence(meta(), [hour("2026-10-12T09:00")], at("2026-11-02T09:59")))).toBe("2026-11-02 09:00");
+    expect(local(nextOccurrence(meta(), [hour("2026-10-12T09:00")], at("2027-03-15T09:30")))).toBe("2027-03-15 09:00");
+  });
+  it("picks the earlier of several meetings a week", () => {
+    const two = [hour("2026-10-12T09:00"), hour("2026-10-14T15:00")];
+    expect(local(nextOccurrence(meta(), two, at("2026-10-20T00:00")))).toBe("2026-10-21 15:00");
+  });
+  it("ends after the last week or the last day", () => {
+    const one = [hour("2026-10-12T09:00")];
+    expect(local(nextOccurrence(meta({ repeatEnd: { count: 3 } }), one, at("2026-10-26T09:30")))).toBe("2026-10-26 09:00");
+    expect(nextOccurrence(meta({ repeatEnd: { count: 3 } }), one, at("2026-10-26T10:00"))).toBeUndefined();
+    expect(local(nextOccurrence(meta({ repeatEnd: { until: "2026-10-26" } }), one, at("2026-10-22T10:00")))).toBe("2026-10-26 09:00");
+    expect(nextOccurrence(meta({ repeatEnd: { until: "2026-10-25" } }), one, at("2026-10-22T10:00"))).toBeUndefined();
+  });
+  it("does not repeat a one-time meeting", () => {
+    const m = meta({ dateMode: "specific" });
+    expect(local(nextOccurrence(m, [hour("2026-10-12T09:00"), hour("2026-10-13T09:00")], at("2026-10-12T12:00")))).toBe("2026-10-13 09:00");
+    expect(nextOccurrence(m, [hour("2026-10-12T09:00")], at("2026-10-12T12:00"))).toBeUndefined();
+    expect(nextOccurrence(m, [], 0)).toBeUndefined();
   });
 });

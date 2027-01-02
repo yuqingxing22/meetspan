@@ -60,6 +60,29 @@ export function sessionsInFirstWeek<S extends { startMs: number; endMs: number }
   return sessions.map(s => sessionInFirstWeek(meta, s)).sort((a, b) => a.startMs - b.startMs);
 }
 
+/**
+ * The meeting under way or coming up next, or undefined once they are all over.
+ * Takes the displayed sessions; a weekly one keeps its local clock time each week.
+ */
+export function nextOccurrence<S extends { startMs: number; endMs: number }>(
+  meta: Pick<PollMeta, "dateMode" | "organizerTz" | "repeatEnd">, sessions: readonly S[], now: number
+): S | undefined {
+  const end = meta.repeatEnd;
+  const last = end && "until" in end
+    ? DateTime.fromISO(end.until, { zone: meta.organizerTz }).endOf("day").toMillis() : Infinity;
+  const weeks = meta.dateMode !== "weekly" ? 1 : end && "count" in end ? end.count : Infinity;
+  return sessions.flatMap((s) => {
+    const first = DateTime.fromMillis(s.startMs, { zone: meta.organizerTz });
+    const length = s.endMs - s.startMs;
+    for (let week = Math.max(0, Math.floor((now - s.endMs) / (7 * 86_400_000))); week < weeks; week++) {
+      const startMs = week ? first.plus({ weeks: week }).toMillis() : s.startMs;
+      if (weeks > 1 && startMs > last) break;
+      if (startMs + length > now) return [{ ...s, startMs, endMs: startMs + length }];
+    }
+    return [];
+  }).sort((a, b) => a.startMs - b.startMs)[0];
+}
+
 /** Exclude days that cannot occur even once. Keep the original instants for matching replies. */
 export function schedulableSlots(meta: PollMeta): number[] {
   const { slots, repeatEnd, organizerTz: zone } = meta;
@@ -110,6 +133,18 @@ export function repeatEndLabel(end: RepeatEnd | undefined): string {
   if (!end) return "";
   if ("count" in end) return t(end.count === 1 ? "for 1 week" : "for {n} weeks", { n: end.count });
   return t("until {date}", { date: DateTime.fromISO(end.until).toFormat("ccc, LLL d, yyyy") });
+}
+
+/** "Next Jan 13 · for 10 weeks" for a confirmed weekly meeting, in the reader's time zone. */
+export function seriesNote(
+  meta: Pick<PollMeta, "dateMode" | "organizerTz" | "repeatEnd">, sessions: readonly { startMs: number; endMs: number }[], tz: string
+): string {
+  if (meta.dateMode !== "weekly" || !sessions.length) return "";
+  const next = nextOccurrence(meta, sessions, Date.now());
+  return [
+    next ? t("Next: {date}", { date: DateTime.fromMillis(next.startMs, { zone: tz }).toFormat("ccc, LLL d") }) : t("Ended"),
+    repeatEndLabel(meta.repeatEnd),
+  ].filter(Boolean).join(" · ");
 }
 
 /** What's wrong with an end setting, or "" when it's fine. `firstDate` is the first meeting day. */

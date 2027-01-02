@@ -3,14 +3,14 @@ import { sessionsInFirstWeek } from "../lib/repeat";
 import { DateTime } from "luxon";
 import Icon from "./Icon";
 import DayBand from "./DayBand";
-import { formatRange, localRange } from "../lib/slots";
-import { isNative } from "../lib/native";
-import { windowComfort, type Comfort } from "../lib/comfort";
-import type { ComputeResult, Session } from "../lib/overlap";
+import { formatRange } from "../lib/slots";
+import { nativeUI } from "../lib/nativeUI";
+import { worstComfort } from "../lib/comfort";
+import { eachChoice, type ComputeResult, type Session } from "../lib/overlap";
 import type { Participant, PollMeta } from "../lib/types";
 import { joinNames, t } from "../lib/i18n";
 
-interface Props {
+export interface ResultProps {
   result: ComputeResult;
   meta: PollMeta;
   participants: Participant[];
@@ -55,11 +55,7 @@ function OptionCard({
   const missing = Array.from(new Set(sessions.flatMap((s) => s.missing)));
   const minFree = Math.min(...sessions.map((s) => s.count));
   // Each person's worst hour across the option's sessions, in their timezone.
-  const rank: Record<Comfort, number> = { day: 0, edge: 1, night: 2 };
-  const comfortOf = (tz: string): Comfort =>
-    displayed
-      .map((s) => windowComfort(s.startMs, s.endMs, tz))
-      .reduce((a, c) => (rank[c] > rank[a] ? c : a), "day" as Comfort);
+  const comfortOf = (tz: string) => worstComfort(displayed, tz);
   const attending = participants.filter((p) => !missing.includes(p.id));
   const nightNames = attending.filter((p) => comfortOf(p.tz) === "night").map((p) => p.codename);
   const edgeNames = attending.filter((p) => comfortOf(p.tz) === "edge").map((p) => p.codename);
@@ -80,7 +76,7 @@ function OptionCard({
       </div>
       {displayed.map((s, i) => (
         <div key={i} className="option-title">
-          {(isNative ? localRange : formatRange)(s.startMs, s.endMs, meta.organizerTz, meta.dateMode === "weekly")}
+          {formatRange(s.startMs, s.endMs, meta.organizerTz, meta.dateMode === "weekly")}
         </div>
       ))}
       {detail && <p className="option-detail">{detail}</p>}
@@ -163,15 +159,9 @@ function OptionCard({
   );
 }
 
-export default function ResultPanel({
-  result,
-  meta,
-  participants,
-  nameOf,
-  onUse,
-  onHover,
-  confirmed,
-}: Props) {
+export default function ResultPanel(props: ResultProps) {
+  if (nativeUI.Result) return <nativeUI.Result {...props} />;
+  const { result, meta, participants, nameOf, onUse, onHover, confirmed } = props;
   const { total } = result;
   const common = { meta, participants, nameOf, total, onUse, onHover };
   const isChosen = (ss: Session[]) => sameTimes(ss, confirmed);
@@ -193,7 +183,7 @@ export default function ResultPanel({
         </div>
       )}
 
-      {result.suggestions.map((s, i) =>
+      {eachChoice(result.suggestions).map((s, i) =>
         s.sessions && s.sessions.length > 0 ? (
           <OptionCard
             {...common}

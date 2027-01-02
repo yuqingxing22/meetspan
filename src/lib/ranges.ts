@@ -31,19 +31,22 @@ export function mergeWindows(windows: TimeWindow[], stepMs: number): WindowRange
 }
 
 /**
- * Group sessions that overlap or touch and are free for the same people into
- * one block: anyone free for each of them is free for the whole block, so any
- * `duration` inside it works. Order is kept by start time.
+ * Group sessions whose starts follow each other slot by slot (`stepMs`) and
+ * are free for the same people into one block, so any `duration` inside it
+ * works. A skipped start keeps them apart: 9:00 and 10:00 without 9:30 are two
+ * times to choose from. Order is kept by start time.
  */
 export function mergeSessions<T extends TimeWindow & { freeIds: string[] }>(
-  sessions: T[]
+  sessions: T[],
+  stepMs: number
 ): { startMs: number; endMs: number; sessions: T[] }[] {
   const sorted = [...sessions].sort((a, b) => a.startMs - b.startMs);
   const key = (s: T) => [...s.freeIds].sort().join("\u0000");
   const out: { startMs: number; endMs: number; sessions: T[] }[] = [];
   for (const s of sorted) {
     const last = out[out.length - 1];
-    if (last && s.startMs <= last.endMs && key(s) === key(last.sessions[0])) {
+    const before = last?.sessions[last.sessions.length - 1];
+    if (before && s.startMs <= last.endMs && s.startMs - before.startMs <= stepMs && key(s) === key(before)) {
       last.sessions.push(s);
       last.endMs = Math.max(last.endMs, s.endMs);
     } else {

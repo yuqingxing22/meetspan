@@ -25,9 +25,7 @@ import { googleFirstName, useUser } from "../lib/useUser";
 import { useToast } from "../lib/useToast";
 import { isFirebaseConfigured, signInWithGoogle } from "../firebase";
 import { t, useLang } from "../lib/i18n";
-import { canSignIn, isNative } from "../lib/native";
 import AccountCard from "../components/AccountCard";
-import { Release } from "../components/Release";
 import { PersonalSettings } from "../components/PersonalSettings";
 
 type Tab = "prefs" | "schedule" | "templates" | "polls";
@@ -112,14 +110,7 @@ function Row({ id, label, note, children }: { id: string; label: string; note?: 
   );
 }
 
-export type PreferencePanel = "account" | "meetings" | "appearance" | "language" | "about" | "notifications";
-
-function PreferenceSection({ visible, children }: { visible: boolean; children: ReactNode }) {
-  return visible ? <section className="card settings-card">{children}</section> : null;
-}
-
-function Preferences({ panel }: { panel?: PreferencePanel }) {
-  const show = (section: PreferencePanel) => !panel || section === panel;
+function Preferences() {
   const prefs = usePrefs();
   const [lang, setLang] = useLang();
   const user = useUser();
@@ -127,13 +118,11 @@ function Preferences({ panel }: { panel?: PreferencePanel }) {
 
   return (
     <div className="settings-stack">
-      {show("account") && <>
-        <AccountCard />
-        <PersonalSettings />
-      </>}
-      {show("notifications") && <NotificationSettings />}
-      {show("appearance") && <AppearanceOptions />}
-      <PreferenceSection visible={show("meetings")}>
+      <AccountCard />
+      <PersonalSettings />
+      <NotificationSettings />
+      <AppearanceOptions />
+      <section className="card settings-card">
         <h2>{t("About you")}</h2>
         <Row
           id="name-label"
@@ -151,9 +140,9 @@ function Preferences({ panel }: { panel?: PreferencePanel }) {
             onBlur={(e) => e.target.value !== e.target.value.trim() && setPrefs({ name: e.target.value.trim() })}
           />
         </Row>
-      </PreferenceSection>
+      </section>
 
-      <PreferenceSection visible={show("meetings")}>
+      <section className="card settings-card">
         <h2>{t("Meetings")}</h2>
         <Row
           id="link-label"
@@ -168,10 +157,10 @@ function Preferences({ panel }: { panel?: PreferencePanel }) {
             onChange={(meetingLink) => meetingLink !== prefs.meetingLink && setPrefs({ meetingLink })}
           />
         </Row>
-      </PreferenceSection>
+      </section>
 
-      <PreferenceSection visible={show("appearance")}>
-        {!panel && <h2>{t("Appearance")}</h2>}
+      <section className="card settings-card">
+        <h2>{t("Appearance")}</h2>
         <Row id="theme-label" label={t("Light or dark")} note={t("Automatic follows your device.")}>
           <div className="seg" role="group" aria-labelledby="theme-label">
             {THEMES.map((x) => (
@@ -220,10 +209,10 @@ function Preferences({ panel }: { panel?: PreferencePanel }) {
             ))}
           </div>
         </Row>
-      </PreferenceSection>
+      </section>
 
-      <PreferenceSection visible={show("language")}>
-        {!panel && <h2>{t("Language and time")}</h2>}
+      <section className="card settings-card">
+        <h2>{t("Language and time")}</h2>
         <Row id="lang-label" label={t("Language")}>
           <div className="seg" role="group" aria-labelledby="lang-label">
             <button type="button" aria-pressed={lang === "en"} className={lang === "en" ? "active" : ""} onClick={() => setLang("en")}>
@@ -280,9 +269,9 @@ function Preferences({ panel }: { panel?: PreferencePanel }) {
             )}
           </div>
         </Row>
-      </PreferenceSection>
+      </section>
 
-      <PreferenceSection visible={show("meetings")}>
+      <section className="card settings-card">
         <h2>{t("Recent custom hours")}</h2>
         <Row
           id="hours-label"
@@ -309,9 +298,9 @@ function Preferences({ panel }: { panel?: PreferencePanel }) {
             </div>
           )}
         </Row>
-      </PreferenceSection>
+      </section>
 
-      <PreferenceSection visible={show("about")}>
+      <section className="card settings-card">
         <h2>{t("Help and sync")}</h2>
         <Row id="tour-label" label={t("Tutorial")} note={t("A short walk through the create page.")}>
           <Link className="btn btn-sm" to="/new?tour=1">
@@ -340,8 +329,6 @@ function Preferences({ panel }: { panel?: PreferencePanel }) {
               <span>
                 {signedIn ? (
                   t("Settings sync across devices when you sign in with the same account.")
-                ) : isNative ? (
-                  canSignIn ? t("Saved on this device. Sign in under Account to use them on your other devices.") : t("Saved on this device.")
                 ) : (
                   <>
                     {t("Saved in this browser.")}{" "}
@@ -355,11 +342,10 @@ function Preferences({ panel }: { panel?: PreferencePanel }) {
             </p>
           </Row>
         )}
-      </PreferenceSection>
+      </section>
 
-      <PreferenceSection visible={show("about")}>
+      <section className="card settings-card">
         <h2>{t("About")}</h2>
-        <Release />
         <nav className="about-links" aria-label={t("About")}>
           <Link to="/faq">
             {t("FAQ")} <Icon name="chevronRight" size={16} />
@@ -377,7 +363,7 @@ function Preferences({ panel }: { panel?: PreferencePanel }) {
             {t("Terms of use")} <Icon name="chevronRight" size={16} />
           </Link>
         </nav>
-      </PreferenceSection>
+      </section>
     </div>
   );
 }

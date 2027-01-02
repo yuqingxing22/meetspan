@@ -105,6 +105,7 @@ describe("generateEmail options", () => {
     organizerName: "Kyra",
     organizerTz: "America/Los_Angeles",
     dateMode: "weekly",
+    granularityMin: 30,
   } as unknown as import("./types").PollMeta;
   const start = Date.UTC(2026, 9, 14, 16, 0);
   const s = (ms: number) => ({ startMs: ms, endMs: ms + 3600_000, slotCount: 2, count: 1, freeIds: ["k"], missing: [], blockId: 0 });
@@ -186,6 +187,16 @@ describe("generateEmail options", () => {
     const zh = generateEmail({ ...base, meta: { ...meta, dateMode: "specific" }, sessions: run, lang: "zh" });
     expect(zh.body).toContain("以下时间段所有人都可以");
     expect(zh.body).toContain("（这段时间内任选 60 分钟）");
+  });
+
+  it("offers only the starts that were picked", async () => {
+    const { generateEmail } = await import("./email");
+    // 9:00 and 10:00, with 9:30 left out.
+    const zh = generateEmail({ ...base, meta: { ...meta, dateMode: "specific" }, sessions: [s(start), s(start + 3600_000)], lang: "zh" });
+    expect(zh.body).toContain("以下 2 个时间所有人都可以");
+    expect(zh.body).toContain("9:00 – 10:00 PDT");
+    expect(zh.body).toContain("10:00 – 11:00 PDT");
+    expect(zh.body).not.toContain("任选");
   });
 });
 

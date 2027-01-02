@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeSchedule, type EngineParticipant } from "./overlap";
+import { computeSchedule, eachChoice, type EngineParticipant } from "./overlap";
 
 const G = 30; // granularity minutes
 const S = G * 60_000; // one slot in ms
@@ -296,5 +296,28 @@ describe("required participants", () => {
         if (s.kind !== "shorten" && s.kind !== "split") expect(w.freeIds).toContain("boss");
       }
     }
+  });
+});
+
+describe("eachChoice", () => {
+  it("offers the closest times one by one, best attended first", () => {
+    const slots = [...day(0, 2), ...day(48 * S, 2), ...day(96 * S, 2)];
+    const result = run(slots, [
+      { id: "a", selectedSlots: slots.slice(0, 2) },
+      { id: "b", selectedSlots: slots.slice(2, 4) },
+      { id: "c", selectedSlots: slots.slice(2, 6) },
+      { id: "d", selectedSlots: [] },
+    ], 60);
+    const closest = result.suggestions.find((s) => s.kind === "better_days")!;
+    expect(closest.sessions).toHaveLength(3);
+    const choices = eachChoice(result.suggestions).filter((s) => s.kind === "better_days");
+    expect(choices.map((s) => s.sessions!.length)).toEqual([1, 1, 1]);
+    expect(choices[0].sessions![0]).toMatchObject({ startMs: slots[2], count: 2 });
+  });
+  it("keeps a plan of several meetings together", () => {
+    const slots = [...day(0, 1), ...day(48 * S, 1)];
+    const split = run(slots, [{ id: "a", selectedSlots: slots }], 60).suggestions;
+    expect(split.find((s) => s.kind === "split")?.sessions).toHaveLength(2);
+    expect(eachChoice(split)).toEqual(split);
   });
 });

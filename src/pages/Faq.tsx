@@ -47,7 +47,7 @@ const EN: Item[] = [
     q: "How does MeetSpan suggest times?",
     a: [
       "MeetSpan looks for times when everyone is free for the full meeting. If there’s no match, it may suggest a shorter meeting, separate sessions or a time that works for most people.",
-      "“Times that work for everyone” groups consecutive start times. Use “Smart picks” to favor daytime on weekdays, avoid lunch breaks and offer options on different days.",
+      "“Times that work for everyone” groups consecutive start times. Use “Smart picks” to favor daytime on weekdays, avoid lunch breaks and offer options on different days. In the app, open a stretch and tap a start time to confirm it. To offer several, tap “Email a few options”, then “Pick for me”.",
     ],
   },
   {
@@ -97,7 +97,7 @@ const EN: Item[] = [
     a: [
       "Guests can open invite links in a browser without installing anything. The iPhone and iPad app is being prepared for the App Store and isn’t available to download yet.",
       "In the app, you can use the share sheet and open a new event with “Add to Calendar”. MeetSpan doesn’t read your device’s calendar. Google Calendar import is available on the website. If a web poll doesn’t appear in the app, open its organizer link on that device.",
-      "In the app, tap the plus button at the top of Polls to start a poll, or touch and hold the app icon and choose “New Poll”. Swipe left on a poll you created to share or delete it. Pull down on Polls, Together or Alerts to refresh. When you mark times, finish one day and tap “Same for later days” to use it for every day after it. Text follows the size you set in iOS. On iPad, the tabs are at the top.",
+      "In the app, tap the plus button at the top of Polls to start a poll, or touch and hold the app icon and choose “New Poll”. Swipe left on a poll you created to share or delete it. Pull down on Polls, Together or Alerts to refresh. When you mark times, touch and hold one, then drag to mark several. Finish one day and tap “Same for later days” to use it for every day after it. Text follows the size you set in iOS. On iPad, the tabs are at the top.",
       "To get alerts for invitations, changes and group replies, sign in to the app and go to Me → Notifications. You can turn each type on or off and set quiet hours.",
     ],
   },
@@ -190,7 +190,7 @@ const ZH: Item[] = [
     q: "几时见怎么推荐时间？",
     a: [
       "几时见会优先查找所有人都能全程参加的时段。如果没有合适的时间，会建议缩短会议、分几次开会，或选择大多数人都能参加的时段。",
-      "“全员可参加的时段”会合并连续的开始时间。“智能推荐”会优先考虑各地工作日的白天，尽量避开午休，并给出不同日期的选项。",
+      "“全员可参加的时段”会合并连续的开始时间。“智能推荐”会优先考虑各地工作日的白天，尽量避开午休，并给出不同日期的选项。在 App 里，点开一段，再点开始时间就能确定；想让大家挑，点“选几个发给大家挑”，再点“帮我选”。",
     ],
   },
   {
@@ -240,7 +240,7 @@ const ZH: Item[] = [
     a: [
       "参与者可以直接用浏览器打开邀请链接，无需安装应用。iPhone 和 iPad 版正在准备上架 App Store，暂时还不能下载。",
       "在 App 中可以使用系统分享面板，点“添加到日历”即可打开新建日程页面。几时见不会读取设备日历。从 Google 日历导入忙闲时段请使用网页版。如果 App 里没有显示你在网页上创建的排期，可以在这台设备上打开管理链接。",
-      "在 App 里，点“排期”页右上角的加号新建排期，也可以长按 App 图标选择“新建排期”。在自己创建的排期上向左滑，可以分享或删除。在“排期”“一起”“通知”页下拉即可刷新。填写时间时，选好一天后点“后面几天都一样”，就能把这天的选择用到后面每一天。文字大小跟随 iOS 设置。iPad 上的标签栏在顶部。",
+      "在 App 里，点“排期”页右上角的加号新建排期，也可以长按 App 图标选择“新建排期”。在自己创建的排期上向左滑，可以分享或删除。在“排期”“一起”“通知”页下拉即可刷新。填写时间时，长按一格再拖动可以连选；选好一天后点“后面几天都一样”，就能把这天的选择用到后面每一天。文字大小跟随 iOS 设置。iPad 上的标签栏在顶部。",
       "想收到邀请、改期和小组回复的提醒，请在 App 中登录，前往“我的 → 通知”开启。每类提醒都可以单独开关，也可以设置免打扰时段。",
     ],
   },

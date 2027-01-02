@@ -1,6 +1,6 @@
 import Dialog from "../components/Dialog";
 import ConfirmTime from "../components/ConfirmTime";
-import { firstWeekStarts, schedulableSlots, sessionsInFirstWeek } from "../lib/repeat";
+import { firstWeekStarts, schedulableSlots, seriesNote, sessionsInFirstWeek } from "../lib/repeat";
 import ConnectionNotice from "../components/ConnectionNotice";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
@@ -370,7 +370,7 @@ function Organizer() {
   const lockedStarts = new Set(lockedSessions.map((s) => s.startMs));
 
   // Back-to-back ticked times go out as one option in the email.
-  const optionCount = mergeSessions(pickedSessions).length;
+  const optionCount = mergeSessions(pickedSessions, meta.granularityMin * 60_000).length;
 
   // Outline the previewed (hovered) option, else the ticked ones, else the
   // locked-in time.
@@ -732,13 +732,14 @@ function Organizer() {
         </label>
       </div>
   );
+  const chooseTimes = isAdmin ? onUse : () => show(t("Open your private organizer link to pick a time"));
   const suggestions = result && (
     <ResultPanel
       result={result}
       meta={meta}
       participants={participants}
       nameOf={nameOf}
-      onUse={isAdmin ? onUse : () => show(t("Open your private organizer link to pick a time"))}
+      onUse={chooseTimes}
       onHover={setHoverSessions}
       confirmed={lockedSessions}
     />
@@ -756,31 +757,21 @@ function Organizer() {
       onPicks={setPicks}
       lockedStarts={lockedStarts}
       onHover={setHoverSessions}
-      footer={
-        <button
-          type="button"
-          className="btn btn-primary btn-block"
-          disabled={pickedSessions.length === 0}
-          onClick={() => {
-            if (!isAdmin) {
-              show(t("Open your private organizer link to pick a time"));
-              return;
-            }
-            if (asOptions) setOptionSessions(pickedSessions);
-            else onUse(pickedSessions);
-          }}
-        >
-          {pickedSessions.length === 0
-            ? t("Tick the times you want")
-            : asOptions
-            ? optionCount === 1
-              ? t("Email this time window as an option")
-              : t("Email these {n} times as options", { n: optionCount })
-            : t(pickedSessions.length === 1 ? "Review this time" : "Review {n} selected times", {
-                n: pickedSessions.length,
-              })}
-        </button>
-      }
+      onUse={(ms) => chooseTimes([sessionAt(ms, durationMin, meta, participants)])}
+      send={{
+        disabled: pickedSessions.length === 0,
+        email: asOptions,
+        run: () => asOptions && isAdmin ? setOptionSessions(pickedSessions) : chooseTimes(pickedSessions),
+        label: pickedSessions.length === 0
+          ? t("Tick the times you want")
+          : asOptions
+          ? optionCount === 1
+            ? t("Email this time window as an option")
+            : t("Email these {n} times as options", { n: optionCount })
+          : t(pickedSessions.length === 1 ? "Review this time" : "Review {n} selected times", {
+              n: pickedSessions.length,
+            }),
+      }}
     />
   );
   const lockedBand = displaySessions.length > 0 && participants.length > 1 && (
@@ -914,10 +905,19 @@ function Organizer() {
       copyInvite: () => void copyInvite(), copied, share: () => void share(), remind: () => void remind(),
       showQR: () => setQrOpen(true), edit: () => setEditOpen(true), toggleOpen,
       remove: mailerEnabled ? askDelete : undefined,
-      hasTimes, saveLabel, timesSaved, notices, saveError, fillBox, myBoard, everyone, people: peopleCard,
+      hasTimes, saveLabel, timesSaved, notices, saveError, fillBox, myBoard, everyone,
+      people: participants.map((p) => ({
+        id: p.id, name: p.codename, tz: p.tz, required: requiredIds.includes(p.id),
+        none: !p.selectedSlots.length && !p.maybeSlots?.length,
+        attends: !lockedSessions.length ? undefined : lockedSessions.some((s) => s.missing.includes(p.id)) ? "no"
+          : lockedSessions.some((s) => s.flexibleIds?.includes(p.id)) ? "maybe" : "yes",
+      })),
+      waitingOn,
+      toggleRequired: canEdit && participants.length > 1 ? toggleRequired : undefined, requiredBusy: updatingRequired,
       duration: durationMin, setDuration: setDurationMin, durations: DURATIONS, meetingDetails, suggestions, allTimes,
       locked: displaySessions.length ? {
         sessions: displaySessions, tz: meta.organizerTz, band: lockedBand, link: meta.meetingLink,
+        weekly: meta.dateMode === "weekly", note: seriesNote(meta, displaySessions, meta.organizerTz),
         fresh: justLocked, notify: () => setShowEmail(true),
         addToCalendar: () => void addSessionsToCalendar(meta, meta.finalized?.meetingName || meta.title || t("Our meeting"), lockedSessions)
           .catch(() => show(t("Couldn’t open Calendar. Try again."))),

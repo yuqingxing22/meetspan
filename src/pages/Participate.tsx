@@ -26,7 +26,7 @@ import { comfortLabel, windowComfort } from "../lib/comfort";
 import { finalizedSessions } from "../lib/finalized";
 import { downloadICS, googleCalendarLink } from "../lib/ics";
 import { useToast } from "../lib/useToast";
-import { invitationError, repeatEndLabel, sessionsInFirstWeek, weeklyRRule } from "../lib/repeat";
+import { invitationError, repeatEndLabel, seriesNote, sessionsInFirstWeek, weeklyRRule } from "../lib/repeat";
 import { draftKey, queueSave, useFlushOnLeave } from "../lib/autosave";
 import { currentUid, isFirebaseConfigured } from "../firebase";
 import { useAuthState } from "../lib/useAuthState";
@@ -264,7 +264,7 @@ function Participate() {
             <div className="final-eyebrow">{t("The time is set")}</div>
             {displaySessions.map((s) => (
               <div key={s.startMs} className="locked-title">
-                {(nativeUI.Reply ? localRange : formatRange)(s.startMs, s.endMs, tz)}
+                {nativeUI.Reply ? localRange(s.startMs, s.endMs, tz, meta.dateMode === "weekly") : formatRange(s.startMs, s.endMs, tz)}
               </div>
             ))}
             {participants.length > 1 && (
@@ -275,9 +275,13 @@ function Participate() {
               />
             )}
             <div className="locked-sub">
-              {(!nativeUI.Reply || finalTitle !== meta.title) && `${finalTitle} · `}{t("in your time zone")}
-              {meta.dateMode === "weekly" ? ` · ${t("repeats every week")}` : ""}
-              {meta.dateMode === "weekly" && meta.repeatEnd ? ` · ${repeatEndLabel(meta.repeatEnd)}` : ""}
+              {nativeUI.Reply
+                ? [finalTitle !== meta.title && finalTitle, seriesNote(meta, displaySessions, tz) || t("in your time zone")].filter(Boolean).join(" · ")
+                : <>
+                  {`${finalTitle} · `}{t("in your time zone")}
+                  {meta.dateMode === "weekly" ? ` · ${t("repeats every week")}` : ""}
+                  {meta.dateMode === "weekly" && meta.repeatEnd ? ` · ${repeatEndLabel(meta.repeatEnd)}` : ""}
+                </>}
             </div>
             {meta.meetingLink && (
               <a className="join-link" href={meta.meetingLink} target="_blank" rel="noopener noreferrer">

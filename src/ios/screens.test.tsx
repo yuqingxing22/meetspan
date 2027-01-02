@@ -5,6 +5,9 @@ import DeletePollModal from "../components/DeletePollModal";
 import { ask, setAskHost } from "../lib/ask";
 import { withLang } from "../lib/i18n";
 import type { Card, PrivateMeeting } from "../lib/socialTypes";
+import { computeSchedule } from "../lib/overlap";
+import type { Participant, PollMeta } from "../lib/types";
+import Best from "./Best";
 import Notices from "./Notices";
 import PrivateDetail, { type PrivateView } from "./PrivateDetail";
 
@@ -54,7 +57,7 @@ describe("invite-only polls in the app", () => {
     expect(guest).toContain('aria-pressed="false"');
     expect(guest).not.toContain("受邀人 ·");
     const host = html(<PrivateDetail view={view({ host: true })} />);
-    expect(host).toContain("点一个时间来确认");
+    expect(host).toContain("点一个时间来确定");
     expect(host).toContain("1/2 人可以");
     expect(host).toContain("林晓");
   });
@@ -74,5 +77,33 @@ describe("notifications in the app", () => {
   });
   it("says so when there is nothing to do", () => {
     expect(html(<Notices view={{ filters: ["待处理"], filter: 0, setFilter: nothing, cards: [] }} />)).toContain("都处理好了");
+  });
+});
+
+describe("the recommended time in the app", () => {
+  const start = Date.UTC(2027, 0, 5, 7); // 15:00 in Shanghai, 7:00 in London, 23:00 the day before in Los Angeles
+  const slots = [start, start + 1800000];
+  const person = (id: string, tz: string, selectedSlots = slots) => ({ id, codename: id, tz, ownerUid: id, selectedSlots, updatedAt: 0 }) as Participant;
+  const show = (people: Participant[]) => {
+    const meta = { organizerTz: "Asia/Shanghai", dateMode: "specific", granularityMin: 30, slots } as unknown as PollMeta;
+    const result = computeSchedule({ slots, granularityMin: 30, participants: people, durationMin: 60, sessionsPerWeek: 1 });
+    return html(<Best result={result} meta={meta} participants={people} nameOf={(id) => id} onUse={nothing} confirmed={[]} />);
+  };
+  it("gives each time zone one line, with the day where it differs", () => {
+    const out = show([person("苏念", "Asia/Shanghai"), person("林晓", "Asia/Shanghai"), person("陈默", "Europe/London"), person("Morgan", "America/Los_Angeles")]);
+    expect(out).toContain("所有人都有空");
+    expect(out.match(/<li data-comfort/g)).toHaveLength(3);
+    expect(out).toMatch(/周一 23:00<small>深夜/);
+    expect(out).toMatch(/陈默<\/span><b>7:00/);
+  });
+  it("says nothing about zones when everyone shares the organizer's clock in the daytime", () => {
+    const out = show([person("苏念", "Asia/Shanghai"), person("林晓", "Asia/Shanghai")]);
+    expect(out).not.toContain("best-zones");
+  });
+  it("names who can't come when no time suits everyone", () => {
+    const out = show([person("苏念", "Asia/Shanghai"), person("林晓", "Asia/Shanghai", [])]);
+    expect(out).toContain("没有所有人都合适的时间");
+    expect(out).toContain("林晓");
+    expect(out).toContain("选这个时间");
   });
 });

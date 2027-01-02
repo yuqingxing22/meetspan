@@ -12,7 +12,7 @@ import { meetingService } from "../lib/meetingLink";
 import { inviteLink, shareLink, tap } from "../lib/native";
 import { pollDatesLabel } from "../lib/pollLabel";
 import { usePrefs } from "../lib/prefs";
-import { sessionsInFirstWeek } from "../lib/repeat";
+import { nextOccurrence, sessionsInFirstWeek } from "../lib/repeat";
 import { detectTz, localRange } from "../lib/slots";
 import { say, useSocial } from "../lib/social";
 import { deletePolls } from "../lib/useMyPolls";
@@ -39,7 +39,7 @@ interface Item {
   order: number;
   /** A poll this account runs: it can be shared and deleted from the list. */
   mine?: PollCard;
-  next?: { start: number; end: number; link?: string; people: { id: string; name: string; tz: string }[] };
+  next?: { start: number; end: number; link?: string; weekly?: boolean; people: { id: string; name: string; tz: string }[] };
 }
 
 const zh = () => getLang() === "zh";
@@ -50,8 +50,9 @@ function fromPoll(c: PollCard, tz: string): Item {
   const guest = c.role === "guest";
   const final = meta ? sessionsInFirstWeek(meta, finalizedSessions(meta, participants)) : [];
   const weekly = meta?.dateMode === "weekly";
-  const first = final[0]?.startMs ?? meta?.slots[0];
-  const over = !!final.length && !weekly && final[final.length - 1].endMs < Date.now();
+  const upcoming = meta && nextOccurrence(meta, final, Date.now());
+  const first = (upcoming ?? final[0])?.startMs ?? meta?.slots[0];
+  const over = !!final.length && !upcoming;
   const ended = over || (meta?.status === "closed" && !final.length);
   // The first day is already on the left, so the dates only follow when there is no deadline to say.
   const note = !meta ? (c.failed ? t("Open this poll to try again.") : t("Loading…"))
@@ -76,8 +77,8 @@ function fromPoll(c: PollCard, tz: string): Item {
     section: ended ? "done" : c.fresh ? "todo" : "open",
     order: first ?? Infinity,
     mine: guest || !meta ? undefined : c,
-    next: final.length && !weekly && !over ? {
-      start: final[0].startMs, end: final[0].endMs, link: meta?.meetingLink,
+    next: upcoming ? {
+      start: upcoming.startMs, end: upcoming.endMs, link: meta?.meetingLink, weekly,
       people: participants.map((p) => ({ id: p.id, name: p.codename, tz: p.tz })),
     } : undefined,
   };
@@ -253,11 +254,11 @@ function until(start: number, end: number, tz: string): string {
 }
 
 function Next({ item: i, tz }: { item: Item; tz: string }) {
-  const { start, end, link, people } = i.next!;
+  const { start, end, link, weekly, people } = i.next!;
   return (
     <section className="poll-set poll-next" aria-label={say("下一场会议", "Next meeting")}>
       <Link to={i.to}>
-        <small>{say("下一场 · ", "Up next · ") + until(start, end, tz)}</small>
+        <small>{say("下一场 · ", "Up next · ") + until(start, end, tz) + (weekly ? say(" · 每周", " · Weekly") : "")}</small>
         <strong>{i.title}</strong>
         <span>{localRange(start, end, tz)}</span>
         {people.length > 1 && <DayBand compact startMs={start} people={people} />}

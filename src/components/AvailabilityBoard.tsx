@@ -6,6 +6,8 @@ import Heatmap, { heatLevel, type SlotStat } from "./Heatmap";
 import { formatSlot } from "../lib/slots";
 import type { Participant } from "../lib/types";
 import { t } from "../lib/i18n";
+import { nativeUI } from "../lib/nativeUI";
+import { say } from "../lib/social";
 
 interface Props {
   slots: number[];
@@ -133,7 +135,7 @@ export default function AvailabilityBoard({
         ? t("Select or drag across slots to mark your availability. Light shading shows when others are free.")
         : t("Select or drag across slots to mark when you’re free.")
       : total > 0
-      ? t(
+      ? nativeUI.Poll ? say("颜色越深，有空的人越多。点一格看是谁。", "Darker means more people are free. Tap a time to see who.") : t(
           total === 1
             ? "1 person so far. Select a time to see who’s free."
             : "{n} people so far. Stronger colors mean more people are free. Select a time to see who.",

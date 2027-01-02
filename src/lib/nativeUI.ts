@@ -1,4 +1,6 @@
 import type { ComponentType } from "react";
+import type { ResultProps } from "../components/ResultPanel";
+import type { TimesView } from "../ios/AllTimes";
 import type { CreateForm } from "../ios/CreateFlow";
 import type { CreatedView } from "../ios/CreatedScreen";
 import type { BottomBar, NavBar, TabTitle } from "../ios/kit";
@@ -19,6 +21,8 @@ export const nativeUI: {
   Create?: ComponentType<{ form: CreateForm }>;
   Created?: ComponentType<{ view: CreatedView }>;
   Poll?: ComponentType<{ view: PollView }>;
+  Result?: ComponentType<ResultProps>;
+  Times?: ComponentType<{ view: TimesView }>;
   Reply?: ComponentType<{ view: ReplyView }>;
   Private?: ComponentType<{ view: PrivateView }>;
   Room?: ComponentType<{ view: RoomView }>;

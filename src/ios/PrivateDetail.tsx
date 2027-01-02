@@ -140,25 +140,8 @@ export default function PrivateDetail({ view: v }: { view: PrivateView }) {
       )}
 
       {!v.ended && !v.confirmed && (choosing || v.host) && <>
-        <h2 className="private-ask">{v.host ? say("点一个时间来确认", "Tap a time to confirm it") : say("哪些时间你可以？", "Which times work for you?")}<small>{tzInfo(v.zone).city}{say("时间", " time")}</small></h2>
-        {v.host ? v.days.map(([date, times]) => (
-          <section className="ios-section" key={date}>
-            <h2>{date}</h2>
-            <div className="ios-rows">
-              {times.map((time) => {
-                const n = v.counts.get(time) ?? 0;
-                const top = v.best > 0 && n === v.best;
-                return (
-                  <button type="button" className="ios-line" key={time} disabled={v.busy} onClick={() => v.select(time)}>
-                    <span className="ios-line-label private-time">{clock(time, v.zone)}{top && <b className="poll-badge" data-tone="set">{say("人最多", "Most free")}</b>}</span>
-                    <span className="ios-line-value">{n}/{m.total}{say(" 人可以", " can")}</span>
-                    <Icon name="chevronRight" size={16} className="ios-line-chevron" />
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-        )) : <Times v={v} />}
+        <h2 className="private-ask">{v.host ? say("点一个时间来确定", "Tap a time to confirm it") : say("哪些时间你可以？", "Which times work for you?")}<small>{tzInfo(v.zone).city}{say("时间", " time")}</small></h2>
+        <Times v={v} counts={v.host} />
       </>}
 
       {v.host && (
@@ -224,19 +207,24 @@ export default function PrivateDetail({ view: v }: { view: PrivateView }) {
   );
 }
 
-function Times({ v, remove }: { v: PrivateView; remove?: boolean }) {
+/** Times as a grid by day: to choose, to remove, or for the host to see how many can come. */
+function Times({ v, remove, counts }: { v: PrivateView; remove?: boolean; counts?: boolean }) {
   return (
     <>
       {v.days.map(([date, times]) => (
         <section className="private-day" key={date}>
           <h3>{date}</h3>
-          <div>
+          <div className="time-grid" data-counts={counts || undefined}>
             {times.map((time) => {
-              const on = !remove && v.chosen.includes(time);
+              const on = !remove && !counts && v.chosen.includes(time);
+              const n = v.counts.get(time) ?? 0;
               return (
-                <button type="button" key={time} aria-pressed={remove ? undefined : on} onClick={() => { tick(); v.select(time); }}
+                <button type="button" key={time} disabled={counts && v.busy} aria-pressed={remove || counts ? undefined : on}
+                  data-free={counts ? (n && n === v.best ? "most" : n ? "some" : "none") : undefined}
+                  onClick={() => { tick(); v.select(time); }}
                   aria-label={remove ? say("移除 ", "Remove ") + clock(time, v.zone) : undefined}>
                   {clock(time, v.zone)}
+                  {counts && (n ? <small>{say(`${n}/${v.m.total} 人可以`, `${n}/${v.m.total} can`)}</small> : <span className="sr-only">{say("还没有人可以", "No one yet")}</span>)}
                   {remove && <Icon name="x" size={15} />}
                 </button>
               );

@@ -226,7 +226,6 @@ html.native body { background: var(--bg); }
   .ios-intro h1 { font-size: 2rem; }
   .ios-intro p { margin-top: 6px; font-size: .94rem; }
 }
-.ios-detail[data-panel="about"] .settings-stack { display: flex; flex-direction: column-reverse; }
 .ios-app .ios-detail .account-card:has(.signin-buttons) {
   text-align: center;
   background: none;

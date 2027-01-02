@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { DateTime } from "luxon";
 import Icon from "./Icon";
 import { mergeWindows, type TimeWindow, type WindowRange } from "../lib/ranges";
-import { slotRange } from "../lib/slots";
+import { slotRange, slotStart } from "../lib/slots";
+import { nativeUI } from "../lib/nativeUI";
 import { recommend, type Recommendation } from "../lib/recommend";
 import { sessionAt } from "../lib/finalized";
 import { windowComfort } from "../lib/comfort";
@@ -24,8 +25,10 @@ interface Props {
   onPicks: (next: number[]) => void;
   lockedStarts: Set<number>;
   onHover: (sessions: Session[] | null) => void;
-  /** The action button under the list. */
-  footer: ReactNode;
+  /** Confirm a single time. */
+  onUse: (start: number) => void;
+  /** What happens with the ticked times. */
+  send: { label: string; disabled: boolean; email: boolean; run: () => void };
 }
 
 /**
@@ -46,7 +49,8 @@ export default function CommonTimes({
   onPicks: onChange,
   lockedStarts: locked,
   onHover,
-  footer,
+  onUse,
+  send,
 }: Props) {
   const tz = meta.organizerTz;
   const lang = getLang();
@@ -153,6 +157,18 @@ export default function CommonTimes({
       })
       .join(" · ");
   }
+
+  if (nativeUI.Times) return (
+    <nativeUI.Times view={{
+      days: days.map((d) => ({
+        key: d.key, day: d.day,
+        ranges: d.ranges.map((r) => ({ startMs: r.startMs, label: shortRange(r), starts: r.starts })),
+      })),
+      clock: (ms) => slotStart(ms, tz), night: (ms) => nightFor({ startMs: ms, endMs: ms + windowMs }),
+      length: durationLabel, perWeek: sessionsPerWeek, locked: lockedStarts,
+      use: (ms) => onUse(originalStart(ms)), picks, toggle, clear: () => onPicks([]), smart: smartPicks, send,
+    }} />
+  );
 
   function chip(w: TimeWindow) {
     const on = picks.includes(w.startMs);
@@ -303,7 +319,9 @@ export default function CommonTimes({
           </div>
         </div>
       ))}
-      {footer}
+      <button type="button" className="btn btn-primary btn-block" disabled={send.disabled} onClick={send.run}>
+        {send.label}
+      </button>
     </div>
   );
 }
