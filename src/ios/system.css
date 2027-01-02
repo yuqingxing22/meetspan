@@ -200,8 +200,8 @@ html.native { --tabbar-h: 70px; }
 .ios-app .content:has(.ios-welcome)::before { display: none; }
 .ios-intro h1 { color: var(--ink); }
 .ios-app :is(.ios-skip, .ios-tutorial, .bar-text, .btn-link):active { opacity: .55; }
-.ios-app :is(.flow-chips button, .chip, .day-tab, .time-grid button, .flow-week button, .flow-people button, .flow-summary button, .room-go) { transition: background .14s, color .14s, transform .14s var(--ease-out); }
-.ios-app :is(.flow-chips button, .time-grid button, .flow-week button, .flow-people button, .flow-summary button, .room-go):active { transform: scale(.96); }
+.ios-app :is(.flow-chips button, .chip, .day-tab, .time-grid button, .flow-week button, .flow-people button, .room-go) { transition: background .14s, color .14s, transform .14s var(--ease-out); }
+.ios-app :is(.flow-chips button, .time-grid button, .flow-week button, .flow-people button, .room-go):active { transform: scale(.96); }
 .flow-chips button { border-color: transparent; }
 .flow-chips button[aria-pressed="true"] { border-color: var(--brand); }
 
@@ -372,7 +372,7 @@ html[data-theme="dark"] .ios-app :is(.ios-seg button[aria-pressed="true"], .sett
 [data-type="large"] .ios-line:has(select) > .ios-line-label { flex-basis: 100%; }
 [data-type="large"] .ios-app :is(input[type="text"], input[type="email"], input[type="number"], input[type="date"]) { height: auto; min-height: 1.9em; }
 [data-type="large"] .ios-app .page-title { text-wrap: wrap; }
-[data-type="large"] :is(.flow-summary, .bar-pair, [role="alertdialog"] .modal-actions) { grid-template-columns: 1fr; grid-auto-flow: row; }
+[data-type="large"] :is(.bar-pair, [role="alertdialog"] .modal-actions) { grid-template-columns: 1fr; grid-auto-flow: row; }
 [data-type="large"] .flow-row { flex-wrap: wrap; row-gap: 0; }
 [data-type="large"] .flow-row input { flex-basis: 100%; text-align: start; }
 [data-type="large"] .ios-bar-note { flex-wrap: wrap; justify-content: center; text-align: center; }

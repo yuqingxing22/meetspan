@@ -332,25 +332,7 @@
 .hours-scale span:first-child { margin-left: -10px; }
 .hours-scale span:last-child { margin-right: -10px; }
 
-.flow-summary { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
-.flow-summary button {
-  display: flex;
-  align-items: flex-start;
-  gap: 9px;
-  min-height: 60px;
-  padding: 12px 14px;
-  border: 0;
-  border-radius: 18px;
-  background: var(--brand-soft);
-  color: var(--brand-ink);
-  font: inherit;
-  font-size: .97rem;
-  font-weight: 620;
-  line-height: 1.35;
-  text-align: start;
-}
-.flow-summary svg { flex: none; margin-top: 1px; }
-.flow-summary small { display: block; font-size: .84rem; font-weight: 450; }
+.flow-when { margin-top: 18px; }
 .flow-title { padding: 6px 16px; }
 .flow-title input { width: 100%; min-height: 48px; padding: 0; border: 0; background: none; box-shadow: none; font-size: 1.14rem; font-weight: 600; }
 .flow-title input::placeholder { font-weight: 450; }

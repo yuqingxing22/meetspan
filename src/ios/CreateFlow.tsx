@@ -22,7 +22,7 @@ import { say, useSocial } from "../lib/social";
 import { durations } from "../lib/socialTypes";
 import type { RepeatEnd } from "../lib/types";
 import HourRange from "./HourRange";
-import { BottomBar, NavBar, Segments } from "./kit";
+import { BottomBar, NavBar, RowButton, Segments } from "./kit";
 import { turnDay } from "./days";
 import { place } from "./system";
 
@@ -249,9 +249,9 @@ function Details({ f, heading, chosen, edit }: {
   return (
     <>
       <h1 ref={heading} tabIndex={-1} className="page-title">{say("最后，写上会议信息", "Last, the details")}</h1>
-      <div className="flow-summary">
-        <button type="button" onClick={() => edit(0)}><Icon name="calendar" size={18} /><span>{chosen}<small>{f.weekly ? t("Repeats weekly") : f.dayCount + say(" 天", f.dayCount === 1 ? " day" : " days")}</small></span></button>
-        <button type="button" onClick={() => edit(1)}><Icon name="clock" size={18} /><span>{f.hoursText}<small>{tzInfo(f.tz).city}</small></span></button>
+      <div className="ios-rows flow-when">
+        <RowButton icon="calendar" label={<>{chosen}{!f.weekly && <small>{f.dayCount + say(" 天", f.dayCount === 1 ? " day" : " days")}</small>}</>} onClick={() => edit(0)} />
+        <RowButton icon="clock" label={<>{f.hoursText}<small>{tzInfo(f.tz).city}</small></>} onClick={() => edit(1)} />
       </div>
       <section className="ios-section">
         <div className="ios-rows flow-inputs">
