@@ -15,25 +15,32 @@ import Best from "./Best";
 import CreateFlow from "./CreateFlow";
 import CreatedScreen from "./CreatedScreen";
 import Guide from "./Guide";
-import { AskHost, BottomBar, going, NavBar, TabTitle } from "./kit";
+import { AskHost, BottomBar, NavBar, TabTitle } from "./kit";
 import PollDetail from "./PollDetail";
 import PrivateDetail from "./PrivateDetail";
 import Room from "./Room";
 import Notices from "./Notices";
 import PollsHome from "./PollsHome";
 import ReplyFlow from "./ReplyFlow";
-import Saved from "./Saved";
+import Saved, { Opening } from "./Saved";
 import { Sky } from "./Sky";
+import { setSprings } from "./spring";
+import { forgetScreens, isRoot, Screen, screenOf } from "./stack";
 import Tell from "./Tell";
+import Thumb from "./Thumb";
+import { swipeDays, turnDay } from "./days";
 import ZoneField from "./ZoneField";
-import { followTextSize, matchAppearance, place, sheet, usePullToRefresh, useRefresh } from "./system";
+import { followTextSize, matchAppearance, sheet, usePullToRefresh, useRefresh } from "./system";
 import "./native.css";
 import "./screens.css";
 import "./system.css";
 import "./sheets.css";
+import "./motion.css";
+
+setSprings();
 
 Object.assign(nativeUI, {
-  Home: PollsHome, Create: CreateFlow, Created: CreatedScreen, Poll: PollDetail, Result: Best, Times: AllTimes, Reply: ReplyFlow, Private: PrivateDetail, Saved, Tell, Room, Notices, Zone: ZoneField, NavBar, BottomBar, TabTitle, sheet,
+  Home: PollsHome, Create: CreateFlow, Created: CreatedScreen, Poll: PollDetail, Result: Best, Times: AllTimes, Reply: ReplyFlow, Private: PrivateDetail, Saved, Opening, Tell, Thumb, turnDay, swipeDays, Room, Notices, Zone: ZoneField, NavBar, BottomBar, TabTitle, sheet,
 } satisfies typeof nativeUI);
 
 const roots = ["/", "/contacts", "/notifications", "/settings"];
@@ -98,6 +105,9 @@ function Today() {
 function TabBar({ unread }: { unread: number }) {
   const { data } = useSocial();
   const { pathname, search } = useLocation();
+  // A screen opened from a tab still belongs to it.
+  const owner = useRef("/");
+  if (isRoot(pathname)) owner.current = pathname;
   // Tapping the tab you are on goes back to the top of its list.
   function choose(e: React.MouseEvent, to: string) {
     tick();
@@ -115,13 +125,14 @@ function TabBar({ unread }: { unread: number }) {
   return (
     <nav className="tabbar ios-dock" aria-label={t("Main")}>
       {tabs.map(([to, icon, label, target]) => (
-        <NavLink key={to} to={to} end data-tour={target} data-action={icon} onClick={(e) => choose(e, to)}>
+        <NavLink key={to} to={to} end data-on={to === owner.current ? "" : undefined} data-tour={target} data-action={icon} onClick={(e) => choose(e, to)}>
           <span><Icon name={icon} size={23} strokeWidth={1.85} /></span>
           {label}
           {icon === "users" && togetherUnread > 0 && <b className="ms-dot">{togetherUnread > 99 ? "99+" : togetherUnread}</b>}
           {icon === "bell" && unread > 0 && <b className="ms-dot">{unread > 99 ? "99+" : unread}</b>}
         </NavLink>
       ))}
+      <Thumb lazy />
     </nav>
   );
 }
@@ -148,31 +159,11 @@ export default function NativeShell({ pageKey, unread, touring, toggleTour }: Pr
       else setEntry("welcome");
     });
   }, [entry]);
-  // Screens slide in over the one below and back out the way they came.
-  const last = useRef(pathname);
-  const move = useRef("none");
-  if (last.current !== pathname) {
-    const deeper = Number(!roots.includes(pathname)), before = Number(!roots.includes(last.current));
-    move.current = pathname === "/new" ? "up" : going.back || deeper < before ? "back" : deeper ? "push" : "tab";
-    last.current = pathname;
-    going.back = false;
-  }
-  // Going back returns to where the list was, not to its top.
-  const places = useRef(new Map<string, number>());
-  useLayoutEffect(() => {
-    const before = move.current === "back" ? places.current.get(pathname) : 0;
-    place(0);
-    const frame = before ? requestAnimationFrame(() => place(before)) : 0;
-    const save = () => places.current.set(pathname, window.scrollY);
-    window.addEventListener("scroll", save, { passive: true });
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener("scroll", save);
-    };
-  }, [pathname]);
   useLayoutEffect(followTextSize, []);
   useEffect(matchAppearance, []);
-  const { refresh } = useSocial();
+  const { refresh, uid } = useSocial();
+  // Nobody sees what the account before had on its screens.
+  useEffect(() => forgetScreens, [uid]);
   useRefresh(refresh);
   const listing = roots.slice(0, 3).includes(pathname) && !new URLSearchParams(search).has("group") && entry === "app";
   usePullToRefresh(listing);
@@ -190,8 +181,9 @@ export default function NativeShell({ pageKey, unread, touring, toggleTour }: Pr
     "/privacy": t("Privacy policy"), "/terms": t("Terms of use") } as Record<string, string>)[pathname];
   return (
     <>
+      <Screen root screen={screenOf(pathname + search)} />
       {!fromWelcome && <Release banner />}
-      <div key={pageKey} className="ios-page" data-move={move.current} data-screen={pathname.split("/")[1] || "home"}>
+      <div key={pageKey} className="ios-page" data-screen={pathname.split("/")[1] || "home"}>
         {info && <NavBar title={info} back={fromWelcome ? "/" : "/settings?tab=about"} />}
         {/* Until a poll has loaded, or if it is gone, there is still a way back. */}
         {/^\/(o|p|private)\//.test(pathname) && <div className="ios-nav-spare"><NavBar title="" back="/" /></div>}

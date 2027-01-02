@@ -117,6 +117,12 @@ function Dashboard({ v }: { v: PollView }) {
   const listed = useLocation().state?.listed === true;
   const navigate = useNavigate();
   const [tab, setTab] = useState<Tab>("best");
+  const [way, setWay] = useState<"on" | "back">();
+  function choose(next: Tab) {
+    const order: Tab[] = ["best", "grid", "people"];
+    setWay(order.indexOf(next) > order.indexOf(tab) ? "on" : "back");
+    setTab(next);
+  }
   const [details, setDetails] = useState(false);
   const waiting = v.replies === 0;
   // Once the time is set the choices step back, until someone asks for them again.
@@ -209,7 +215,7 @@ function Dashboard({ v }: { v: PollView }) {
         )}
       </div>
       {!waiting && (
-        <div className="detail-more">
+        <div className="detail-more" data-way={way}>
           {settled ? <People v={v} /> : <>
           {v.locked && (
             <div className="detail-change">
@@ -217,7 +223,7 @@ function Dashboard({ v }: { v: PollView }) {
               <button type="button" onClick={() => { tick(); setChanging(false); }}>{say("收起", "Done")}</button>
             </div>
           )}
-          <Segments<Tab> label={t("View")} value={tab} onChange={setTab} options={[
+          <Segments<Tab> label={t("View")} value={tab} onChange={choose} options={[
             { id: "best", label: say("推荐", "Best") },
             { id: "grid", label: say("时间表", "Timetable") },
             { id: "people", label: say("成员 ", "People ") + v.replies },

@@ -23,6 +23,7 @@ import { durations } from "../lib/socialTypes";
 import type { RepeatEnd } from "../lib/types";
 import HourRange from "./HourRange";
 import { BottomBar, NavBar, Segments } from "./kit";
+import { turnDay } from "./days";
 import { place } from "./system";
 
 interface Hours { start: number; end: number }
@@ -87,6 +88,7 @@ export default function CreateFlow({ form: f }: { form: CreateForm }) {
   const [step, setStep] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
   const shown = useRef(0);
+  const body = useRef<HTMLFieldSetElement>(null);
   const options = useHourOptions(true)!;
   useEffect(() => {
     if (shown.current === step) return;
@@ -95,8 +97,13 @@ export default function CreateFlow({ form: f }: { form: CreateForm }) {
     heading.current?.focus({ preventScroll: true });
   }, [step]);
 
+  // The next question comes in from the right, the one before from the left.
+  function show(next: number) {
+    if (body.current) turnDay(body.current, Math.sign(next - step), 0, window.scrollY);
+    setStep(next);
+  }
   async function leave() {
-    if (step > 0) return setStep(step - 1);
+    if (step > 0) return show(step - 1);
     // An invitation draft is kept on the phone; a link poll is not.
     if (f.edited() && !f.invited && !(await ask({
       title: say("放弃这次排期？", "Discard this poll?"),
@@ -107,24 +114,24 @@ export default function CreateFlow({ form: f }: { form: CreateForm }) {
   }
   function next() {
     tap();
-    setStep(step + 1);
+    show(step + 1);
   }
   const daysOk = f.dayCount > 0 && !f.endError;
   const chosen = f.weekly ? weekly(f.weekdays) : spanOf(f.dates);
 
   return (
     <div className="flow" data-step={step} data-private-poll={f.invited ? "yes" : "no"}>
-      <NavBar title={say("新建排期", "New poll")} kind={step ? "back" : "close"} onBack={() => void leave()} pinned>
+      <NavBar title={say("新建排期", "New poll")} kind={step ? "back" : "close"} onBack={() => void leave()} step pinned>
         <SmartEntry zone={f.tz} apply={(entry, window) => {
           f.fill(entry, window);
-          setStep(!entry.dates.length ? 0 : window ? 2 : 1);
+          show(!entry.dates.length ? 0 : window ? 2 : 1);
         }} />
       </NavBar>
       <ol className="flow-steps" aria-label={say("第 {n} 步，共 3 步", "Step {n} of 3").replace("{n}", String(step + 1))}>
         {[0, 1, 2].map((n) => <li key={n} data-on={n <= step || undefined} />)}
       </ol>
       {f.failed && <ConnectionNotice draft />}
-      <fieldset disabled={f.busy} className="flow-body" key={step}
+      <fieldset disabled={f.busy} className="flow-body" ref={body}
         onInputCapture={f.touch} onChangeCapture={f.touch}>
         {step === 0 && <Days f={f} heading={heading} />}
         {step === 1 && <>
@@ -149,7 +156,7 @@ export default function CreateFlow({ form: f }: { form: CreateForm }) {
             {say("对方会看到换算成当地时间的时段，每格 30 分钟。", "Guests see these hours in their own time zone, in 30-minute blocks.")}
           </p>
         </>}
-        {step === 2 && <Details f={f} heading={heading} chosen={chosen} edit={setStep} />}
+        {step === 2 && <Details f={f} heading={heading} chosen={chosen} edit={show} />}
       </fieldset>
       <BottomBar note={
         f.notice || f.problem ? <span role="status" className="warn">{f.notice || f.problem}</span>

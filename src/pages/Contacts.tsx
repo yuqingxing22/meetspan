@@ -62,6 +62,7 @@ export default function Contacts() {
           <Link aria-current={friends ? "page" : undefined} to="/contacts?tab=friends" replace={isNative}>
             {say("好友", "Friends")}
           </Link>
+          {nativeUI.Thumb && <nativeUI.Thumb />}
         </div>
         {!isNative && requests}
       </nav>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { DateTime } from "luxon";
 import { slotRange, slotStart } from "../lib/slots";
 import Icon from "./Icon";
@@ -7,6 +7,7 @@ import { t } from "../lib/i18n";
 import { markSlots, repeatDay, type Mark } from "./slotStroke";
 import { ask } from "../lib/ask";
 import { isNative, tick } from "../lib/native";
+import { nativeUI } from "../lib/nativeUI";
 import { say } from "../lib/social";
 
 interface Props {
@@ -52,7 +53,8 @@ export default function DayList({
   const col = model.columns[day];
   const tabs = useRef<HTMLDivElement>(null);
 
-  function selectDay(index: number) {
+  function selectDay(index: number, from = 0) {
+    if (rows.current && index !== day) nativeUI.turnDay?.(rows.current, Math.sign(index - day), from);
     setDay(index);
     const tab = tabs.current?.querySelectorAll("button")[index];
     tab?.focus({ preventScroll: true });
@@ -65,6 +67,8 @@ export default function DayList({
     slotRange(ms, tz, granularityMin)
   ), [todays, tz, granularityMin]);
 
+  const rows = useRef<HTMLDivElement>(null);
+  const wave = useRef<number>();
   const working = useRef({ selected, maybe });
   working.current = { selected, maybe };
 
@@ -75,6 +79,12 @@ export default function DayList({
     setRepeated(undefined);
     onChange(next.selected, next.maybe);
     tick();
+    // A whole part of the day fills in one after another.
+    const box = rows.current;
+    if (!isNative || !box || list.length < 3) return;
+    box.dataset.wave = "";
+    window.clearTimeout(wave.current);
+    wave.current = window.setTimeout(() => { delete box.dataset.wave; }, 700);
   }
 
   function toggle(ms: number) {
@@ -157,10 +167,17 @@ export default function DayList({
   }
 
   // In the app: hold a time, then slide over the others.
-  const rows = useRef<HTMLDivElement>(null);
-  const latest = useRef({ todays, paint });
-  latest.current = { todays, paint };
+  const latest = useRef({ todays, paint, day, selectDay, days: model.columns.length });
+  latest.current = { todays, paint, day, selectDay, days: model.columns.length };
   const empty = !col;
+  useEffect(() => {
+    if (!rows.current) return;
+    const there = (by: number) => latest.current.day + by >= 0 && latest.current.day + by < latest.current.days;
+    return nativeUI.swipeDays?.(rows.current, there, (by, from) => {
+      tick();
+      latest.current.selectDay(latest.current.day + by, from);
+    });
+  }, [empty]);
   useEffect(() => {
     const list = rows.current;
     if (!isNative || !list) return;
@@ -232,11 +249,11 @@ export default function DayList({
       return hour >= from && hour < (list[i + 1]?.from ?? 24);
     }),
   })).filter((part) => part.slots.length > 0);
-  const row = (ms: number, i: number) => {
+  const row = (ms: number, i: number, n = 0) => {
     const mine = selected.has(ms);
     const ifNeeded = !mine && !!maybe?.has(ms);
     const taken = !mine && !ifNeeded && !!busy?.has(ms);
-    const n = othersFree.get(ms) ?? 0;
+    const others = othersFree.get(ms) ?? 0;
     // In the app each row is an hour: the half past sits beside the hour.
     const column = isNative && granularityMin === 30 ? (DateTime.fromMillis(ms, { zone: tz }).minute < 30 ? 1 : 2) : undefined;
     return (
@@ -247,7 +264,7 @@ export default function DayList({
         data-slot={ms}
         data-index={i}
         aria-pressed={mine ? true : ifNeeded ? "mixed" : false}
-        style={column && { gridColumn: column }}
+        style={isNative ? { gridColumn: column, "--n": n } as CSSProperties : undefined}
         onClick={(e) => {
           if (e.detail && suppressClick.current) return;
           toggle(ms);
@@ -270,18 +287,18 @@ export default function DayList({
           {ifNeeded && <span className="slot-tag">{t("If needed")}</span>}
           {taken && <span className="slot-tag slot-tag-busy">{t("Busy on calendar")}</span>}
         </span>
-        {isNative ? n > 0 && (
-          <span className={n === othersTotal ? "slot-count all" : "slot-count"}>
+        {isNative ? others > 0 && (
+          <span className={others === othersTotal ? "slot-count all" : "slot-count"}>
             <Icon name="users" size={14} />
-            <span className="sr-only">{t("Others free")} </span>{n}/{othersTotal}
+            <span className="sr-only">{t("Others free")} </span>{others}/{othersTotal}
           </span>
         ) : othersTotal > 0 && (
           <span className="slot-others">
             <span className="slot-bar">
-              <span style={{ width: `${(n / othersTotal) * 100}%` }} />
+              <span style={{ width: `${(others / othersTotal) * 100}%` }} />
             </span>
-            <span className={n === othersTotal ? "slot-count all" : "slot-count"}>
-              {n}/{othersTotal}
+            <span className={others === othersTotal ? "slot-count all" : "slot-count"}>
+              {others}/{othersTotal}
             </span>
           </span>
         )}
@@ -311,7 +328,7 @@ export default function DayList({
             >
               <span className="day-tab-dow">{weekdayOnly ? dow.slice(0, 3) : dow}</span>
               {date && <span className="day-tab-date">{date}</span>}
-              {has && <span className="day-tab-dot" />}
+              {has && <span className="day-tab-dot" style={isNative ? { "--n": Math.max(0, i - day) } as CSSProperties : undefined} />}
             </button>
           );
         })}
@@ -357,10 +374,10 @@ export default function DayList({
                   <button type="button" aria-label={part.name + " · " + say("全选", "Select all")} onClick={() => paint(part.slots, "yes")}>{say("全选", "Select all")}</button>
                 )}
               </header>
-              <div>{part.slots.map((ms) => row(ms, todays.indexOf(ms)))}</div>
+              <div>{part.slots.map((ms, n) => row(ms, todays.indexOf(ms), n))}</div>
             </section>
           );
-        }) : todays.map(row)}
+        }) : todays.map((ms, i) => row(ms, i))}
       </div>
       {isNative && <p className="ios-footnote">{granularityMin === 30
         ? say("每格半小时，长按再拖动可以连选。", "Each box is half an hour. Hold one and drag to mark several.")

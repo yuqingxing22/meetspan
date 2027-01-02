@@ -12,7 +12,7 @@ import Icon from "../components/Icon";
 import DayBand from "../components/DayBand";
 import Confetti from "../components/Confetti";
 import CountUp from "../components/CountUp";
-import { canShare, inviteLink, shareLink, success, tap } from "../lib/native";
+import { canShare, inviteLink, shareLink, reducedMotion, success, tap } from "../lib/native";
 import InviteQR from "../components/InviteQR";
 import EditPollModal from "../components/EditPollModal";
 import DeletePollModal from "../components/DeletePollModal";
@@ -57,7 +57,7 @@ import { MEETING_TYPES } from "../lib/types";
 import type { MeetingType, ParticipantEmail } from "../lib/types";
 import waitArt from "../assets/illustrations/wait-in-line.svg";
 import { getLang, joinNames, t } from "../lib/i18n";
-import { pollDatesLabel } from "../lib/pollLabel";
+import { pollDatesLabel, pollHoursLabel } from "../lib/pollLabel";
 import { meetingService } from "../lib/meetingLink";
 import { usePrefs } from "../lib/prefs";
 import { nativeUI } from "../lib/nativeUI";
@@ -165,6 +165,8 @@ function Organizer() {
   const [freshDismissed, setFreshDismissed] = useState(false);
   // Set when a time is picked in this visit, for the one-time celebration.
   const [justLocked, setJustLocked] = useState(false);
+  const stopWaiting = useRef<() => void>();
+  useEffect(() => () => stopWaiting.current?.(), []);
 
   // The organizer's own availability — stored as a participant so it counts in
   // the overlap and the computed schedule, just like everyone else.
@@ -319,6 +321,7 @@ function Organizer() {
     return <p className="muted">{t("This feature is unavailable until setup is complete.")}</p>;
   }
   if (saved && nativeUI.Saved) return <nativeUI.Saved copy={saved} retry={auth === "error" ? () => void connect() : retry} />;
+  if (waiting && !readError && nativeUI.Opening) return <nativeUI.Opening pollId={pollId} uid={uid} />;
   if (auth === "error") return <ConnectionNotice />;
   if (auth === "loading") return <p className="muted">{t("Connecting…")}</p>;
   if (readError && meta !== null) return (
@@ -388,8 +391,21 @@ function Organizer() {
     setPicks([]);
     setReview(null);
     setJustLocked(true);
-    setShowEmail(true);
     success();
+    if (!nativeUI.Poll || reducedMotion()) return setShowEmail(true);
+    // In the app the time lands on its card first; telling everyone comes a moment later,
+    // unless a hand is already busy with something else. The card has a button for it too.
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    const stop = () => {
+      window.clearTimeout(timer);
+      for (const type of ["pointerdown", "keydown"]) window.removeEventListener(type, stop, true);
+    };
+    const timer = window.setTimeout(() => {
+      stop();
+      setShowEmail(true);
+    }, 1200);
+    for (const type of ["pointerdown", "keydown"]) window.addEventListener(type, stop, true);
+    stopWaiting.current = stop;
   }
 
   const invite = inviteLink(pollId);
@@ -434,16 +450,14 @@ function Organizer() {
     if (v === "times") next.set("view", "times");
     else next.delete("view");
     setParams(next);
-    window.scrollTo({ top: 0 });
+    // The app keeps each screen's own place.
+    if (!nativeUI.Poll) window.scrollTo({ top: 0 });
   }
   const hasTimes = mySelected.size > 0 || myMaybe.size > 0;
   const timesSaved = !!myId && hasTimes && !savingAvail && !availDirty && !availError;
   const saveLabel = savingAvail || availDirty ? t("Saving…") : timesSaved ? t("Your times are saved") : "";
   const zone = tzInfo(meta.organizerTz);
-  const win = meta.dailyWindow;
-  const hoursLabel = `${DateTime.fromObject({ hour: win.startHour % 24 }).toFormat("h a")} – ${DateTime.fromObject({
-    hour: win.endHour % 24,
-  }).toFormat("h a")}`;
+  const hoursLabel = pollHoursLabel(meta);
   const datesLabel = pollDatesLabel(meta);
 
   // Header stats.

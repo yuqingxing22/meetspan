@@ -13,6 +13,7 @@ import { localRange, tzInfo } from "../lib/slots";
 import { say } from "../lib/social";
 import type { Command, PrivateMeeting, Reply } from "../lib/socialTypes";
 import { BottomBar, moment, NavBar, OfflineNote, RowButton } from "./kit";
+import { Screen } from "./stack";
 
 /** What the private poll page hands over: its state and actions. */
 export interface PrivateView {
@@ -66,7 +67,16 @@ const quarter = (local: string) => {
 };
 
 /** An invite-only poll in the app, for the person who sent it and for guests. */
-export default function PrivateDetail({ view: v }: { view: PrivateView }) {
+export default function PrivateDetail({ view }: { view: PrivateView }) {
+  return (
+    <>
+      <Screen screen={`/private/${view.m.id}${view.editing ? "?edit" : ""}`} depth={view.editing ? 2 : 1} />
+      <Detail view={view} />
+    </>
+  );
+}
+
+function Detail({ view: v }: { view: PrivateView }) {
   const { m } = v;
   const [person, setPerson] = useState<string>();
   const [other, setOther] = useState(false);

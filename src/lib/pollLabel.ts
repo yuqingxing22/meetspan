@@ -32,3 +32,9 @@ export function pollDatesLabel(meta: PollMeta, opts: { short?: boolean; tz?: str
     return DateTime.fromISO(dates[0]).toFormat(opts.short ? "ccc, LLL d" : "cccc, LLL d");
   return "";
 }
+
+/** "9:00 AM – 6:00 PM": the part of each day a poll covers, on the organizer's clock. */
+export function pollHoursLabel({ dailyWindow: { startHour, endHour } }: PollMeta): string {
+  const at = (hour: number) => DateTime.fromObject({ hour: hour % 24 }).toFormat("h a");
+  return `${at(startHour)} – ${at(endHour)}`;
+}

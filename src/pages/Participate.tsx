@@ -192,6 +192,7 @@ function Participate() {
     return <p className="muted">{t("This feature is unavailable until setup is complete.")}</p>;
   }
   if (saved && nativeUI.Saved) return <nativeUI.Saved guest copy={saved} retry={auth === "error" ? () => void connect() : retry} />;
+  if (waiting && !readError && nativeUI.Opening) return <nativeUI.Opening guest pollId={pollId} uid={uid} />;
   if (auth === "error") return <ConnectionNotice guest />;
   if (auth === "loading") return <p className="muted">{t("Connecting…")}</p>;
   if (readError && meta !== null) return (

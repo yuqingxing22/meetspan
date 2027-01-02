@@ -1,14 +1,5 @@
 /* Screens laid out for the app: bars, grouped rows, sheets and the flows built from them. */
 
-/* ---------- Moving between screens ---------- */
-@keyframes ios-push { from { transform: translateX(30%); opacity: 0; } }
-@keyframes ios-back { from { transform: translateX(-18%); opacity: 0; } }
-@keyframes ios-up { from { transform: translateY(36px); opacity: 0; } }
-@keyframes ios-sheet { from { transform: translateY(100%); } }
-.ios-page[data-move="push"] { animation: ios-push .3s cubic-bezier(.2, .8, .2, 1); }
-.ios-page[data-move="back"] { animation: ios-back .28s cubic-bezier(.2, .8, .2, 1); }
-.ios-page[data-move="up"] { animation: ios-up .3s cubic-bezier(.2, .8, .2, 1); }
-.ios-page[data-move="tab"] { animation: fade .14s; }
 .ios-app { overflow-x: clip; }
 
 /* ---------- Navigation bar ---------- */
@@ -198,7 +189,6 @@
     --dialog-pad: 20px;
     --dialog-bottom: max(18px, calc(var(--safe-bottom) + 4px));
     max-width: none;
-    animation: ios-sheet .34s cubic-bezier(.2, .85, .2, 1);
   }
   .native .modal > .modal-actions .btn { flex: 1; }
 }
@@ -209,7 +199,6 @@
 .native .modal-backdrop[role="alertdialog"] .modal {
   --dialog-pad: 22px;
   --dialog-bottom: 18px;
-  animation: pop .18s var(--ease-out);
 }
 .native [role="alertdialog"] .modal-head { padding-top: 22px; margin-bottom: 4px; }
 .native [role="alertdialog"] .modal-head .icon-only { display: none; }
@@ -233,7 +222,7 @@
 .flow-steps { display: flex; gap: 6px; margin: 2px 0 20px; padding: 0; list-style: none; }
 .flow-steps li { flex: 1; height: 4px; border-radius: 2px; background: var(--border-input); }
 .flow-steps li[data-on] { background: var(--brand); }
-.flow-body { min-width: 0; margin: 0; padding: 0; border: 0; animation: fade .18s; }
+.flow-body { min-width: 0; margin: 0; padding: 0; border: 0; }
 .flow-chips {
   display: flex;
   gap: 8px;
@@ -482,7 +471,7 @@
 .who-form .inline-field input { width: 100%; min-height: 48px; font-size: max(1rem, 16px); }
 
 @media (prefers-reduced-motion: reduce) {
-  .ios-page[data-move], .native .modal, .flow-body { animation: none !important; }
+  .native .modal, .flow-body { animation: none !important; }
 }
 @media (prefers-reduced-transparency: reduce) {
   .ios-nav::before, .ios-top::before, .ios-bar::before { background: var(--bg); }

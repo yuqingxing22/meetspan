@@ -1,4 +1,5 @@
 import { usePrefs, setPrefs } from "../lib/prefs";
+import { nativeUI } from "../lib/nativeUI";
 import { say } from "../lib/social";
 import Icon from "./Icon";
 import Toggle from "./Toggle";
@@ -21,6 +22,7 @@ export default function AppearanceOptions() {
                 : say("紧凑", "Compact")}
             </button>
           ))}
+          {nativeUI.Thumb && <nativeUI.Thumb />}
         </div>
       </div>
       <div className="ms-toggles">

@@ -30,6 +30,13 @@ export const nativeUI: {
   Private?: ComponentType<{ view: PrivateView }>;
   /** A poll as it was last seen, while there is no connection. */
   Saved?: ComponentType<{ copy: PollCopy; guest?: boolean; retry: () => void }>;
+  /** A poll while it loads: its name and dates are known already. */
+  Opening?: ComponentType<{ pollId: string; uid: string | null; guest?: boolean }>;
+  /** The shape that glides behind the chosen segment. */
+  Thumb?: ComponentType<{ lazy?: boolean }>;
+  /** Another day slides in; `from` is where a swipe had moved this one. */
+  turnDay?: (list: HTMLElement, way: number, from?: number) => void;
+  swipeDays?: (list: HTMLElement, can: (by: number) => boolean, go: (by: number, from: number) => void) => () => void;
   Room?: ComponentType<{ view: RoomView }>;
   /** Used in place of the email draft. */
   Tell?: typeof Tell;

@@ -1,8 +1,9 @@
 import { useEffect, useRef } from "react";
-import { tick } from "../lib/native";
+import { reducedMotion, tick } from "../lib/native";
 import { getPrefs, subscribePrefs } from "../lib/prefs";
 import { keyboardTop, watchKeyboard } from "../lib/nativeKeyboard";
 import { device } from "../lib/release";
+import { play } from "./spring";
 
 /** Text sizes in points: iOS's default body size, and the range the layouts are checked at. */
 const BODY = 17, SMALLEST = 14, LARGEST = BODY * 2;
@@ -184,20 +185,67 @@ function aboveKeyboard(dialog: HTMLDialogElement): () => void {
   };
 }
 
+/** The dialog is gone by the time it should be seen leaving, so a copy of it leaves instead. */
+function leaveWith(dialog: HTMLDialogElement, panel: HTMLElement, pulled: number, speed: number) {
+  const app = dialog.closest(".ios-app");
+  if (!app || reducedMotion() || typeof panel.animate !== "function") return;
+  const copy = document.createElement("div");
+  for (const { name, value } of [...dialog.attributes]) if (name !== "aria-label" && name !== "aria-modal") copy.setAttribute(name, value);
+  copy.classList.add("sheet-leaving");
+  copy.append(...[...dialog.childNodes].map((node) => node.cloneNode(true)));
+  // Styles may depend on the screen it was part of.
+  let outer: HTMLElement = copy;
+  for (let el = dialog.parentElement; el && el !== app; el = el.parentElement) {
+    if (el.matches("main")) continue;
+    const shell = el.cloneNode(false) as HTMLElement;
+    shell.style.cssText = "display:contents";
+    shell.append(outer);
+    outer = shell;
+  }
+  const holder = document.createElement("div");
+  holder.setAttribute("aria-hidden", "true");
+  holder.setAttribute("inert", "");
+  const dim = document.createElement("i");
+  dim.className = "sheet-dim";
+  holder.append(dim, outer);
+  app.append(holder);
+  const sheet = copy.querySelector<HTMLElement>(".modal")!;
+  sheet.style.transition = sheet.style.transform = "";
+  sheet.scrollTop = panel.scrollTop;
+  const height = panel.offsetHeight || 1;
+  const alert = dialog.getAttribute("role") === "alertdialog";
+  const low = !alert && window.innerWidth < 700;
+  const left = Math.max(1, height - pulled);
+  const duration = low ? Math.max(150, Math.min(340, left / Math.max(speed, .01) * 1.4)) : 160;
+  play(dim, [{ opacity: 1 - (pulled / height) * .8 }, { opacity: 0 }], { duration, fill: "both", easing: "ease-out" });
+  const gone = low
+    ? play(sheet, [{ transform: `translateY(${pulled}px)` }, { transform: `translateY(${height + 20}px)` }], { duration, fill: "both", easing: pulled ? "cubic-bezier(.2, .6, .4, 1)" : "cubic-bezier(.4, 0, .6, 1)" })
+    : play(sheet, [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(.95)" }], { duration, fill: "both", easing: "ease-out" });
+  const remove = () => holder.remove();
+  if (gone) gone.onfinish = gone.oncancel = remove;
+  window.setTimeout(remove, duration + 400);
+}
+
 /**
- * Pull a sheet down to put it away, as an addition to its close button. It
- * asks the dialog to cancel, so a sheet that is busy or wants to confirm
- * first can still stay.
+ * How a sheet moves. Pull it down to put it away, as an addition to its close
+ * button. It asks the dialog to cancel, so a sheet that is busy or wants to
+ * confirm first can still stay.
  */
 export function sheet(dialog: HTMLDialogElement): () => void {
   const panel = dialog.querySelector<HTMLElement>(".modal");
-  if (!panel || dialog.getAttribute("role") === "alertdialog") return () => {};
+  if (!panel) return () => {};
+  if (dialog.getAttribute("role") === "alertdialog") return () => leaveWith(dialog, panel, 0, 0);
   const settleKeyboard = aboveKeyboard(dialog);
-  let from: { x: number; y: number; at: number } | undefined;
-  let pulled = 0;
+  let from: { x: number; y: number } | undefined;
+  let trail: { y: number; at: number }[] = [];
+  let pulled = 0, speed = 0;
+  const put = (px: number) => {
+    panel.style.transform = px ? `translateY(${px}px)` : "";
+    dialog.style.setProperty("--pull", String(px > 0 ? Math.min(1, px / (panel.offsetHeight || 1)) : 0));
+  };
   const settle = () => {
-    panel.style.transition = "transform .28s cubic-bezier(.2, .85, .2, 1)";
-    panel.style.transform = "";
+    panel.style.transition = "transform .42s var(--spring)";
+    put(0);
     from = undefined;
     pulled = 0;
   };
@@ -212,7 +260,8 @@ export function sheet(dialog: HTMLDialogElement): () => void {
         if (box.scrollTop > 0) return;
       }
     }
-    from = { x: e.touches[0].clientX, y: e.touches[0].clientY, at: e.timeStamp };
+    from = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    trail = [];
   };
   const move = (e: TouchEvent) => {
     if (!from) return;
@@ -223,22 +272,20 @@ export function sheet(dialog: HTMLDialogElement): () => void {
       return;
     }
     if (e.cancelable) e.preventDefault();
+    trail = [...trail.filter((t) => e.timeStamp - t.at < 90), { y: e.touches[0].clientY, at: e.timeStamp }];
     pulled = Math.max(1, dy);
     panel.style.transition = "none";
-    panel.style.transform = `translateY(${pulled}px)`;
+    put(pulled);
   };
   const up = (e: TouchEvent) => {
     if (!from || !pulled) return void (from = undefined);
-    const speed = pulled / Math.max(1, e.timeStamp - from.at);
-    if (pulled < Math.min(150, panel.offsetHeight / 3) && !(speed > .55 && pulled > 28)) return settle();
+    const last = trail[0];
+    speed = last ? Math.max(0, (e.changedTouches[0].clientY - last.y) / Math.max(1, e.timeStamp - last.at)) : 0;
+    if (pulled + speed * 160 < Math.min(190, panel.offsetHeight * .42)) return settle();
     from = undefined;
-    pulled = 0;
-    panel.style.transition = "transform .2s ease-in";
-    panel.style.transform = "translateY(100%)";
-    window.setTimeout(() => {
-      dialog.dispatchEvent(new Event("cancel", { cancelable: true }));
-      requestAnimationFrame(() => panel.isConnected && settle());
-    }, 190);
+    // Closing takes over from here, unless the sheet asks to stay.
+    dialog.dispatchEvent(new Event("cancel", { cancelable: true }));
+    window.setTimeout(() => panel.isConnected && settle(), 60);
   };
   panel.addEventListener("touchstart", down, { passive: true });
   panel.addEventListener("touchmove", move, { passive: false });
@@ -246,6 +293,7 @@ export function sheet(dialog: HTMLDialogElement): () => void {
   panel.addEventListener("touchcancel", settle);
   return () => {
     settleKeyboard();
+    leaveWith(dialog, panel, pulled, speed);
     panel.removeEventListener("touchstart", down);
     panel.removeEventListener("touchmove", move);
     panel.removeEventListener("touchend", up);

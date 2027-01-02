@@ -22,6 +22,8 @@ export default function ConfirmTime({ meta, name, sessions, participants, onClos
   const [failed, setFailed] = useState(false);
   const { unavailable, flexible } = attendance(sessions, participants, meta.granularityMin);
   const { durationMin } = confirmedTiming(sessions);
+  // As it was when the sheet opened: once confirmed, the words must not change under it.
+  const [replaces] = useState(!!meta.finalized);
   const weekly = meta.dateMode === "weekly";
   const times = sessionsInFirstWeek(meta, sessions);
   const available = new Set(meta.slots);
@@ -65,7 +67,7 @@ export default function ConfirmTime({ meta, name, sessions, participants, onClos
       </p>
       {flexible.length > 0 && <p className="notice notice-warn">{t("If needed for {names}", { names: joinNames(flexible) })}</p>}
       {unavailable.length > 0 && <p className="notice notice-warn">{t("Not available for the full meeting: {names}", { names: joinNames(unavailable) })}</p>}
-      <p className="hint">{t(meta.finalized
+      <p className="hint">{t(replaces
         ? "This will replace the time on the invite page. Let guests know about the change."
         : "Guests will see the time on the invite page. You can review the email before sending it.")}</p>
       {(error || failed) && <p role="alert" className="error-text">

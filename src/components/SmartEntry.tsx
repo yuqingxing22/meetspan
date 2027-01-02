@@ -6,6 +6,7 @@ import Icon from "./Icon";
 import { isNative } from "../lib/native";
 import { getLang, t } from "../lib/i18n";
 import { meetingService } from "../lib/meetingLink";
+import { nativeUI } from "../lib/nativeUI";
 import { tzInfo } from "../lib/slots";
 import { LENGTHS, recognizeEntry, type RecognizedEntry } from "../lib/smartEntry";
 import { say } from "../lib/social";
@@ -264,6 +265,7 @@ export default function SmartEntry({
                           {say(" 分", " min")}
                         </button>
                       ))}
+                      {nativeUI.Thumb && <nativeUI.Thumb />}
                     </div>
                   </div>
                 )}

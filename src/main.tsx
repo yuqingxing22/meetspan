@@ -18,18 +18,42 @@ import { SocialProvider } from "./lib/social";
 
 installErrorReporting();
 
-const Create = React.lazy(() => import("./pages/Create"));
-const Participate = React.lazy(() => import("./pages/Participate"));
-const Organizer = React.lazy(() => import("./pages/Organizer"));
-const Settings = React.lazy(() => isNative ? import("./ios/Me") : import("./pages/Settings"));
-const Privacy = React.lazy(() => import("./pages/Privacy"));
-const Faq = React.lazy(() => import("./pages/Faq"));
-const Support = React.lazy(() => import("./pages/Support"));
-const About = React.lazy(() => import("./pages/About"));
-const Terms = React.lazy(() => import("./pages/Terms"));
-const Contacts = React.lazy(() => import("./pages/Contacts"));
-const Notifications = React.lazy(() => import("./pages/Notifications"));
-const PrivatePoll = React.lazy(() => import("./pages/PrivatePoll"));
+const waiting: (() => Promise<unknown>)[] = [];
+/**
+ * A page that loads when it is first needed. The app fetches all of them from
+ * its own files soon after it starts, so that opening one never shows an
+ * empty screen; once fetched, a page is there in the same frame.
+ */
+function screen(load: () => Promise<{ default: React.ComponentType }>) {
+  let Ready: React.ComponentType | undefined;
+  const fetch = () => load().then((m) => {
+    Ready = m.default;
+    return m;
+  });
+  const Lazy = React.lazy(fetch);
+  waiting.push(fetch);
+  return function Page() {
+    // Decided once: changing it later would start the page over.
+    const [View] = React.useState(() => Ready ?? Lazy);
+    return <View />;
+  };
+}
+const Create = screen(() => import("./pages/Create"));
+const Participate = screen(() => import("./pages/Participate"));
+const Organizer = screen(() => import("./pages/Organizer"));
+const Settings = screen(() => isNative ? import("./ios/Me") : import("./pages/Settings"));
+const Privacy = screen(() => import("./pages/Privacy"));
+const Faq = screen(() => import("./pages/Faq"));
+const Support = screen(() => import("./pages/Support"));
+const About = screen(() => import("./pages/About"));
+const Terms = screen(() => import("./pages/Terms"));
+const Contacts = screen(() => import("./pages/Contacts"));
+const Notifications = screen(() => import("./pages/Notifications"));
+const PrivatePoll = screen(() => import("./pages/PrivatePoll"));
+
+if (isNative) window.setTimeout(() => {
+  for (const load of waiting) void load().catch(() => { /* Opening the page tries again. */ });
+}, 300);
 
 // Refresh localized elements without remounting the active page or losing drafts.
 function AppRoutes() {

@@ -11,9 +11,8 @@ import { tick } from "../lib/native";
 import { getPrefs } from "../lib/prefs";
 import { detectTz, formatSlot } from "../lib/slots";
 import { say } from "../lib/social";
-
-/** Set as a bar's back button is used, so the next screen slides in from the left. */
-export const going = { back: false };
+import { going, pull, type Pull } from "./stack";
+import Thumb from "./Thumb";
 
 interface BarProps {
   title: ReactNode;
@@ -22,6 +21,8 @@ interface BarProps {
   /** Reachable from several screens: return to the one it was opened from. */
   stacked?: boolean;
   onBack?: () => void;
+  /** `onBack` goes back a step inside this screen, which stays where it is. */
+  step?: boolean;
   /** "close" for a full-screen task, "back" for a screen in a stack. */
   kind?: "back" | "close";
   /** Show the title from the start, for screens without a large title. */
@@ -47,7 +48,7 @@ function useScrolled() {
  * the title once the large one has scrolled away, actions on the right.
  * A swipe in from the left edge does the same as the back button.
  */
-export function NavBar({ title, back, stacked, onBack, kind = "back", pinned, children }: BarProps) {
+export function NavBar({ title, back, stacked, onBack, step, kind = "back", pinned, children }: BarProps) {
   const navigate = useNavigate();
   const { mark, scrolled } = useScrolled();
   const bar = useRef<HTMLElement>(null);
@@ -58,47 +59,63 @@ export function NavBar({ title, back, stacked, onBack, kind = "back", pinned, ch
     if (stacked && window.history.state?.idx > 0) navigate(-1);
     else navigate(back ?? "/", { replace: true });
   };
-  const latest = useRef(leave);
-  latest.current = leave;
+  const latest = useRef({ leave, below: back });
+  latest.current = { leave, below: stacked || onBack ? undefined : back };
 
   useEffect(() => {
     if (kind !== "back") return;
-    let start: { x: number; y: number; page: HTMLElement | null; moved: boolean } | undefined;
-    const settle = () => {
-      if (start?.page) start.page.style.transform = "";
-      start = undefined;
-    };
+    let start: { x: number; y: number } | undefined;
+    let held: Pull | undefined;
+    // The last moments of the swipe say how fast it was.
+    let trail: { x: number; at: number }[] = [];
     const down = (e: TouchEvent) => {
       const p = e.touches[0];
+      if (held || e.touches.length > 1) return cancel();
       // The shell keeps a spare bar for pages that are still loading.
-      if (e.touches.length > 1 || p.clientX > 24 || !bar.current?.offsetParent || document.querySelector("dialog[open]")) return;
-      start = { x: p.clientX, y: p.clientY, page: document.querySelector(".ios-page"), moved: false };
+      if (p.clientX > 24 || !bar.current?.offsetParent || document.querySelector("dialog[open]")) return;
+      start = { x: p.clientX, y: p.clientY };
+      trail = [];
     };
     const move = (e: TouchEvent) => {
       if (!start) return;
-      const dx = e.touches[0].clientX - start.x;
-      const dy = Math.abs(e.touches[0].clientY - start.y);
-      if (!start.moved && dy > 12 && dy > dx) return settle();
-      if (dx > 8) start.moved = true;
-      if (start.moved && start.page) start.page.style.transform = `translateX(${Math.max(0, dx)}px)`;
+      const { clientX, clientY } = e.touches[0];
+      const dx = clientX - start.x;
+      if (!held) {
+        const dy = Math.abs(clientY - start.y);
+        if (dy > 12 && dy > dx) return void (start = undefined);
+        if (dx < 8) return;
+        // A step back changes what is on the screen, not the screen.
+        held = step ? { move: () => {}, drop: (away, _, go) => away && go() } : pull(latest.current.below);
+      }
+      trail = [...trail.filter((p) => e.timeStamp - p.at < 90), { x: clientX, at: e.timeStamp }];
+      // It moves from where it is, not from where the finger first came down.
+      held.move(dx - 8);
     };
     const up = (e: TouchEvent) => {
-      const far = !!start?.moved && e.changedTouches[0].clientX - start.x > 84;
-      settle();
-      if (far) latest.current();
+      if (start && held) {
+        const dx = e.changedTouches[0].clientX - start.x;
+        const first = trail[0];
+        const speed = first ? (e.changedTouches[0].clientX - first.x) / Math.max(1, e.timeStamp - first.at) : 0;
+        // Where it would come to rest decides, so a flick is enough.
+        held.drop(dx + speed * 160 > window.innerWidth * .42 && speed > -.2, speed, latest.current.leave);
+      }
+      start = held = undefined;
+    };
+    const cancel = () => {
+      held?.drop(false, 0, () => {});
+      start = held = undefined;
     };
     window.addEventListener("touchstart", down, { passive: true });
     window.addEventListener("touchmove", move, { passive: true });
     window.addEventListener("touchend", up);
-    window.addEventListener("touchcancel", settle);
+    window.addEventListener("touchcancel", cancel);
     return () => {
-      settle();
       window.removeEventListener("touchstart", down);
       window.removeEventListener("touchmove", move);
       window.removeEventListener("touchend", up);
-      window.removeEventListener("touchcancel", settle);
+      window.removeEventListener("touchcancel", cancel);
     };
-  }, [kind]);
+  }, [kind, step]);
 
   return (
     <>
@@ -180,6 +197,7 @@ export function Segments<T extends string>({ value, options, onChange, label }: 
           {o.label}
         </button>
       ))}
+      <Thumb />
     </div>
   );
 }

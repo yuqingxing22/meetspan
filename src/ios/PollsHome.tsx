@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { DateTime } from "luxon";
 import DayBand from "../components/DayBand";
 import Icon from "../components/Icon";
@@ -23,6 +23,7 @@ import { OfflineNote } from "./kit";
 import { Sky } from "./Sky";
 import SwipeRow from "./SwipeRow";
 import { useRefresh } from "./system";
+import { useRowMotion } from "./useRowMotion";
 import type { Card } from "../lib/socialTypes";
 import { CARD_LIMIT, type PollCard, type usePollCards } from "../lib/usePollCards";
 
@@ -172,11 +173,12 @@ export default function PollsHome({ state }: { state: ReturnType<typeof usePollC
     .filter((i) => i.section === section && i !== next)
     .sort((a, b) => section === "done" ? b.order - a.order : a.order - b.order);
   const todo = pick("todo"), open = pick("open"), done = pick("done");
+  const box = useRowMotion<HTMLDivElement>([...todo, ...open, ...done].map((i) => i.key).join());
   if (!items.length && !requests) return state.loading
     ? <p role="status" className="ios-footnote">{t("Loading…")}</p>
     : <>{offline || <Empty />}{node}</>;
   return (
-    <div className="polls-home">
+    <div className="polls-home" ref={box}>
       {offline}
       {(next || todo.length > 0 || requests > 0) && <div className="polls-now">
         {next && <Next item={next} tz={tz} />}
@@ -238,8 +240,9 @@ function List({ title, rows }: { title: string; rows: ReactNode }) {
 
 function Row({ item: i, remove }: { item: Item; remove: (c: PollCard) => void }) {
   const mine = i.mine;
+  const navigate = useNavigate();
   const link = (
-    <Link className="poll-row" to={i.to} data-done={i.section === "done" || undefined}>
+    <Link className="poll-row" to={i.to} data-row={mine ? undefined : i.key} data-done={i.section === "done" || undefined}>
       <span className="poll-date" aria-hidden="true">
         {i.weekly ? <Icon name="repeat" size={22} /> : i.at ? <>
           <small>{i.at.toFormat(zh() ? "M月" : "LLL")}</small><b>{i.at.toFormat("d")}</b>
@@ -258,7 +261,7 @@ function Row({ item: i, remove }: { item: Item; remove: (c: PollCard) => void })
   );
   if (!mine) return link;
   return (
-    <SwipeRow actions={[
+    <SwipeRow id={i.key} open={{ label: say("打开", "Open"), icon: "calendar", onSelect: () => navigate(i.to) }} actions={[
       ...(mine.meta?.status === "open" ? [{
         label: say("分享", "Share"), icon: "share" as const,
         onSelect: () => void shareLink({

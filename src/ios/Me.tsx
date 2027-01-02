@@ -14,7 +14,6 @@ import SettingsTemplates from "../pages/SettingsTemplates";
 import { NavBar, TabTitle } from "./kit";
 import ManagePolls from "./ManagePolls";
 import { About, Account, Appearance, Language, Meetings, Notifications } from "./Panels";
-import { place } from "./system";
 
 type Panel = "account" | "notifications" | "appearance" | "language" | "meetings" | "schedule" | "templates" | "polls" | "about";
 interface Row {
@@ -66,7 +65,6 @@ export default function Me() {
   useLayoutEffect(() => {
     if (panel === previous.current) return;
     previous.current = panel;
-    place(0);
     header.current?.focus({ preventScroll: true });
   }, [panel]);
 

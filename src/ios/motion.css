@@ -1,0 +1,160 @@
+/* How things move in the app. Loaded last. The springs themselves are in spring.ts;
+   everything here is also right when nothing moves (see the end of this file). */
+
+/* ---------- Screens ---------- */
+/* A picture of a screen: the one below, or the one on its way out. See stack.ts. */
+.ios-layer { position: fixed; inset: 0; min-height: 0; overflow: hidden; background: var(--bg); pointer-events: none; transform: translate3d(0, 0, 0); will-change: transform; }
+.ios-glass { height: 100%; overflow: hidden; }
+.ios-layer[data-top] { box-shadow: 0 0 28px #0000002e; }
+.ios-layer[data-clear] { background: none; }
+.ios-layer[data-clear] .content::before { display: none; }
+.ios-layer *, .ios-layer ::before, .ios-layer ::after { animation: none !important; transition: none !important; }
+.ios-dim { position: absolute; inset: 0; z-index: 60; background: #000; opacity: 0; }
+/* While it moves, the real screen covers what is under it from edge to edge. */
+.ios-page[data-stage] { --over: calc(18px + var(--safe-top)); position: relative; z-index: 1; display: flow-root; will-change: transform; }
+.ios-page[data-stage]::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: calc(-1 * var(--over));
+  bottom: calc(-26px - var(--tabbar-h) - var(--safe-bottom));
+  inset-inline: calc(50% - 50vw);
+  min-height: 100dvh;
+  background: var(--bg);
+  box-shadow: 0 0 28px #0000002e;
+}
+@media (min-width: 700px) {
+  .ios-page[data-stage] { --over: calc(var(--tabs-h) + 26px + var(--safe-top)); }
+  /* It would cover the bar of a screen that moves as one. */
+  html[data-stack] #root .content::before { display: none; }
+}
+html:is([data-stack="back"], [data-stack="down"], [data-stack="tab"]) #root .ios-page { isolation: isolate; }
+/* The tabs belong to the screen below when the one above covers them, and move with it. */
+.ios-layer .ios-dock { visibility: hidden; }
+html[data-tabs="moves"] .ios-layer .ios-dock, html[data-stack="up"] .ios-layer .ios-dock { visibility: visible; }
+@media (max-width: 699px) { html[data-stack="push"]:has(#root .ios-bar) .ios-layer .ios-dock { visibility: visible; } }
+html[data-tabs="moves"] #root .ios-dock, html[data-stack="up"] #root .ios-dock { visibility: hidden; }
+#root .ios-bar { animation: bar-in .44s var(--spring) backwards; }
+@keyframes bar-in { from { transform: translateY(60%); opacity: 0; } }
+
+/* A poll on its way: its name is there at once, what it says follows. */
+.opening-wait { display: grid; place-items: center; min-height: 34vh; animation: fade .2s .5s backwards; }
+.opening-wait .spinner { width: 24px; height: 24px; border: 2.5px solid var(--border-input); border-top-color: var(--brand); border-radius: 50%; animation: turn .8s linear infinite; }
+@keyframes turn { to { transform: rotate(1turn); } }
+.ios-page > p[role="status"].muted { animation: fade .2s .5s backwards; }
+[data-arriving] .poll-app > .detail-main > :not(.poll-head), [data-arriving] .poll-app > :is(.detail-more, .ios-rows, .ios-seg, .daylist, .board) { animation: arrive .42s var(--spring) backwards; }
+@keyframes arrive { from { opacity: 0; transform: translateY(10px); } }
+
+/* ---------- Tabs and segments ---------- */
+.thumb { pointer-events: none; transition: transform .42s var(--glide), width .32s var(--spring); }
+.ios-app .ios-dock > .thumb { position: absolute; top: 4px; bottom: 4px; left: 0; z-index: -1; border-radius: 27px; background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.ios-app .ios-dock a, .ios-app .ios-dock a.active { background: none; }
+.ios-app .ios-dock a { transition: color .2s, transform .3s var(--spring); }
+.ios-app .ios-dock a:active { background: none; transform: scale(.92); }
+.ios-app .ios-dock a[data-on] { color: var(--brand-ink); font-weight: 650; }
+.ios-app .ios-dock a[data-on] svg { fill: color-mix(in srgb, currentColor 24%, transparent); }
+.ios-app .ios-dock svg { transition: fill .2s; }
+.ios-dock[data-live] a[data-on] > span svg { animation: hop .52s var(--bounce); }
+@keyframes hop { from { transform: scale(.72) translateY(3px); } }
+/* Under the finger the shape grows and answers at once. */
+.ios-dock[data-slide] > .thumb { transition-duration: .09s, .2s; transition-timing-function: ease-out; top: 1px; bottom: 1px; background: color-mix(in srgb, var(--ink) 12%, transparent); }
+.ios-app .ios-dock[data-slide] a { color: var(--text-body); }
+.ios-app .ios-dock[data-slide] a[data-over] { color: var(--brand-ink); transform: scale(1.08); }
+
+:is(.ios-seg, .ios-app .ms-switch):has(> .thumb) { position: relative; z-index: 0; }
+.ios-app :is(.ios-seg, .ms-switch) > i.thumb, .native .modal :is(.ios-seg, .ms-switch) > i.thumb {
+  position: absolute; top: 3px; bottom: 3px; left: 0; z-index: -1; min-height: 0; padding: 0; margin: 0; background: none;
+}
+:is(.ios-seg, .ms-switch) > .thumb::before {
+  content: ""; position: absolute; inset: 0 3px; border-radius: 999px; background: var(--surface); box-shadow: 0 1px 5px #1013381f;
+}
+.ios-app :is(.ios-seg, .ms-switch) > i.thumb::before { inset: 0 3px; background: var(--surface); }
+html[data-theme="dark"] .ios-app :is(.ios-seg, .ms-switch) > i.thumb::before { background: #4a4f63; }
+html.native .ios-app :is(.ios-seg, .ms-switch):has(> .thumb) > :is([aria-pressed="true"], [aria-current])::before { background: none !important; box-shadow: none !important; }
+:is(.ios-seg, .ms-switch)[data-slide] > .thumb { transition-duration: .09s, .2s; transition-timing-function: ease-out; }
+:is(.ios-seg, .ms-switch)[data-slide] > .thumb::before { transform: scale(.97, .92); }
+:is(.ios-seg, .ms-switch) > .thumb::before { transition: transform .2s; }
+.ios-seg > button, .ms-switch > :is(a, button) { transition: color .18s; }
+
+/* The part of a poll that was chosen comes in from the side its name is on. */
+@keyframes part-on { from { opacity: 0; transform: translateX(36px); } }
+@keyframes part-back { from { opacity: 0; transform: translateX(-36px); } }
+.detail-more[data-way="on"] > :is(.poll-best, .poll-grid, .poll-people) { animation: part-on .4s var(--spring) backwards; }
+.detail-more[data-way="back"] > :is(.poll-best, .poll-grid, .poll-people) { animation: part-back .4s var(--spring) backwards; }
+
+/* ---------- Sheets, alerts and menus ---------- */
+@keyframes ios-sheet { from { transform: translateY(100%); } }
+@keyframes alert-in { from { opacity: 0; transform: scale(1.14); } }
+@keyframes menu-pop { from { opacity: 0; transform: scale(.3); } 40% { opacity: 1; } }
+.native .modal { animation: alert-in .36s var(--spring) backwards; }
+@media (max-width: 699px) { .native .modal-backdrop:not([role="alertdialog"]) .modal { animation: ios-sheet .5s var(--spring) backwards; } }
+/* Focusing a button must not scroll a sheet that is still on its way up. */
+.native .modal-backdrop { overflow: clip; }
+.native .modal-backdrop::backdrop { animation: fade .3s ease-out backwards; opacity: calc(1 - var(--pull, 0) * .8); }
+.native .sheet-leaving { z-index: 90; }
+.native .sheet-leaving .modal, .sheet-leaving * { animation: none !important; }
+.sheet-dim { position: fixed; inset: 0; z-index: 89; background: #0000005c; }
+.bar-menu .bar-pop { transform-origin: calc(100% - 22px) -8px; animation: menu-pop .4s var(--bounce) backwards; }
+
+/* ---------- Lists ---------- */
+/* A touch answers at once and lets go softly. */
+.ios-app :is(.ios-line:is(button, a), .poll-row, .ios-row, .ios-identity, .row-cover) { transition: background .32s; }
+.ios-app :is(.ios-line:is(button, a), .poll-row, .ios-row, .ios-identity, .row-cover):active { transition-duration: 0s; }
+.ios-app .btn { transition: transform .32s var(--spring), background .2s, opacity .2s; }
+.ios-app .btn:active:not(:disabled) { transform: scale(.96); transition-duration: .08s; }
+.slip-row { transition: transform .42s var(--spring); }
+.slip-actions { width: var(--shown, auto); min-width: max-content; justify-content: flex-end; }
+.slip-actions button { flex: 1 0 76px; overflow: hidden; transition: flex-grow .26s var(--spring), opacity .18s; }
+.slip[data-full] .slip-actions button:last-child { flex-grow: 400; }
+.slip[data-full] .slip-actions button:not(:last-child) { opacity: 0; flex-grow: 0; flex-basis: 0; }
+.slip { transition: transform .32s var(--spring); }
+.slip[data-press] { transform: scale(.97); }
+.slip[data-lifted] { opacity: 0; }
+
+.peek { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; background: none; color: inherit; }
+.peek::backdrop { background: color-mix(in srgb, var(--bg) 42%, #0000002e); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); animation: fade .24s ease-out backwards; }
+.peek[data-leaving]::backdrop { opacity: 0; transition: opacity .19s; }
+.peek-row { position: absolute; overflow: hidden; border-radius: 22px; background: var(--surface); transform: scale(1.03); box-shadow: 0 14px 44px #10133838; pointer-events: none; }
+.peek-row .poll-row { border-radius: 0; height: 100%; }
+.peek-row .poll-row::before { display: none; }
+.peek .bar-pop { position: absolute; right: auto; width: min(250px, 70vw); }
+.peek .bar-pop [data-over] { background: var(--press); }
+
+/* ---------- New poll: one question after another ---------- */
+.flow-steps li { position: relative; overflow: hidden; }
+.flow-steps li[data-on] { background: var(--border-input); }
+.flow-steps li::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--brand); transform: scaleX(0); transform-origin: left; transition: transform .5s var(--spring); }
+.flow-steps li[data-on]::after { transform: none; }
+.hours-thumb { transition: left .2s var(--spring); }
+.hours-on, .hours-off { transition: left .2s var(--spring), width .2s var(--spring), right .2s var(--spring); }
+
+/* ---------- Filling in times ---------- */
+.ios-app .daylist { position: relative; }
+/* The color spreads out from the middle of the box. */
+.ios-app .slot-part .slot-row { position: relative; z-index: 0; overflow: hidden; transition: color .16s, transform .36s var(--spring), box-shadow .2s, background .2s; }
+.ios-app .slot-part .slot-row.on { background: var(--surface); }
+.ios-app .slot-part .slot-row::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--brand); opacity: 0; transform: scale(.5); transition: transform .2s ease-out, opacity .16s; }
+.ios-app .slot-part .slot-row.on::before { opacity: 1; transform: none; transition: transform .42s var(--bounce), opacity .1s; }
+.ios-app .slot-part .slot-row:active { transform: scale(.95); transition-duration: .16s, .08s, .2s, .2s; }
+.ios-app .slot-part .slot-row[data-held] { z-index: 2; overflow: visible; transform: scale(1.06); }
+.ios-app .slot-part .slot-check { transition: background .12s, border-color .12s; }
+.ios-app .slot-part .slot-row.on .slot-check svg { animation: tick-in .44s var(--bounce) backwards; }
+@keyframes tick-in { from { transform: scale(.2) rotate(-24deg); } }
+.daylist-rows[data-wave] .slot-row, .daylist-rows[data-wave] .slot-row::before, .daylist-rows[data-wave] .slot-check { transition-delay: calc(var(--n, 0) * 22ms) !important; }
+.daylist-rows[data-wave] .slot-check svg { animation-delay: calc(var(--n, 0) * 22ms) !important; }
+.ios-app .day-tab { transition: background .22s, color .22s, border-color .22s, transform .32s var(--spring); }
+.ios-app .day-tab:active { transform: scale(.93); }
+.ios-app .day-tab-dot { animation: dot-in .5s calc(var(--n, 0) * 45ms) var(--bounce) backwards; }
+@keyframes dot-in { from { transform: scale(0); } }
+.ios-app .daylist-rows { touch-action: pan-y; }
+.ios-app [data-gone] .slot-row, .ios-app [data-gone] .slot-row::before { transition: none; }
+
+/* ---------- A time is set ---------- */
+.ios-app .poll-app .poll-set:has(.confetti) { animation: set-in .62s var(--bounce) backwards; }
+@keyframes set-in { from { opacity: 0; transform: scale(.86) translateY(14px); } 30% { opacity: 1; } }
+
+/* ---------- Less motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .native :is(.modal, .bar-pop, .ios-bar, .poll-set, .day-tab-dot, .slot-check svg, .ios-dock svg), .poll-app > .detail-main > *, .poll-app > .detail-more, .detail-more > * { animation: none !important; }
+  .native :is(.thumb, .slip, .slip-row, .slot-row, .slot-row::before, .hours-thumb, .hours-on, .hours-off, .btn, .flow-steps li::after) { transition: none !important; }
+}

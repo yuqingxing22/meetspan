@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { useSocial, say } from "../lib/social";
 import { accountKey } from "../lib/accountStorage";
+import { nativeUI } from "../lib/nativeUI";
 import { Duration } from "./PersonalSettings";
 
 export interface Draft {
@@ -66,6 +67,7 @@ export function Recipients({
         <button type="button" aria-pressed={privatePoll} onClick={() => change(true)}>
           {say("仅受邀账号", "Invite only")}
         </button>
+        {nativeUI.Thumb && <nativeUI.Thumb />}
       </div>
       {!privatePoll ? (
         <p className="ms-hint">{say("收到链接的人可转发给其他人。", "Anyone can forward this link.")}</p>
