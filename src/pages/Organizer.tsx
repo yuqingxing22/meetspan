@@ -26,8 +26,6 @@ import {
   updatePoll,
   reopenPoll,
   subscribeEmails,
-  subscribeParticipants,
-  subscribePoll,
   replyId,
   saveReply, type ReplyDraft,
   verifyAdmin,
@@ -49,12 +47,14 @@ import { confirmedTiming, finalizedSessions, sameTimes, sessionAt } from "../lib
 import { mergeSessions } from "../lib/ranges";
 import { avatarColor, initial } from "../lib/avatar";
 import { draftKey, queueSave, useFlushOnLeave } from "../lib/autosave";
-import { currentUid, isFirebaseConfigured } from "../firebase";
+import { connect, currentUid, isFirebaseConfigured } from "../firebase";
 import { deletePoll, mailerEnabled } from "../lib/mailer";
 import { useAuthState } from "../lib/useAuthState";
+import { usePollData, useSavedPoll } from "../lib/usePollData";
+import { deadlinePassed as isPast, waitingOn as notAnswered } from "../lib/progress";
 import { copyText, useToast } from "../lib/useToast";
 import { MEETING_TYPES } from "../lib/types";
-import type { MeetingType, Participant, ParticipantEmail, PollMeta } from "../lib/types";
+import type { MeetingType, ParticipantEmail } from "../lib/types";
 import waitArt from "../assets/illustrations/wait-in-line.svg";
 import { getLang, joinNames, t } from "../lib/i18n";
 import { pollDatesLabel } from "../lib/pollLabel";
@@ -127,11 +127,8 @@ function Organizer() {
 
   const token = params.get("k") ?? loadAdminToken(pollId);
 
-  const [readError, setReadError] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  const [meta, setMeta] = useState<PollMeta | null | undefined>(undefined);
+  const { meta, setMeta, participants, participantsLoaded, readError, attempt, retry } = usePollData(pollId, uid);
   const managementToken = meta && meta.organizerUid !== uid ? token ?? undefined : undefined;
-  const [participants, setParticipants] = useState<Participant[]>([]);
   const [emails, setEmails] = useState<ParticipantEmail[]>([]);
   const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
 
@@ -165,7 +162,6 @@ function Organizer() {
   const [optionSessions, setOptionSessions] = useState<Session[] | null>(null);
   // Replies seen on the last visit (-1: first visit), to point out the new ones.
   const seenAtOpen = useRef(loadSeenReplies(pollId));
-  const [participantsLoaded, setParticipantsLoaded] = useState(false);
   const [freshDismissed, setFreshDismissed] = useState(false);
   // Set when a time is picked in this visit, for the one-time celebration.
   const [justLocked, setJustLocked] = useState(false);
@@ -181,22 +177,9 @@ function Organizer() {
   const [availError, setAvailError] = useState(false);
 
   useEffect(() => {
-    // Wait for anonymous sign-in — Firestore rules require an authed user.
     if (!isFirebaseConfigured || !pollId || !uid) return;
-    const failed = () => setReadError(true);
-    const unsubA = subscribePoll(pollId, setMeta, failed);
-    const unsubB = subscribeParticipants(pollId, (list) => {
-      setParticipants(list);
-      setParticipantsLoaded(true);
-    }, failed);
     // Only the organizer's uid can read this; others get an empty list.
-    const unsubC = subscribeEmails(pollId, setEmails);
-    return () => {
-      unsubA();
-      unsubB();
-      unsubC();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    return subscribeEmails(pollId, setEmails);
   }, [pollId, uid, attempt]);
 
   // Verify the admin token against the stored hash whenever meta loads.
@@ -329,13 +312,17 @@ function Organizer() {
     setHoverSessions(null);
   }, [common, durationMin, sessionsPerWeek]);
 
+  const waiting = auth === "loading" || (auth !== "error" && (meta === undefined || (!!meta && !participantsLoaded)));
+  const saved = useSavedPoll(pollId, uid, waiting, auth === "error" || (readError && meta !== null));
+
   if (!isFirebaseConfigured) {
     return <p className="muted">{t("This feature is unavailable until setup is complete.")}</p>;
   }
+  if (saved && nativeUI.Saved) return <nativeUI.Saved copy={saved} retry={auth === "error" ? () => void connect() : retry} />;
   if (auth === "error") return <ConnectionNotice />;
   if (auth === "loading") return <p className="muted">{t("Connecting…")}</p>;
   if (readError && meta !== null) return (
-    <ConnectionNotice onRetry={() => { setReadError(false); setAttempt((n) => n + 1); }} />
+    <ConnectionNotice onRetry={retry} />
   );
   if (meta === undefined || (meta && !participantsLoaded)) return <p className="muted">{t("Loading…")}</p>;
   if (deleted)
@@ -470,13 +457,9 @@ function Organizer() {
     { ms: 0, count: 0, available: [] as string[] }
   );
 
-  const deadlinePassed =
-    !!meta.deadline &&
-    DateTime.now().setZone(meta.organizerTz).toISODate()! > meta.deadline;
+  const deadlinePassed = isPast(meta);
   const requiredIds = meta.requiredIds ?? [];
-  const norm = (n: string) => n.trim().toLowerCase();
-  const answered = new Set(participants.map((p) => norm(p.codename)));
-  const waitingOn = (meta.expected ?? []).filter((n) => !answered.has(norm(n)));
+  const waitingOn = notAnswered(meta, participants);
 
   // New since the last visit: the people who answered most recently.
   const freshCount =
@@ -676,7 +659,7 @@ function Organizer() {
     />
   );
   const meetingDetails = (
-      <div className="row">
+      <div className={nativeUI.Poll ? "details-form" : "row"}>
         <label className="field">
           <span className="field-label">{t("Meeting name")}</span>
           <input
@@ -786,6 +769,7 @@ function Organizer() {
       }))}
     />
   );
+  const Notify: NonNullable<typeof nativeUI.Tell> = nativeUI.Tell ?? EmailModal;
   const dialogs = (
     <>
       {qrOpen && (
@@ -862,7 +846,7 @@ function Organizer() {
         />
       )}
       {showEmail && lockedSessions.length > 0 && (
-        <EmailModal
+        <Notify
           pollId={pollId}
           meta={meta}
           meetingName={meta.finalized?.meetingName || meta.title || t("Our meeting")}
@@ -874,11 +858,12 @@ function Organizer() {
           participants={participants}
           recipientEmails={emails.map((e) => e.email)}
           onMeetLink={(link) => updatePoll(pollId, { meetingLink: link }, managementToken)}
+          onAddLink={isAdmin ? () => { setShowEmail(false); setEditOpen(true); } : undefined}
           onClose={() => setShowEmail(false)}
         />
       )}
       {optionSessions && (
-        <EmailModal
+        <Notify
           pollId={pollId}
           meta={meta}
           meetingName={meetingName || meta.title || t("Our meeting")}

@@ -5,7 +5,8 @@ import SignInButtons from "./SignInButtons";
 import { deleteMyAccount, isFirebaseConfigured, signInProvider, signOutToAnonymous } from "../firebase";
 import { listAnsweredPolls } from "../lib/adminStore";
 import { mailerEnabled } from "../lib/mailer";
-import { canSignIn } from "../lib/native";
+import { canSignIn, isNative } from "../lib/native";
+import { avatarColor } from "../lib/avatar";
 import { useUser } from "../lib/useUser";
 import { t } from "../lib/i18n";
 
@@ -42,7 +43,7 @@ export default function AccountCard({ children }: { children?: ReactNode }) {
             {user.photoURL ? (
               <img className="account-photo" src={user.photoURL} alt="" width={44} height={44} referrerPolicy="no-referrer" />
             ) : (
-              <span className="avatar account-avatar" aria-hidden="true">
+              <span className="avatar account-avatar" aria-hidden="true" style={isNative ? { background: avatarColor(user.uid), color: "white" } : undefined}>
                 {name.charAt(0).toUpperCase()}
               </span>
             )}

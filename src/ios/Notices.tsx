@@ -1,10 +1,10 @@
 import { Link } from "react-router-dom";
 import { GroupAvatar } from "../components/Avatar";
 import Icon from "../components/Icon";
-import { localTime, replyLabel } from "../components/Inbox";
+import { replyLabel } from "../components/Inbox";
 import { say, useSocial } from "../lib/social";
 import type { Card } from "../lib/socialTypes";
-import { DateTile, Segments } from "./kit";
+import { DateTile, moment, Segments } from "./kit";
 
 export interface NoticesView {
   filters: string[];
@@ -68,8 +68,8 @@ export default function Notices({ view: v }: { view: NoticesView }) {
                 <span className="poll-text">
                   <strong>{c.changed > c.seen && <span className="sr-only">{say("有更新：", "Updated: ")}</span>}{c.title}</strong>
                   <small>{c.status === "host" ? say("我发起的", "You’re the organizer") : c.host} · {c.minutes}{say(" 分钟", " min")}</small>
-                  {c.state === "confirmed" ? <small>{localTime(c.start)}</small>
-                    : c.state === "open" && c.deadline > Date.now() && <small>{localTime(c.deadline)}{say(" 截止", " deadline")}</small>}
+                  {c.state === "confirmed" ? <small>{moment(c.start)}</small>
+                    : c.state === "open" && c.deadline > Date.now() && <small>{moment(c.deadline)}{say(" 截止", " deadline")}</small>}
                 </span>
                 <b className="poll-badge" data-tone={b.tone}>{b.text}</b>
                 <Icon name="chevronRight" size={16} className="ios-line-chevron" />

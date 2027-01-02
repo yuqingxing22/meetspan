@@ -9,7 +9,7 @@ import { setAskHost, type Question } from "../lib/ask";
 import { getLang } from "../lib/i18n";
 import { tick } from "../lib/native";
 import { getPrefs } from "../lib/prefs";
-import { detectTz } from "../lib/slots";
+import { detectTz, formatSlot } from "../lib/slots";
 import { say } from "../lib/social";
 
 /** Set as a bar's back button is used, so the next screen slides in from the left. */
@@ -223,6 +223,9 @@ export function DateTile({ at, zone, isNew }: { at: number; zone?: string; isNew
   );
 }
 
+/** A moment in the reader's time zone, written the way times are everywhere else. */
+export const moment = (ms: number, zone: string = getPrefs().tz || detectTz()) => formatSlot(ms, zone);
+
 /** Shows `ask()` questions as an alert in the app's own language. */
 export function AskHost() {
   const [open, setOpen] = useState<{ q: Question; done: (yes: boolean) => void }>();
@@ -251,6 +254,20 @@ export function AskHost() {
         </button>
       </div>
     </Dialog>
+  );
+}
+
+/** Says that what follows is the copy on this phone, and how old it is. */
+export function OfflineNote({ at, now = Date.now(), retry }: { at?: number; now?: number; retry: () => void }) {
+  const zone = getPrefs().tz || detectTz();
+  const made = DateTime.fromMillis(at ?? now, { zone });
+  const today = made.hasSame(DateTime.fromMillis(now, { zone }), "day");
+  const time = made.toFormat(today ? "h:mm a" : getLang() === "zh" ? "M月d日 h:mm a" : "LLL d, h:mm a");
+  return (
+    <div className="offline-note" role="status">
+      <span><b>{navigator.onLine === false ? say("没有网络", "No connection") : say("暂时无法更新", "Can’t update right now")}</b>{at ? say("显示的是 " + time + " 的内容", "Showing what was here at " + time) : say("显示的是上次打开时的内容", "Showing what was here last time")}</span>
+      <button type="button" onClick={() => { tick(); retry(); }}>{say("重试", "Retry")}</button>
+    </div>
   );
 }
 

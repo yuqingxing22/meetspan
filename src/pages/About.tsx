@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { getLang, t } from "../lib/i18n";
+import { isNative } from "../lib/native";
 
 const EN = {
   blocks: [
@@ -33,11 +34,11 @@ export default function About() {
           <p>{p}</p>
         </section>
       ))}
-      <p>
+      {!isNative && <p>
         <Link to="/new" className="btn btn-primary">
           {c.cta}
         </Link>
-      </p>
+      </p>}
       <p>
         {c.contact} <a href="mailto:hello@meetspan.app">hello@meetspan.app</a>{getLang() === "zh" ? "。" : "."}
       </p>

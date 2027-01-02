@@ -98,7 +98,7 @@ export default function AllTimes({ view: v }: { view: TimesView }) {
           <div className="btn-row modal-actions">
             {v.picks.length > 0 && <button type="button" className="btn btn-ghost" onClick={v.clear}>{t("Clear")}</button>}
             <button type="button" className="btn btn-primary" disabled={v.send.disabled} onClick={() => { setPicking(false); v.send.run(); }}>{
-              v.send.disabled ? say("先选时间", "Choose times first") : v.send.email ? say("写邮件", "Write the email")
+              v.send.disabled ? say("先选时间", "Choose times first") : v.send.email ? say("发给大家", "Send to everyone")
                 : v.picks.length === 1 ? say("定这个时间", "Confirm this time") : say(`定这 ${v.picks.length} 个时间`, `Confirm these ${v.picks.length}`)
             }</button>
           </div>

@@ -10,6 +10,8 @@ import type { Participant, PollMeta } from "../lib/types";
 import Best from "./Best";
 import Notices from "./Notices";
 import PrivateDetail, { type PrivateView } from "./PrivateDetail";
+import Saved from "./Saved";
+import Tell from "./Tell";
 
 vi.mock("../firebase", () => ({
   isFirebaseConfigured: false,
@@ -105,5 +107,46 @@ describe("the recommended time in the app", () => {
     expect(out).toContain("没有所有人都合适的时间");
     expect(out).toContain("林晓");
     expect(out).toContain("选这个时间");
+  });
+});
+
+describe("telling everyone the time", () => {
+  const start = Date.UTC(2027, 0, 5, 7);
+  const person = { id: "a", codename: "林晓", tz: "Asia/Shanghai", ownerUid: "a", selectedSlots: [start, start + 1800000], updatedAt: 0 } as Participant;
+  const meta = { title: "组会", organizerTz: "Asia/Shanghai", dateMode: "specific", granularityMin: 30, slots: [start, start + 1800000] } as unknown as PollMeta;
+  const session = { startMs: start, endMs: start + 3600000, slotCount: 2, count: 1, freeIds: ["a"], missing: [], blockId: 0 };
+  const show = (over: Partial<Parameters<typeof Tell>[0]> = {}) => html(
+    <Tell pollId="abc" meta={meta} meetingName="组会" durationMin={60} sessionsPerWeek={1} type="team" sessions={[session]}
+      participants={[person]} recipientEmails={["a@example.com", "a@example.com", ""]} onAddLink={nothing} onClose={nothing} {...over} />);
+  it("starts with a message ready to send, and points out a missing link", () => {
+    const out = show();
+    expect(out).toContain("组会”的时间定好了");
+    expect(out).toMatch(/#\/p\/abc<\/textarea>/);
+    expect(out).toContain("还没有，去添加");
+    expect(out).toContain("1 个邮箱");
+  });
+  it("offers no calendar entry while people are still choosing", () => {
+    const out = show({ options: true });
+    expect(out).toContain("还没有定下来");
+    expect(out).not.toContain("日历");
+    expect(out).not.toContain("去添加");
+  });
+});
+
+describe("a poll without a connection", () => {
+  const start = Date.now() + 5 * 86400000;
+  const meta = { title: "组会", status: "open", organizerTz: "Asia/Shanghai", dateMode: "specific", granularityMin: 30, slots: [start], dates: ["2027-01-05"], weekdays: [],
+    dailyWindow: { startHour: 9, endHour: 12 }, meetingLink: "https://zoom.us/j/1" } as unknown as PollMeta;
+  const people = [{ id: "a", codename: "林晓", tz: "Asia/Shanghai", selectedSlots: [start] }] as unknown as Participant[];
+  const show = (m: PollMeta) => html(<Saved copy={{ pollId: "abc", at: Date.now(), meta: m, participants: people }} retry={nothing} />);
+  it("still leads to the meeting, and lets nothing be changed", () => {
+    const out = show({ ...meta, finalized: { meetingName: "组会", durationMin: 60, sessionsPerWeek: 1, chosenSlots: [start], type: "team" } as PollMeta["finalized"] });
+    expect(out).toContain('href="https://zoom.us/j/1"');
+    expect(out).toContain("已定时间");
+    expect(out).toContain("林晓");
+    expect(out).not.toMatch(/<input|<select|<textarea/);
+  });
+  it("keeps the meeting link for once a time is set", () => {
+    expect(show(meta)).not.toContain("zoom.us");
   });
 });

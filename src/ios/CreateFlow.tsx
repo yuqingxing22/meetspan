@@ -23,6 +23,7 @@ import { durations } from "../lib/socialTypes";
 import type { RepeatEnd } from "../lib/types";
 import HourRange from "./HourRange";
 import { BottomBar, NavBar, Segments } from "./kit";
+import { place } from "./system";
 
 interface Hours { start: number; end: number }
 
@@ -90,7 +91,7 @@ export default function CreateFlow({ form: f }: { form: CreateForm }) {
   useEffect(() => {
     if (shown.current === step) return;
     shown.current = step;
-    window.scrollTo(0, 0);
+    place(0);
     heading.current?.focus({ preventScroll: true });
   }, [step]);
 

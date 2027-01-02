@@ -53,7 +53,7 @@ function AppRoutes() {
         <Route path="support" element={<Support />} />
         <Route path="about" element={<About />} />
         <Route path="terms" element={<Terms />} />
-        <Route path="*" element={<Home />} />
+        <Route path="*" element={isNative ? <Navigate to="/" replace /> : <Home />} />
       </Route>
     </Routes>
   );

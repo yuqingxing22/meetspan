@@ -23,6 +23,7 @@ import { MEETING_TYPES, type MeetingType } from "../lib/types";
 import { getLang, t, type Lang } from "../lib/i18n";
 import { ask } from "../lib/ask";
 import { isNative } from "../lib/native";
+import { nativeUI } from "../lib/nativeUI";
 import { say } from "../lib/social";
 
 type Field = keyof TemplateText;
@@ -346,31 +347,37 @@ function Editor({
   );
   const canSave = (!!builtin || tpl.name.trim() !== "") && (written(tpl.en) || written(tpl.zh));
 
+  const heading = builtin ? t("Edit a built-in category") : initial.name ? t("Edit template") : t("New template");
+  const leave = () => changed ? setDiscard(true) : onCancel();
+  const finish = () => onSave({
+    ...tpl,
+    name: tpl.name.trim(),
+    en: { ...tpl.en, optionsBody: showOptions.en ? tpl.en.optionsBody : "" },
+    zh: { ...tpl.zh, optionsBody: showOptions.zh ? tpl.zh.optionsBody : "" },
+  });
+
   return (
-    <section className="card tpl-editor">
-      <div className="settings-section-head">
-        <h2>{builtin ? t("Edit a built-in category") : initial.name ? t("Edit template") : t("New template")}</h2>
+    <section className={nativeUI.NavBar ? "tpl-editor tpl-app" : "card tpl-editor"}>
+      {nativeUI.NavBar ? (
+        <nativeUI.NavBar title={heading} onBack={leave} pinned>
+          <button type="button" className="bar-text bar-save" disabled={!canSave} aria-label={t("Save template")} onClick={finish}>{say("保存", "Save")}</button>
+        </nativeUI.NavBar>
+      ) : <div className="settings-section-head">
+        <h2>{heading}</h2>
         <div className="btn-row">
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => changed ? setDiscard(true) : onCancel()}>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={leave}>
             {t("Cancel")}
           </button>
           <button
             type="button"
             className="btn btn-primary btn-sm"
             disabled={!canSave}
-            onClick={() =>
-              onSave({
-                ...tpl,
-                name: tpl.name.trim(),
-                en: { ...tpl.en, optionsBody: showOptions.en ? tpl.en.optionsBody : "" },
-                zh: { ...tpl.zh, optionsBody: showOptions.zh ? tpl.zh.optionsBody : "" },
-              })
-            }
+            onClick={finish}
           >
             {t("Save template")}
           </button>
         </div>
-      </div>
+      </div>}
 
       {discard && (
         <Dialog alert className="modal-narrow" title={t("Discard template changes?")} onClose={() => setDiscard(false)}>

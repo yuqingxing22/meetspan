@@ -98,6 +98,7 @@ const EN: Item[] = [
       "Guests can open invite links in a browser without installing anything. The iPhone and iPad app is being prepared for the App Store and isn’t available to download yet.",
       "In the app, you can use the share sheet and open a new event with “Add to Calendar”. MeetSpan doesn’t read your device’s calendar. Google Calendar import is available on the website. If a web poll doesn’t appear in the app, open its organizer link on that device.",
       "In the app, tap the plus button at the top of Polls to start a poll, or touch and hold the app icon and choose “New Poll”. Swipe left on a poll you created to share or delete it. Pull down on Polls, Together or Alerts to refresh. When you mark times, touch and hold one, then drag to mark several. Finish one day and tap “Same for later days” to use it for every day after it. Text follows the size you set in iOS. On iPad, the tabs are at the top.",
+      "Without a connection, the app still shows the polls it last loaded, with the confirmed time and the meeting link. Changes need a connection. The copy is removed from the device when you sign out.",
       "To get alerts for invitations, changes and group replies, sign in to the app and go to Me → Notifications. You can turn each type on or off and set quiet hours.",
     ],
   },
@@ -108,9 +109,10 @@ const EN: Item[] = [
     ],
   },
   {
-    q: "How do I remind people to reply?",
+    q: "How do I remind people, or tell them the time?",
     a: [
       "On the organizer page, choose “Share a reminder” under People. In the app, it’s under ⋯. Share the message directly or paste the copied text into a chat or email. You decide who receives it.",
+      "Once the time is set, tap “Notify all” in the app. It writes a short message with the time in each person’s time zone and the links. Share it, copy it into a chat or turn it into an email. On the website, the email draft opens instead.",
       "When you return to the poll, you can also see how many people replied since your last visit. That count stays on your device.",
     ],
   },
@@ -241,6 +243,7 @@ const ZH: Item[] = [
       "参与者可以直接用浏览器打开邀请链接，无需安装应用。iPhone 和 iPad 版正在准备上架 App Store，暂时还不能下载。",
       "在 App 中可以使用系统分享面板，点“添加到日历”即可打开新建日程页面。几时见不会读取设备日历。从 Google 日历导入忙闲时段请使用网页版。如果 App 里没有显示你在网页上创建的排期，可以在这台设备上打开管理链接。",
       "在 App 里，点“排期”页右上角的加号新建排期，也可以长按 App 图标选择“新建排期”。在自己创建的排期上向左滑，可以分享或删除。在“排期”“一起”“通知”页下拉即可刷新。填写时间时，长按一格再拖动可以连选；选好一天后点“后面几天都一样”，就能把这天的选择用到后面每一天。文字大小跟随 iOS 设置。iPad 上的标签栏在顶部。",
+      "没有网络时，App 仍会显示上次加载过的排期，包括已确定的时间和会议链接；修改内容需要联网。退出登录后，这份副本会从设备上清除。",
       "想收到邀请、改期和小组回复的提醒，请在 App 中登录，前往“我的 → 通知”开启。每类提醒都可以单独开关，也可以设置免打扰时段。",
     ],
   },
@@ -251,9 +254,10 @@ const ZH: Item[] = [
     ],
   },
   {
-    q: "怎么提醒还没回复的人？",
+    q: "怎么提醒大家回复，或通知确定的时间？",
     a: [
       "在排期管理页的“参与者”下选择“分享提醒”；在 App 里点右上角的 ⋯，选“提醒大家回复”。你可以直接分享，也可以把复制的提醒粘贴到群聊或邮件里。由你决定发给谁。",
+      "时间确定后，在 App 里点“通知大家”，会写好一条短消息，里面有各个时区的当地时间和相关链接。你可以直接分享、复制到聊天里，或写成邮件。网页版会直接打开邮件草稿。",
       "再次打开排期时，还能看到自上次查看以来新增的回复数。这个计数只保存在当前设备上。",
     ],
   },

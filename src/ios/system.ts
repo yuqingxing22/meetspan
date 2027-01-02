@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { tick } from "../lib/native";
 import { getPrefs, subscribePrefs } from "../lib/prefs";
+import { keyboardTop, watchKeyboard } from "../lib/nativeKeyboard";
 import { device } from "../lib/release";
 
 /** Text sizes in points: iOS's default body size, and the range the layouts are checked at. */
@@ -55,6 +56,31 @@ export function matchAppearance(): () => void {
     media.removeEventListener("change", paint);
     stop();
   };
+}
+
+let holding = 0;
+
+/**
+ * Starts a screen at this height (Infinity: its end). When the screen is
+ * shorter than the place the last one was scrolled to, iOS moves it to its end
+ * a few frames later, after the page has already gone to the top. So the place
+ * is held until that has passed, or until a finger takes over.
+ */
+export function place(top: number) {
+  cancelAnimationFrame(holding);
+  const until = performance.now() + 400;
+  const release = () => {
+    cancelAnimationFrame(holding);
+    window.removeEventListener("touchstart", release);
+  };
+  const hold = () => {
+    const y = Math.max(0, Math.min(top, document.documentElement.scrollHeight - window.innerHeight));
+    if (Math.abs(window.scrollY - y) > 1) window.scrollTo(0, y);
+    if (performance.now() < until) holding = requestAnimationFrame(hold);
+    else release();
+  };
+  window.addEventListener("touchstart", release, { passive: true });
+  hold();
 }
 
 const jobs = new Set<() => Promise<unknown>>();
@@ -132,6 +158,32 @@ export function usePullToRefresh(enabled: boolean) {
   }, []);
 }
 
+/** Keeps a sheet above the keyboard, and what is being typed in view. */
+function aboveKeyboard(dialog: HTMLDialogElement): () => void {
+  const y = window.scrollY;
+  let covered = 0;
+  const fit = () => {
+    const now = Math.max(0, Math.round(window.innerHeight - keyboardTop()));
+    if (now === covered) return;
+    covered = now;
+    dialog.toggleAttribute("data-typing", now > 0);
+    dialog.style.setProperty("--keyboard", now + "px");
+    if (now) requestAnimationFrame(() => {
+      const field = document.activeElement;
+      if (field && dialog.contains(field)) field.scrollIntoView({ block: "nearest" });
+    });
+    // iOS moves the page behind the sheet to reveal the field. Put it back.
+    else if (window.scrollY !== y) window.scrollTo(0, y);
+  };
+  const stop = watchKeyboard(fit);
+  window.addEventListener("resize", fit);
+  return () => {
+    stop();
+    window.removeEventListener("resize", fit);
+    if (covered && window.scrollY !== y) window.scrollTo(0, y);
+  };
+}
+
 /**
  * Pull a sheet down to put it away, as an addition to its close button. It
  * asks the dialog to cancel, so a sheet that is busy or wants to confirm
@@ -140,6 +192,7 @@ export function usePullToRefresh(enabled: boolean) {
 export function sheet(dialog: HTMLDialogElement): () => void {
   const panel = dialog.querySelector<HTMLElement>(".modal");
   if (!panel || dialog.getAttribute("role") === "alertdialog") return () => {};
+  const settleKeyboard = aboveKeyboard(dialog);
   let from: { x: number; y: number; at: number } | undefined;
   let pulled = 0;
   const settle = () => {
@@ -192,6 +245,7 @@ export function sheet(dialog: HTMLDialogElement): () => void {
   panel.addEventListener("touchend", up);
   panel.addEventListener("touchcancel", settle);
   return () => {
+    settleKeyboard();
     panel.removeEventListener("touchstart", down);
     panel.removeEventListener("touchmove", move);
     panel.removeEventListener("touchend", up);

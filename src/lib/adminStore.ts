@@ -1,4 +1,5 @@
 import { accountKey } from "./accountStorage";
+import { dropPoll } from "./offlineCopy";
 import type { PollMeta } from "./types";
 import { getPrefs, setPrefs } from "./prefs";
 
@@ -94,6 +95,7 @@ export function removeMyPoll(pollId: string): void {
     localStorage.removeItem(accountKey(ADMIN_PREFIX + pollId));
     localStorage.removeItem(accountKey(SEEN_PREFIX + pollId));
     forgetParticipant(pollId);
+    dropPoll(pollId);
     announce();
   } catch {
     /* ignore */

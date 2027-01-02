@@ -138,7 +138,7 @@ function dstLine(input: EmailInput, lang: Lang): string {
     : `Meetings follow ${zone} time. Some local times change after a daylight-saving transition. Check the calendar invite for each date.`;
 }
 
-function seriesLines(input: EmailInput, lang: Lang): string[] {
+export function seriesLines(input: EmailInput, lang: Lang): string[] {
   const start = startLine(input, lang);
   if (!start) return [];
   const dst = dstLine(input, lang);

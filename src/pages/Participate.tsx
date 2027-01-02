@@ -13,8 +13,6 @@ import { addSessionsToCalendar } from "../lib/nativeCalendar";
 import { detectTz, formatRange, formatSlot, localRange, tzInfo } from "../lib/slots";
 import {
   type ReplyDraft,
-  subscribeParticipants,
-  subscribePoll,
   replyId,
   saveReply,
 } from "../lib/poll";
@@ -28,10 +26,10 @@ import { downloadICS, googleCalendarLink } from "../lib/ics";
 import { useToast } from "../lib/useToast";
 import { invitationError, repeatEndLabel, seriesNote, sessionsInFirstWeek, weeklyRRule } from "../lib/repeat";
 import { draftKey, queueSave, useFlushOnLeave } from "../lib/autosave";
-import { currentUid, isFirebaseConfigured } from "../firebase";
+import { connect, currentUid, isFirebaseConfigured } from "../firebase";
 import { useAuthState } from "../lib/useAuthState";
+import { usePollData, useSavedPoll } from "../lib/usePollData";
 import { googleFirstName, useUser } from "../lib/useUser";
-import type { Participant, PollMeta } from "../lib/types";
 import { getLang, t } from "../lib/i18n";
 import { pollDatesLabel } from "../lib/pollLabel";
 import { meetingService } from "../lib/meetingLink";
@@ -55,10 +53,7 @@ function Participate() {
   // The organizer previewing their own poll (this browser holds its key).
   const organizerToken = useMemo(() => loadAdminToken(pollId), [pollId]);
 
-  const [readError, setReadError] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  const [meta, setMeta] = useState<PollMeta | null | undefined>(undefined);
-  const [participants, setParticipants] = useState<Participant[]>([]);
+  const { meta, participants, participantsLoaded, readError, retry } = usePollData(pollId, uid);
   const [pid, setPid] = useState<string>(stored?.id ?? "");
   // This poll's saved name, else the name last typed on this browser.
   const [codename, setCodename] = useState(stored?.codename ?? loadMyName());
@@ -70,7 +65,6 @@ function Participate() {
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [none, setNone] = useState(false);
   const [emailTouched, setEmailTouched] = useState(false);
-  const [participantsLoaded, setParticipantsLoaded] = useState(false);
   const { show, node } = useToast();
   const hasTimes = selected.size > 0 || maybe.size > 0;
   const hasAnswer = hasTimes || none;
@@ -96,21 +90,6 @@ function Participate() {
   }, [googleName]);
   const key = draftKey(uid, "reply." + pollId);
   useFlushOnLeave(key);
-
-  useEffect(() => {
-    // Wait for anonymous sign-in — Firestore rules require an authed user.
-    if (!isFirebaseConfigured || !pollId || !uid) return;
-    const failed = () => setReadError(true);
-    const unsubA = subscribePoll(pollId, setMeta, failed);
-    const unsubB = subscribeParticipants(pollId, (list) => {
-      setParticipants(list);
-      setParticipantsLoaded(true);
-    }, failed);
-    return () => {
-      unsubA();
-      unsubB();
-    };
-  }, [pollId, uid, attempt]);
 
   // A stored identity alone is not proof of a successful write.
   useReplySync(participants, {
@@ -206,13 +185,17 @@ function Participate() {
     return bestWindow(meta.slots, meta.granularityMin, everyone, k);
   }, [meta, everyone]);
 
+  const waiting = auth === "loading" || (auth !== "error" && (meta === undefined || (!!meta && !participantsLoaded)));
+  const saved = useSavedPoll(pollId, uid, waiting, auth === "error" || (readError && meta !== null));
+
   if (!isFirebaseConfigured) {
     return <p className="muted">{t("This feature is unavailable until setup is complete.")}</p>;
   }
+  if (saved && nativeUI.Saved) return <nativeUI.Saved guest copy={saved} retry={auth === "error" ? () => void connect() : retry} />;
   if (auth === "error") return <ConnectionNotice guest />;
   if (auth === "loading") return <p className="muted">{t("Connecting…")}</p>;
   if (readError && meta !== null) return (
-    <ConnectionNotice guest onRetry={() => { setReadError(false); setAttempt((n) => n + 1); }} />
+    <ConnectionNotice guest onRetry={retry} />
   );
   if (meta === undefined || (meta && !participantsLoaded)) return <p className="muted">{t("Loading…")}</p>;
   if (meta === null)

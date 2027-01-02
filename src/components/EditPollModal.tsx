@@ -15,6 +15,7 @@ import { buildSlots, editWeeklyDates, enumerateDateRange, tzInfo } from "../lib/
 import { updatePoll } from "../lib/poll";
 import type { PollMeta, RepeatEnd } from "../lib/types";
 import { t } from "../lib/i18n";
+import { nativeUI } from "../lib/nativeUI";
 import { setPrefs } from "../lib/prefs";
 
 const WEEKDAYS = [
@@ -163,7 +164,8 @@ export default function EditPollModal({ pollId, managementToken, meta, responses
         <div className="row">
           <div className="field">
             <label className="field-label" htmlFor="poll-deadline">{t("Respond by (optional)")}</label>
-            <DateField id="poll-deadline" value={deadline} onChange={setDeadline} tz={tz} />
+            <DateField id="poll-deadline" value={deadline} onChange={setDeadline} tz={tz}
+              format={nativeUI.NavBar && ((iso) => DateTime.fromISO(iso).toFormat("ccc, LLL d"))} />
           </div>
           <label className="field">
             <span className="field-label">{t("Who should respond? (optional)")}</span>

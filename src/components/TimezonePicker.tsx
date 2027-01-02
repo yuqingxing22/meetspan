@@ -18,6 +18,7 @@ import { beginZonePress, prepareZoneKeyboard } from "../lib/nativeKeyboard";
 import Icon from "./Icon";
 import { indexedTzInfo, positionZoneMenu, zoneClock, zoneShortcuts } from "./zoneMenu";
 import { getLang, t, uses24h } from "../lib/i18n";
+import { nativeUI } from "../lib/nativeUI";
 
 const useMenuLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
@@ -102,7 +103,7 @@ function useZoneIndex(lang: string, minute: number, open: boolean) {
   if (index?.lang === lang && index.minute === minute - 1) return index;
 }
 
-interface Props {
+export interface ZonePickerProps {
   /** IANA zone, or "" for none picked yet. */
   value: string;
   onChange: (tz: string) => void;
@@ -150,38 +151,13 @@ const ZoneOption = memo(function ZoneOption({ info, id, index, active, selected,
   );
 });
 
-/**
- * Searchable timezone picker. With no query it lists this device's zone, the
- * zones picked here before, a short common list, then every IANA zone grouped
- * by continent (地域分类) and offset-sorted (时区排序). Typing ranks matches
- * best first. Every zone shows its code in parentheses, e.g.
- * "Los Angeles (PDT)", and its current local time.
- */
-export default function TimezonePicker({ value, onChange, label, placeholder, id, labelledBy }: Props) {
+/** What a picker lists for a search, and the selected zone's label. Builds nothing until it opens. */
+export function useZoneRows(value: string, query: string, open: boolean) {
   const lang = getLang();
-  const uid = useId();
-  const inputId = id ?? uid;
-  const listId = uid + "-zones";
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
-  const [active, setActive] = useState(0);
-  const rootRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const listRef = useRef<HTMLUListElement>(null);
-  const pendingTouch = useRef<{ id: number; finish?: (commit: boolean) => void } | null>(null);
-
-  const keyboardMove = useRef(false);
-  const scrolled = useRef(false);
-  const [limit, setLimit] = useState(FIRST_PAGE);
   const now = Math.floor(Date.now() / 60000);
   const snapshot = useZoneIndex(lang, now, open);
   const minute = snapshot?.minute ?? now;
   const index = snapshot?.groups ?? EMPTY;
-  useMenuLayoutEffect(() => {
-    if (open && inputRef.current && listRef.current) {
-      return positionZoneMenu(inputRef.current, listRef.current);
-    }
-  }, [open]);
   // Some runtimes omit older aliases. Keep an existing selection searchable.
   const groups = useMemo(() => {
     if (!index.length || !value) return index;
@@ -241,16 +217,6 @@ export default function TimezonePicker({ value, onChange, label, placeholder, id
     return out;
   }, [groups, query, zones, shortcuts]);
 
-  // Row indices that are selectable options (for keyboard navigation).
-  const optionIdxs = useMemo(
-    () =>
-      rows.reduce<number[]>((acc, r, i) => {
-        if (r.kind === "option") acc.push(i);
-        return acc;
-      }, []),
-    [rows]
-  );
-
   const clock = uses24h();
   // Compute each wall clock once, independent of the user's filter text.
   const timeLabels = useMemo(() => {
@@ -268,6 +234,52 @@ export default function TimezonePicker({ value, onChange, label, placeholder, id
       return label;
     };
   }, [minute, clock, lang]);
+  return { rows, ready: index.length > 0, selected, shown, timeLabels };
+}
+
+/** The app opens a sheet of its own; the website has the combobox below. */
+export default function TimezonePicker(props: ZonePickerProps) {
+  return nativeUI.Zone ? <nativeUI.Zone {...props} /> : <ZoneCombobox {...props} />;
+}
+
+/**
+ * Searchable timezone picker. With no query it lists this device's zone, the
+ * zones picked here before, a short common list, then every IANA zone grouped
+ * by continent (地域分类) and offset-sorted (时区排序). Typing ranks matches
+ * best first. Every zone shows its code in parentheses, e.g.
+ * "Los Angeles (PDT)", and its current local time.
+ */
+function ZoneCombobox({ value, onChange, label, placeholder, id, labelledBy }: ZonePickerProps) {
+  const uid = useId();
+  const inputId = id ?? uid;
+  const listId = uid + "-zones";
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [active, setActive] = useState(0);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  const pendingTouch = useRef<{ id: number; finish?: (commit: boolean) => void } | null>(null);
+
+  const keyboardMove = useRef(false);
+  const scrolled = useRef(false);
+  const [limit, setLimit] = useState(FIRST_PAGE);
+  const { rows, ready, selected, shown, timeLabels } = useZoneRows(value, query, open);
+  useMenuLayoutEffect(() => {
+    if (open && inputRef.current && listRef.current) {
+      return positionZoneMenu(inputRef.current, listRef.current);
+    }
+  }, [open]);
+  // Row indices that are selectable options (for keyboard navigation).
+  const optionIdxs = useMemo(
+    () =>
+      rows.reduce<number[]>((acc, r, i) => {
+        if (r.kind === "option") acc.push(i);
+        return acc;
+      }, []),
+    [rows]
+  );
+
   useEffect(() => {
     if (!open) {
       setLimit(FIRST_PAGE);
@@ -457,7 +469,7 @@ export default function TimezonePicker({ value, onChange, label, placeholder, id
         {open && (
           <ul id={listId} className="tz-list" role="listbox" ref={listRef}
             aria-label={label ?? t("Time zones")} aria-labelledby={labelledBy}
-            aria-busy={!index.length}
+            aria-busy={!ready}
             onScroll={(e) => {
               const el = e.currentTarget;
               scrolled.current = el.scrollTop !== 0;
@@ -483,8 +495,8 @@ export default function TimezonePicker({ value, onChange, label, placeholder, id
                 />
               )
             )}
-            {!index.length && !rows.length && <li className="tz-empty" role="status">{t("Loading…")}</li>}
-            {index.length > 0 && rows.length === 0 && (
+            {!ready && !rows.length && <li className="tz-empty" role="status">{t("Loading…")}</li>}
+            {ready && rows.length === 0 && (
               <li className="tz-empty" role="status">{t("No matching time zone")}</li>
             )}
           </ul>

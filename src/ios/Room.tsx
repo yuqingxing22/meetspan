@@ -5,6 +5,7 @@ import { tick } from "../lib/native";
 import { say } from "../lib/social";
 import type { GroupDetail, GroupReply } from "../lib/socialTypes";
 import { BottomBar, NavBar } from "./kit";
+import { place } from "./system";
 
 /** What the group page hands over: its state and actions. */
 export interface RoomView {
@@ -41,7 +42,7 @@ export default function Room({ view: v }: { view: RoomView }) {
   useEffect(() => {
     if (!count) return;
     // The reply bar takes its place a frame later and lengthens the page.
-    const frame = requestAnimationFrame(() => followLatest.current && window.scrollTo(0, end()));
+    const frame = requestAnimationFrame(() => followLatest.current && place(Infinity));
     return () => cancelAnimationFrame(frame);
   }, [count, v.reply, followLatest]);
   useEffect(() => {

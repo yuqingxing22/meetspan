@@ -12,6 +12,7 @@ import { addToCalendar, isNative, SITE_URL, shareLink, canShare } from "../lib/n
 import { savePrivateCalendar } from "../lib/privateCalendar";
 import { ask, type Question } from "../lib/ask";
 import { nativeUI } from "../lib/nativeUI";
+import { copyOwner, keepPrivate, privateCopy } from "../lib/offlineCopy";
 import type { PrivateMeeting, Command, Reply } from "../lib/socialTypes";
 
 export default function PrivatePoll() {
@@ -25,24 +26,29 @@ export default function PrivatePoll() {
   );
 }
 function Detail({ id }: { id: string }) {
-  const { run, data } = useSocial();
-  const [meeting, setMeeting] = useState<PrivateMeeting>(),
+  const { run, data, uid } = useSocial();
+  // In the app, what this phone last saw of it opens at once.
+  const [meeting, setMeeting] = useState(() => privateCopy(id, uid || copyOwner())),
+    [live, setLive] = useState(false),
     [error, setError] = useState("");
   const latest = useRef(0);
   const load = useCallback(async () => {
+    if (!uid) return;
     const seq = ++latest.current;
     try {
       const { meeting: m } = await run({ op: "detail", id });
       if (latest.current !== seq || !m) return;
       setError("");
       setMeeting(m);
+      setLive(true);
+      keepPrivate(uid, m);
       if (m.changed > m.seen) void run({ op: "seen", id }).catch(() => {});
     } catch (e) {
       if (latest.current !== seq) return;
       if (e instanceof Error && e.message === "denied") setMeeting(undefined);
       setError(reason(e));
     }
-  }, [run, id]);
+  }, [run, id, uid]);
   useEffect(() => {
     void load();
     return () => {
@@ -51,13 +57,20 @@ function Detail({ id }: { id: string }) {
   }, [load, data]);
   return (
     <>
-      {!!error && (
+      {!!error && nativeUI.Private && !meeting && (
+        <div className="card state-card" role="alert">
+          <h2>{say("打不开这场排期", "Can’t open this poll")}</h2>
+          <p className="hint">{error}</p>
+          <button type="button" className="btn btn-primary" onClick={() => void load()}>{say("重试", "Try again")}</button>
+        </div>
+      )}
+      {!!error && !nativeUI.Private && (
         <p className="notice notice-warn" role="alert">
           {error}
         </p>
       )}
       {meeting ? (
-        <Meeting key={meeting.revision} m={meeting} reload={load} />
+        <Meeting key={(live ? "" : "saved-") + meeting.revision} m={meeting} reload={load} retry={error ? () => void load() : undefined} />
       ) : (
         !error && <p>{say("正在加载…", "Loading…")}</p>
       )}
@@ -71,7 +84,7 @@ async function calendar(m: PrivateMeeting) {
   if (isNative) return addToCalendar([{ title: m.title, startMs, endMs, location: m.link }]);
   return savePrivateCalendar(m);
 }
-function Meeting({ m, reload }: { m: PrivateMeeting; reload: () => Promise<void> }) {
+function Meeting({ m, reload, retry }: { m: PrivateMeeting; reload: () => Promise<void>; retry?: () => void }) {
   const { run } = useSocial(),
     nav = useNavigate(),
     { node, show } = useToast();
@@ -206,7 +219,7 @@ function Meeting({ m, reload }: { m: PrivateMeeting; reload: () => Promise<void>
       m, zone, host, confirmed, cancelled, ended, closed, days: [...group], counts, best, chosen, saved,
       editing: edit, setEditing: setEdit, select, addTime, reopen, canReopen: revised.length > 0, reply,
       submit: (c, notice, question) => void submit(c, notice, question), snooze,
-      copyLink: () => void copyLink(), share: canShare ? share : undefined, addToCalendar: openCalendar, busy, toast: node,
+      copyLink: () => void copyLink(), share: canShare ? share : undefined, addToCalendar: openCalendar, busy, retry, toast: node,
     }} />
   );
   return (

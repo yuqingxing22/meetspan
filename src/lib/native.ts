@@ -123,6 +123,22 @@ export async function shareLink(opts: { title: string; text: string; url: string
   return false;
 }
 
+/** A written message ending in a link. The link travels on its own, for apps that only take links. */
+export async function shareMessage(title: string, message: string, url: string): Promise<boolean> {
+  const text = message.trim();
+  return text.endsWith(url)
+    ? shareLink({ title, text: text.slice(0, -url.length).trim(), url })
+    : shareText(title, text);
+}
+
+async function shareText(title: string, text: string): Promise<boolean> {
+  try {
+    if (isNative) await Share.share({ title, text, dialogTitle: title });
+    else await navigator.share({ title, text });
+  } catch { /* Closing the sheet is not an error. */ }
+  return true;
+}
+
 /** MeetSpan's own native plugin (ios/App/App/CapacitorView.swift). */
 interface CalendarPlugin {
   addEvent(opts: {

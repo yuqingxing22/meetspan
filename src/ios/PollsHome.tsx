@@ -1,25 +1,29 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { DateTime } from "luxon";
 import DayBand from "../components/DayBand";
 import Icon from "../components/Icon";
-import { localTime, replyLabel } from "../components/Inbox";
+import { replyLabel } from "../components/Inbox";
 import { ask } from "../lib/ask";
 import { finalizedSessions } from "../lib/finalized";
 import { getLang, t } from "../lib/i18n";
 import { mailerEnabled } from "../lib/mailer";
 import { meetingService } from "../lib/meetingLink";
 import { inviteLink, shareLink, tap } from "../lib/native";
+import { copyOwner, keepPrivate, privateCopy } from "../lib/offlineCopy";
 import { pollDatesLabel } from "../lib/pollLabel";
 import { usePrefs } from "../lib/prefs";
+import { datesPassed, deadlinePassed, readyToDecide } from "../lib/progress";
 import { nextOccurrence, sessionsInFirstWeek } from "../lib/repeat";
 import { detectTz, localRange } from "../lib/slots";
 import { say, useSocial } from "../lib/social";
 import { deletePolls } from "../lib/useMyPolls";
 import { useToast } from "../lib/useToast";
+import { OfflineNote } from "./kit";
 import { Sky } from "./Sky";
 import SwipeRow from "./SwipeRow";
 import { useRefresh } from "./system";
+import type { Card } from "../lib/socialTypes";
 import { CARD_LIMIT, type PollCard, type usePollCards } from "../lib/usePollCards";
 
 interface Item {
@@ -53,14 +57,16 @@ function fromPoll(c: PollCard, tz: string): Item {
   const upcoming = meta && nextOccurrence(meta, final, Date.now());
   const first = (upcoming ?? final[0])?.startMs ?? meta?.slots[0];
   const over = !!final.length && !upcoming;
-  const ended = over || (meta?.status === "closed" && !final.length);
+  const passed = !!meta && !final.length && datesPassed(meta);
+  const ended = over || passed || (meta?.status === "closed" && !final.length);
+  const ready = !!meta && !guest && readyToDecide(meta, participants);
   // The first day is already on the left, so the dates only follow when there is no deadline to say.
   const note = !meta ? (c.failed ? t("Open this poll to try again.") : t("Loading…"))
     : final.length ? localRange(final[0].startMs, final[0].endMs, tz, weekly)
     : [
         guest && meta.organizerName ? t("From {name}", { name: meta.organizerName }) : replies(participants.length),
         meta.deadline && meta.status === "open"
-          ? say("", "due ") + DateTime.fromISO(meta.deadline).toFormat(zh() ? "M月d日" : "LLL d") + say("截止", "")
+          ? deadlinePassed(meta) ? say("已截止", "deadline passed") : say("", "due ") + DateTime.fromISO(meta.deadline).toFormat(zh() ? "M月d日" : "LLL d") + say("截止", "")
           : pollDatesLabel(meta, { short: true, tz }),
       ].filter(Boolean).join(" · ");
   return {
@@ -70,11 +76,13 @@ function fromPoll(c: PollCard, tz: string): Item {
     at: first ? DateTime.fromMillis(first, { zone: tz }) : undefined,
     weekly,
     note,
-    badge: c.fresh ? { text: t("+{n} new", { n: c.fresh }), tone: "new" }
+    badge: ready ? { text: say("可以定了", "Ready to set"), tone: "new" }
+      : c.fresh ? { text: t("+{n} new", { n: c.fresh }), tone: "new" }
       : over ? { text: say("已结束", "Ended"), tone: "muted" }
       : final.length ? { text: say("已定", "Set"), tone: "set" }
-      : meta?.status === "closed" ? { text: t("Closed"), tone: "muted" } : undefined,
-    section: ended ? "done" : c.fresh ? "todo" : "open",
+      : meta?.status === "closed" ? { text: t("Closed"), tone: "muted" }
+      : passed ? { text: say("日期已过", "Dates passed"), tone: "muted" } : undefined,
+    section: ended ? "done" : c.fresh || ready ? "todo" : "open",
     order: first ?? Infinity,
     mine: guest || !meta ? undefined : c,
     next: upcoming ? {
@@ -87,8 +95,9 @@ function fromPoll(c: PollCard, tz: string): Item {
 /** The app's first tab: what needs an answer, the next meeting, then the rest. */
 export default function PollsHome({ state }: { state: ReturnType<typeof usePollCards> }) {
   const tz = usePrefs().tz || detectTz();
-  const { data } = useSocial();
+  const { data, uid, run } = useSocial();
   const { show, node } = useToast();
+  const [, fetched] = useState(0);
   // Pulling the list down waits until the polls have loaded again.
   const loaded = useRef<() => void>();
   useEffect(() => {
@@ -110,6 +119,10 @@ export default function PollsHome({ state }: { state: ReturnType<typeof usePollC
   }
   const row = (i: Item) => <Row key={i.key} item={i} remove={remove} />;
   const now = Date.now();
+  const kept = (c: Card) => {
+    const m = privateCopy(c.id, uid || copyOwner());
+    return m?.changed === c.changed ? m : undefined;
+  };
   const items = state.cards.map((c) => fromPoll(c, tz));
   for (const c of data?.cards ?? []) {
     const set = c.state === "confirmed";
@@ -122,7 +135,7 @@ export default function PollsHome({ state }: { state: ReturnType<typeof usePollC
       to: "/private/" + c.id,
       title: c.title,
       at: DateTime.fromMillis(set ? c.start : c.first, { zone: tz }),
-      note: set ? localTime(c.start, tz)
+      note: set ? localRange(c.start, end, tz)
         : host ? c.minutes + say(" 分钟 · ", " min · ") + c.available + "/" + c.total + say(" 人已选时间", " replied") : t("From {name}", { name: c.host }),
       closed: true,
       badge: c.state === "cancelled" ? { text: say("已取消", "Cancelled"), tone: "muted" }
@@ -132,20 +145,39 @@ export default function PollsHome({ state }: { state: ReturnType<typeof usePollC
         : host ? undefined : { text: replyLabel(c.status), tone: "muted" },
       section: gone ? "done" : waiting || c.changed > c.seen ? "todo" : "open",
       order: set ? c.start : c.first,
-      next: set && !gone ? { start: c.start, end, people: [] } : undefined,
+      next: set && !gone ? { start: c.start, end, people: [], link: kept(c)?.link } : undefined,
     });
   }
   const requests = data?.requests.filter((r) => r.incoming).length ?? 0;
   const next = items.filter((i) => i.next).sort((a, b) => a.next!.start - b.next!.start)[0];
+  // The list leaves out meeting links. Get the next one's now, so it is there when it starts, connected or not.
+  const missing = data?.cards.find((c) => next?.key === "private-" + c.id && !kept(c));
+  const wanted = uid && missing && missing.id + "." + missing.changed;
+  useEffect(() => {
+    if (!wanted) return;
+    run({ op: "detail", id: wanted.slice(0, wanted.lastIndexOf(".")) }).then(({ meeting }) => {
+      if (!meeting) return;
+      keepPrivate(uid, meeting);
+      fetched((n) => n + 1);
+    }).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wanted]);
+  const offline = state.failed && (state.savedAt < Infinity
+    ? <OfflineNote at={state.savedAt} retry={state.retry} />
+    : <div className="notice notice-warn connection-notice">
+        <span role="alert">{t("Some polls or replies couldn’t be loaded.")}</span>
+        <button type="button" className="btn btn-sm" onClick={state.retry}>{t("Try again")}</button>
+      </div>);
   const pick = (section: Item["section"]) => items
     .filter((i) => i.section === section && i !== next)
     .sort((a, b) => section === "done" ? b.order - a.order : a.order - b.order);
   const todo = pick("todo"), open = pick("open"), done = pick("done");
   if (!items.length && !requests) return state.loading
     ? <p role="status" className="ios-footnote">{t("Loading…")}</p>
-    : <><Empty />{node}</>;
+    : <>{offline || <Empty />}{node}</>;
   return (
     <div className="polls-home">
+      {offline}
       {(next || todo.length > 0 || requests > 0) && <div className="polls-now">
         {next && <Next item={next} tz={tz} />}
         {(todo.length > 0 || requests > 0) && (

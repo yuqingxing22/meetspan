@@ -1,9 +1,10 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { getLang } from "./i18n";
 import { currentUid } from "../firebase";
 import { useUser } from "./useUser";
 import { isNative } from "./native";
 import { api, status, subscription, changePush } from "./coordinationApi";
+import { copyOwner, keepOverview, overviewCopy } from "./offlineCopy";
 import type { Command, Overview, Result } from "./socialTypes";
 import type { Update } from "./release";
 export const say = (zh: string, en: string) => (getLang() === "zh" ? zh : en);
@@ -92,6 +93,7 @@ export function SocialProvider({ children }: { children: ReactNode }) {
       if (seq.current !== request || !overview) return;
       setSnapshot({ uid, data: overview, push: enabled.current });
       setFailed(false);
+      keepOverview(uid, overview);
       if (isNative && enabled.current && renewed.current !== uid && subscription(uid)) {
         renewed.current = uid;
         void changePush(uid, true).catch(() => {});
@@ -139,11 +141,14 @@ export function SocialProvider({ children }: { children: ReactNode }) {
     [uid, refresh, restricted],
   );
   const snap = snapshot?.uid === uid ? snapshot : undefined;
+  // Until it has synced, show what this phone last had, even while the sign-in is being restored.
+  const owner = uid || (user ? null : copyOwner());
+  const copy = useMemo(() => owner ? overviewCopy(owner) : undefined, [owner]);
   return (
     <Context.Provider
       value={{
         uid,
-        data: snap?.data,
+        data: snap ? snap.data : copy,
         failed,
         push: !!snap?.push,
         visible: isNative || !!snap,

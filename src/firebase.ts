@@ -1,4 +1,5 @@
 import { clearAccountStorage, migrateLegacyStorage, selectAccount } from "./lib/accountStorage";
+import { claimCopies, forgetCopies } from "./lib/offlineCopy";
 import { initializeApp } from "firebase/app";
 import {
   getAuth,
@@ -73,6 +74,7 @@ if (isFirebaseConfigured) {
     if (initial) migrateLegacyStorage(user?.uid ?? null);
     initial = false;
     selectAccount(user?.uid ?? null, user?.isAnonymous);
+    if (user) claimCopies(user.uid);
   });
   void connect();
 }
@@ -255,6 +257,7 @@ export async function deleteMyAccount(knownPollIds: string[]): Promise<void> {
   if (currentUid() !== user.uid) throw new Error("Session changed");
   await deleteAccountOnServer(knownPollIds);
   if (isNative) await import("./lib/release").then(m=>m.device.disablePush()).catch(()=>{});
+  forgetCopies(user.uid);
   clearAccountStorage(user.uid);
   if (currentUid() !== user.uid) return;
   await signOut(auth);
@@ -280,5 +283,6 @@ export async function signOutToAnonymous(): Promise<void> {
   if (isNative && uid) await import("./lib/coordinationApi").then(m=>m.changePush(uid,false)).catch(()=>{});
   if (uid!==currentUid()) return;
   await signOut(authInstance);
+  if (uid) forgetCopies(uid);
   await connect();
 }

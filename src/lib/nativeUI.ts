@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 import type { ResultProps } from "../components/ResultPanel";
+import type { ZonePickerProps } from "../components/TimezonePicker";
 import type { TimesView } from "../ios/AllTimes";
 import type { CreateForm } from "../ios/CreateFlow";
 import type { CreatedView } from "../ios/CreatedScreen";
@@ -9,6 +10,8 @@ import type { PollView } from "../ios/PollDetail";
 import type { PrivateView } from "../ios/PrivateDetail";
 import type { ReplyView } from "../ios/ReplyFlow";
 import type { RoomView } from "../ios/Room";
+import type Tell from "../ios/Tell";
+import type { PollCopy } from "./offlineCopy";
 import type { usePollCards } from "./usePollCards";
 
 /**
@@ -25,8 +28,14 @@ export const nativeUI: {
   Times?: ComponentType<{ view: TimesView }>;
   Reply?: ComponentType<{ view: ReplyView }>;
   Private?: ComponentType<{ view: PrivateView }>;
+  /** A poll as it was last seen, while there is no connection. */
+  Saved?: ComponentType<{ copy: PollCopy; guest?: boolean; retry: () => void }>;
   Room?: ComponentType<{ view: RoomView }>;
+  /** Used in place of the email draft. */
+  Tell?: typeof Tell;
   Notices?: ComponentType<{ view: NoticesView }>;
+  /** Choosing a time zone. */
+  Zone?: ComponentType<ZonePickerProps>;
   NavBar?: typeof NavBar;
   BottomBar?: typeof BottomBar;
   TabTitle?: typeof TabTitle;

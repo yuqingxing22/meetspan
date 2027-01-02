@@ -178,7 +178,7 @@ function Dashboard({ v }: { v: PollView }) {
                 <Icon name="mail" size={18} /> {say("通知大家", "Notify all")}
               </button>
               <button type="button" className="btn" onClick={v.locked.addToCalendar}>
-                <Icon name="calendar" size={18} /> {say("加入日历", "Add to calendar")}
+                <Icon name="calendar" size={18} /> {say("添加到日历", "Add to calendar")}
               </button>
             </div>
           </section>

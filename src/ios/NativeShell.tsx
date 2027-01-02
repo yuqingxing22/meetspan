@@ -22,14 +22,18 @@ import Room from "./Room";
 import Notices from "./Notices";
 import PollsHome from "./PollsHome";
 import ReplyFlow from "./ReplyFlow";
+import Saved from "./Saved";
 import { Sky } from "./Sky";
-import { followTextSize, matchAppearance, sheet, usePullToRefresh, useRefresh } from "./system";
+import Tell from "./Tell";
+import ZoneField from "./ZoneField";
+import { followTextSize, matchAppearance, place, sheet, usePullToRefresh, useRefresh } from "./system";
 import "./native.css";
 import "./screens.css";
 import "./system.css";
+import "./sheets.css";
 
 Object.assign(nativeUI, {
-  Home: PollsHome, Create: CreateFlow, Created: CreatedScreen, Poll: PollDetail, Result: Best, Times: AllTimes, Reply: ReplyFlow, Private: PrivateDetail, Room, Notices, NavBar, BottomBar, TabTitle, sheet,
+  Home: PollsHome, Create: CreateFlow, Created: CreatedScreen, Poll: PollDetail, Result: Best, Times: AllTimes, Reply: ReplyFlow, Private: PrivateDetail, Saved, Tell, Room, Notices, Zone: ZoneField, NavBar, BottomBar, TabTitle, sheet,
 } satisfies typeof nativeUI);
 
 const roots = ["/", "/contacts", "/notifications", "/settings"];
@@ -156,8 +160,9 @@ export default function NativeShell({ pageKey, unread, touring, toggleTour }: Pr
   // Going back returns to where the list was, not to its top.
   const places = useRef(new Map<string, number>());
   useLayoutEffect(() => {
-    const place = places.current.get(pathname);
-    const frame = place && move.current === "back" ? requestAnimationFrame(() => window.scrollTo(0, place)) : 0;
+    const before = move.current === "back" ? places.current.get(pathname) : 0;
+    place(0);
+    const frame = before ? requestAnimationFrame(() => place(before)) : 0;
     const save = () => places.current.set(pathname, window.scrollY);
     window.addEventListener("scroll", save, { passive: true });
     return () => {

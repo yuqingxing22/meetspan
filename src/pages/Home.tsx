@@ -28,7 +28,7 @@ export default function Home() {
   const state = usePollCards();
   return (
     <>
-      {state.failed && (
+      {state.failed && !nativeUI.Home && (
         <div className="notice notice-warn connection-notice">
           <span role="alert">{t("Some polls or replies couldn’t be loaded.")}</span>
           <button type="button" className="btn btn-sm" onClick={state.retry}>{t("Try again")}</button>

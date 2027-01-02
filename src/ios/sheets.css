@@ -1,0 +1,183 @@
+/* Sheets and fields that the app lays out its own way. Loaded after system.css. */
+
+/* ---------- Without a connection ---------- */
+.offline-note { display: flex; align-items: center; gap: 12px; margin: 0 0 18px; padding: 10px 6px 10px 16px; border-radius: 18px; background: var(--surface-3); font-size: .92rem; line-height: 1.4; color: var(--text-dim); }
+.offline-note > span { flex: 1; min-width: 0; }
+.offline-note b { display: block; font-weight: 600; color: var(--text); }
+.offline-note button { flex: none; min-width: 60px; min-height: 44px; padding: 0 12px; border: 0; background: none; font: inherit; font-weight: 600; color: var(--brand-ink); }
+.poll-app > .offline-note { margin-top: 18px; }
+
+/* ---------- Typing in a sheet ---------- */
+.native .modal-backdrop[open][data-typing] { padding-bottom: var(--keyboard); }
+.native .modal-backdrop[data-typing] .modal { --dialog-bottom: 12px; scroll-padding: 76px 0 84px; }
+.sheet-done { display: none; grid-column: 3; grid-row: 1; justify-self: end; min-width: 44px; min-height: 44px; margin-right: -6px; padding: 0 6px; border: 0; background: none; font: inherit; font-weight: 650; white-space: nowrap; color: var(--brand-ink); }
+[data-typing] .modal:has(textarea:focus) .sheet-done { display: block; }
+@media (max-height: 700px) { .native [data-typing] .modal > .modal-actions { position: static; } }
+@media (min-width: 700px) { .native .modal-backdrop[open][data-typing] { padding-bottom: calc(var(--keyboard) + 12px); } }
+
+/* ---------- Tell everyone ---------- */
+[data-typing] .tell > :is(.ios-seg, .ios-rows, .ios-footnote) { display: none; }
+.native [data-typing] .tell-text { min-height: 5lh; max-height: calc(100dvh - var(--keyboard) - var(--safe-top) - 186px); }
+.native .tell .ios-seg { margin: 4px 0 12px; }
+.native .tell-text {
+  display: block; width: 100%; padding: 14px 16px; border: 0; border-radius: 22px; background: var(--surface-2); color: var(--text);
+  font: inherit; font-size: max(1rem, 16px); line-height: 1.5; resize: none; field-sizing: content; min-height: 9lh; max-height: 42dvh;
+}
+.tell-send { display: grid; grid-template-columns: 1fr 1.6fr; gap: 10px; margin: 14px 0 18px; }
+.native .tell-send .btn { min-height: 52px; border-radius: 999px; }
+.native .tell-send .btn:not(.btn-primary) { border: 0; background: var(--surface-3); color: var(--ink); }
+.tell .ios-footnote { margin: 10px 16px 0; }
+
+/* ---------- Time zone ---------- */
+.zone-open {
+  display: flex; align-items: center; gap: 6px; width: 100%; min-height: 48px; padding: 6px 12px 6px 16px; border: 0; border-radius: 16px; background: var(--surface-2);
+  font: inherit; font-size: 1rem; font-weight: 600; color: var(--brand-ink); text-align: start;
+}
+.zone-open > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.zone-open[data-empty] { font-weight: 500; }
+.zone-open svg { flex: none; color: var(--text-faint); opacity: .65; }
+.zone-row .zone-open { flex: 1; width: auto; min-width: 0; min-height: 54px; padding: 6px 0; border-radius: 0; background: none; text-align: end; }
+.zone-row .field-label { cursor: default; }
+[data-type="large"] .zone-row .zone-open { flex-basis: 100%; min-height: 44px; text-align: start; }
+
+.native .zone-sheet { height: 100%; }
+.zone-search { position: sticky; top: 68px; z-index: 44; display: block; margin: 0 calc(-1 * var(--dialog-pad)); padding: 2px var(--dialog-pad) 12px; background: var(--surface); }
+.zone-search svg { position: absolute; top: 15px; left: calc(var(--dialog-pad) + 14px); color: var(--text-dim); pointer-events: none; }
+.zone-search input { width: 100%; min-height: 46px; padding: 0 14px 0 42px; border: 0; border-radius: 23px; background: var(--surface-3); font-size: max(1rem, 16px); box-shadow: none; appearance: none; }
+.zone-search input::placeholder { color: var(--text-dim); }
+.zone-sheet .ios-section { margin-top: 20px; }
+.zone-search + .ios-section { margin-top: 6px; }
+.zone-line { gap: 8px; }
+.zone-line .ios-line-value { font-variant-numeric: tabular-nums; }
+.zone-tick { flex: none; width: 20px; height: 20px; color: var(--brand-ink); }
+[data-type="large"] .zone-line .zone-tick { position: absolute; top: 50%; right: 12px; margin-top: -10px; }
+.zone-none { margin: 32px 0; text-align: center; color: var(--text-dim); }
+.zone-search input::-webkit-search-cancel-button { appearance: none; width: 20px; height: 20px; border-radius: 50%; background: var(--text-faint) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' stroke='white' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='m7 7 6 6m0-6-6 6'/%3E%3C/svg%3E"); }
+
+/* ---------- Forms: each field is one filled cell, its name on the left ---------- */
+.native :is(.edit-modal, .draft-modal, .who-form, .details-form, .tpl-app) { --cell: var(--surface-2); }
+.native .tpl-app { --cell: var(--surface); }
+.native :is(.edit-modal, .details-form) .row { display: grid; gap: 10px; margin: 0; }
+.native :is(.edit-modal, .draft-modal, .who-form, .details-form, .tpl-app) :is(.field, .inline-field) {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; width: 100%; max-width: none; min-height: 54px; margin: 0 0 10px; padding: 4px 16px; border-radius: 18px; background: var(--cell);
+}
+.native :is(.edit-modal, .details-form) .row > .field { margin: 0; }
+.native .edit-modal > .row { margin-bottom: 10px; }
+.native :is(.edit-modal, .draft-modal, .who-form, .details-form, .tpl-app) :is(.field > .field-label, .inline-field > span, .field > .field-label-row .field-label) { flex: none; max-width: 60%; margin: 0; font-size: 1rem; font-weight: 500; color: var(--text); white-space: normal; }
+.native :is(.edit-modal, .draft-modal, .who-form, .details-form, .tpl-app) :is(.field, .inline-field) > :is(input, select) {
+  flex: 1; width: auto; min-width: 0; min-height: 44px; height: auto; padding-block: 0; padding-left: 0; border: 0; background-color: transparent; box-shadow: none; font-size: max(1rem, 16px); color: var(--text); text-align: end;
+}
+.native :is(.edit-modal, .draft-modal, .who-form, .details-form, .tpl-app) :is(.field, .inline-field) > input { padding-right: 0 !important; }
+.native :is(.edit-modal, .draft-modal, .details-form) .field > select { font-weight: 600; color: var(--brand-ink); text-align-last: end; }
+.native :is(.edit-modal, .draft-modal, .who-form, .details-form, .tpl-app) :is(.field, .inline-field):focus-within { box-shadow: inset 0 0 0 1.5px var(--brand); }
+.native :is(.edit-modal, .draft-modal, .tpl-app) .field:has(> textarea) { padding-block: 12px 10px; }
+.native :is(.edit-modal, .draft-modal, .tpl-app) .field > textarea { flex: 1 1 100%; width: 100%; padding: 4px 0; border: 0; border-radius: 0; background: none; box-shadow: none; font: inherit; font-size: max(1rem, 16px); line-height: 1.5; color: var(--text); resize: none !important; field-sizing: content; }
+.native .field > .hint, .native .who-form .inline-field > small, .native .field > .link-btn { flex: 1 1 100%; margin: 0 0 8px; font-size: .88rem; line-height: 1.4; }
+.native .field-label-row { flex: 1 1 100%; margin: 0; }
+.native :is(.edit-modal, .who-form) .tz-field .zone-open { flex: 1; width: auto; min-width: 0; min-height: 46px; padding: 4px 0; background: none; text-align: end; }
+.native .edit-modal .field > :is(.date-field, .link-field) { flex: 1; min-width: 0; }
+.native .edit-modal .field > .link-field { flex-basis: 100%; }
+.native .edit-modal .date-field-btn { justify-content: flex-end; height: 44px; padding: 0 30px 0 0; border: 0; background: none; font-size: 1rem; font-weight: 600; color: var(--brand-ink); }
+.native .edit-modal .date-field-btn.empty { padding-right: 0; font-weight: 500; color: var(--text-dim); }
+.native .edit-modal .date-field-btn { white-space: nowrap; }
+.native .edit-modal .date-field-btn svg { display: none; }
+.native .edit-modal .repeat-end-row :is(select, input) { border: 0; background-color: var(--surface); }
+.native .edit-modal .date-field-clear { right: -8px; top: 8px; }
+.native .edit-modal .date-field-clear::after { content: ""; position: absolute; inset: -8px; }
+.native .edit-modal .link-field .icon-btn { position: relative; }
+.native .edit-modal .link-field .icon-btn::after { content: ""; position: absolute; inset: -7px; }
+.native .edit-modal .link-field .link-input { min-height: 44px; padding: 0; border: 0; background: none; box-shadow: none; }
+.native .edit-modal .link-field input { border: 0; background: none; box-shadow: none; font-size: max(1rem, 16px); }
+.native .edit-modal > .hint { margin: 0 16px 14px; }
+.native .edit-modal > .divider { display: none; }
+.native .edit-modal > .field-label { margin: 22px 16px 8px; font-size: .92rem; font-weight: 600; }
+.native .edit-modal .edit-hours { grid-template-columns: 1fr 1fr; margin-top: 14px; }
+.native .edit-modal .edit-hours .field { margin: 0; }
+.native .edit-modal .week-extra { margin-top: 10px; }
+[data-type="large"] .native .edit-modal .edit-hours, [data-type="large"].native .edit-modal .edit-hours { grid-template-columns: 1fr; }
+.native .who-form { gap: 0; }
+
+/* ---------- Email draft ---------- */
+.native .draft-modal { display: flex; flex-direction: column; }
+.native .draft-modal > * { flex: none; order: 3; }
+.native .draft-modal > .modal-head { order: 0; }
+.native .draft-modal > :is(.email-lang, .field) { order: 1; }
+.native .draft-modal > .divider { display: none; }
+.native .draft-modal > .field-label { margin: 18px 16px 8px; font-size: .92rem; font-weight: 600; }
+.native .draft-modal .email-lang { display: flex; align-items: center; justify-content: space-between; min-height: 54px; margin: 0 0 10px; padding: 4px 6px 4px 16px; border-radius: 18px; background: var(--cell); }
+.native .draft-modal .email-lang .field-label { margin: 0; font-size: 1rem; font-weight: 500; color: var(--text); }
+.native .draft-modal .field > .email-preview { max-height: none; min-height: 12lh; white-space: pre-wrap; }
+.native .draft-modal .field-label-row { align-items: center; }
+.native .draft-modal .field > select { flex-basis: 100%; text-align: start; text-align-last: start; }
+.native .draft-modal .field:has(> select) { padding-bottom: 8px; }
+.native .draft-modal .link-btn { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
+.native .edit-modal .field:has(> :is(.link-field, .repeat-end-row)) { padding-block: 10px; }
+.native .draft-modal .compose-links { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0; }
+.native .draft-modal .compose-links .btn { min-height: 50px; margin: 0; border: 0; border-radius: 999px; }
+.native .draft-modal .compose-links .btn-primary { grid-column: 1 / -1; order: -1; }
+.native .draft-modal :is(.draft-copy, .compose-links .btn:not(.btn-primary), .btn-block) { min-height: 50px; border: 0; border-radius: 999px; background: var(--surface-3); color: var(--ink); }
+.native .draft-modal .draft-copy { order: 4; margin-top: 10px; }
+.native .draft-modal .draft-copy ~ :is(.draft-details, .hint, .draft-details ~ *) { order: 5; }
+.native .draft-modal .draft-details { margin: 10px 16px 0; }
+.native .draft-modal > .hint { margin: 10px 16px 0; }
+
+/* ---------- Template editor ---------- */
+.ios-detail:has(.tpl-app) > :is(.ios-nav, .page-title) { display: none; }
+.native .tpl-app { padding: 0; border: 0; background: none; box-shadow: none; }
+.native .tpl-app > .hint { margin: 0 16px 14px; }
+.native .tpl-app .tpl-name-field { margin-top: 12px; }
+.bar-save { font-weight: 650; }
+.ios-nav .ios-nav-actions .bar-save:not(:disabled) { color: var(--brand-ink); }
+.bar-save:disabled { opacity: .4; }
+.native .tpl-app .tpl-lang-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0; margin: 14px 0 10px; padding: 3px; border: 0; border-radius: 999px; background: var(--surface-3); }
+.native .tpl-app .tpl-lang-tabs button { min-height: 44px; padding: 4px 10px; border: 0; border-radius: 999px; background: none; color: var(--text); font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 6px; }
+.native .tpl-app .tpl-lang-tabs button.active { background: var(--surface); box-shadow: 0 1px 4px #0000001f; }
+.native .tpl-app .tpl-grid { display: block; }
+.native .tpl-app .tpl-grid > div:first-child { display: flex; flex-direction: column; }
+.native .tpl-app .tpl-grid > div:first-child > * { order: 3; }
+.native .tpl-app .tpl-grid > div:first-child > :is(.tpl-empty-lang, .field:has(> input[type="text"])) { order: 1; }
+.native .tpl-app .tpl-insert { order: 2; margin: 4px -18px 12px; }
+.native .tpl-app .tpl-insert > .field-label { margin: 8px 34px 8px; font-size: .92rem; font-weight: 600; }
+.native .tpl-app .tpl-insert .chips { display: flex; flex-wrap: nowrap; gap: 8px; padding-inline: 18px; overflow-x: auto; scrollbar-width: none; }
+.native .tpl-app .tpl-insert .chips::-webkit-scrollbar { display: none; }
+.native .tpl-app .tpl-insert .chip { flex: none; white-space: nowrap; }
+.native .tpl-app .tpl-toggle { display: flex; align-items: center; gap: 12px; min-height: 54px; margin: 0 0 10px; padding: 8px 16px; border-radius: 18px; background: var(--cell); font-size: 1rem; }
+.native .tpl-app .tpl-preview-head { margin: 22px 16px 8px; }
+.native .tpl-app .tpl-preview-head .field-label { margin: 0; font-size: .92rem; font-weight: 600; }
+.native .tpl-app .tpl-preview { padding: 14px 16px; border: 0; border-radius: 22px; background: var(--surface); }
+.native .tpl-app .tpl-preview .email-preview { max-height: none; padding: 0; border: 0; background: none; font-size: .97rem; }
+.native .tpl-app .tpl-preview-col > .hint { margin: 8px 16px 0; }
+
+/* ---------- Another time for an invite-only poll ---------- */
+.native .private-add { display: block; padding: 0; }
+.native .private-add .ios-line { box-sizing: border-box; flex-wrap: wrap; row-gap: 0; }
+.native .private-add .ios-line-label { flex: 1 0 auto; white-space: nowrap; }
+.native .private-add input { flex: 0 0 auto; width: auto; max-width: 100%; margin-left: auto; padding: 0; color: var(--brand-ink); font-weight: 600; text-align: end; }
+
+.private-day .time-grid:has(> button > svg) { grid-template-columns: repeat(auto-fill, minmax(min(6.6rem, 100%), 1fr)); }
+[data-type="large"] .private-day .time-grid:has(> button > svg) { grid-template-columns: repeat(auto-fill, minmax(min(5.4rem, 100%), 1fr)); }
+.private-day .time-grid button:has(> svg) { flex-wrap: nowrap; padding-inline: 6px; white-space: nowrap; }
+
+/* ---------- A page with nothing to show ---------- */
+.ios-app .state-card { display: grid; justify-items: center; gap: 8px; margin-top: 18dvh; padding: 0 24px; border: 0; background: none; box-shadow: none; text-align: center; }
+.ios-app .state-card :is(h2, p) { margin: 0; }
+.ios-app .state-card h2 { font-size: 1.35rem; }
+.ios-app .state-card .btn { min-height: 50px; margin-top: 14px; padding-inline: 28px; border-radius: 999px; }
+
+/* ---------- Help pages ---------- */
+.ios-app .faq { margin: 18px 0; border: 0; border-radius: var(--group); background: var(--surface); overflow: hidden; }
+.ios-app .faq-item { position: relative; margin: 0; padding: 0 16px; border: 0; border-radius: 0; background: none; }
+.ios-app .faq-item + .faq-item::before { content: ""; position: absolute; inset: 0 16px auto; height: .5px; background: var(--border); }
+.ios-app .faq-item summary { min-height: 54px; padding-block: 14px; font-size: 1rem; font-weight: 500; line-height: 1.4; }
+.ios-app .faq-item[open] summary { font-weight: 600; }
+.ios-app .faq-item p { margin: 0 0 14px; font-size: .97rem; line-height: 1.6; color: var(--text-dim); }
+.ios-app .support-rows { margin: 18px 0 0; border: 0; border-radius: var(--group); background: var(--surface); overflow: hidden; }
+.ios-app .support-row { position: relative; display: block; padding: 11px 16px; border: 0; }
+.ios-app .support-row + .support-row::before { content: ""; position: absolute; inset: 0 16px auto; height: .5px; background: var(--border); }
+.ios-app .support-row > span { display: block; font-weight: 500; color: var(--text); }
+.ios-app .support-row > a { display: flex; align-items: center; min-height: 32px; font-size: .97rem; }
+.ios-page:is([data-screen="support"], [data-screen="about"]) .prose h2 { margin: 26px 16px 8px; font-size: .92rem; font-weight: 600; color: var(--text-dim); }
+.ios-page[data-screen="support"] .prose ul { margin: 0; padding: 12px 16px 12px 34px; border-radius: var(--group); background: var(--surface); }
+.ios-page:is([data-screen="support"], [data-screen="about"]) .prose > p { margin-top: 14px; }
+.ios-page[data-screen="about"] .prose section p { margin: 0; padding: 14px 16px; border-radius: var(--group); background: var(--surface); line-height: 1.6; }
+.ios-page:is([data-screen="support"], [data-screen="about"], [data-screen="faq"]) .prose > p:not(:has(.btn)) { margin-inline: 16px; }

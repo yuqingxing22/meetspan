@@ -61,11 +61,14 @@ export async function listPollsByOrganizer(uid: string) {
 export function subscribePoll(
   pollId: string,
   cb: (meta: PollMeta | null) => void,
-  onError?: () => void
+  onError?: () => void,
+  onOffline?: () => void
 ): () => void {
   return onSnapshot(pollRef(pollId), { includeMetadataChanges: true }, (snap) => {
     // A local, unacknowledged write must not appear as a confirmed meeting.
     if (snap.metadata.hasPendingWrites) return;
+    // Without a connection a poll that was never read looks like one that is gone.
+    if (!snap.exists() && snap.metadata.fromCache) return onOffline?.();
     cb(snap.exists() ? (snap.data() as PollMeta) : null);
   }, onError);
 }
@@ -86,10 +89,12 @@ export async function getParticipants(pollId: string): Promise<Participant[]> {
 export function subscribeParticipants(
   pollId: string,
   cb: (list: Participant[]) => void,
-  onError?: () => void
+  onError?: () => void,
+  onOffline?: () => void
 ): () => void {
   return onSnapshot(participantsRef(pollId), { includeMetadataChanges: true }, (snap) => {
     if (snap.metadata.hasPendingWrites) return;
+    if (snap.metadata.fromCache && !snap.docs.length) return onOffline?.();
     cb(readParticipants(snap.docs));
   }, onError);
 }

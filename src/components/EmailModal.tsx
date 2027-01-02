@@ -10,7 +10,7 @@ import type { Session } from "../lib/overlap";
 import type { MeetingType, Participant, PollMeta } from "../lib/types";
 import { getLang, t as tr, type Lang } from "../lib/i18n";
 import { usePrefs } from "../lib/prefs";
-import { canAddToCalendar } from "../lib/native";
+import { canAddToCalendar, isNative } from "../lib/native";
 import { isMeetConfigured } from "../lib/gcal";
 import GoogleMeetBox from "./GoogleMeetBox";
 import { addSessionsToCalendar } from "../lib/nativeCalendar";
@@ -239,7 +239,7 @@ export default function EmailModal({
 
         <button
           type="button"
-          className="btn btn-primary btn-block"
+          className={`btn btn-block draft-copy${isNative ? "" : " btn-primary"}`}
           onClick={async () => {
             const ok = await copyText(`${email.subject}\n\n${email.body}`);
             show(ok ? tr("Subject and message copied") : tr("Couldn’t copy. Select the text and copy it manually."));
@@ -267,7 +267,7 @@ export default function EmailModal({
             Outlook
           </a>
           <a
-            className="btn"
+            className={isNative ? "btn btn-primary" : "btn"}
             href={mailtoLink(email, to)}
             onClick={() =>
               show(

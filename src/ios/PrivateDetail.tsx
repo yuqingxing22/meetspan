@@ -3,16 +3,16 @@ import { DateTime } from "luxon";
 import { Avatar } from "../components/Avatar";
 import Dialog from "../components/Dialog";
 import Icon from "../components/Icon";
-import { localTime, replyLabel } from "../components/Inbox";
+import { replyLabel } from "../components/Inbox";
 import Menu from "../components/Menu";
 import type { Question } from "../lib/ask";
 import { t, uses24h } from "../lib/i18n";
 import { meetingService } from "../lib/meetingLink";
 import { tick } from "../lib/native";
-import { tzInfo } from "../lib/slots";
+import { localRange, tzInfo } from "../lib/slots";
 import { say } from "../lib/social";
 import type { Command, PrivateMeeting, Reply } from "../lib/socialTypes";
-import { BottomBar, NavBar, RowButton } from "./kit";
+import { BottomBar, moment, NavBar, OfflineNote, RowButton } from "./kit";
 
 /** What the private poll page hands over: its state and actions. */
 export interface PrivateView {
@@ -42,6 +42,8 @@ export interface PrivateView {
   share?: () => void;
   addToCalendar: () => void;
   busy: boolean;
+  /** Set while this is the copy on the phone and the live poll can't be reached. */
+  retry?: () => void;
   toast: ReactNode;
 }
 
@@ -50,12 +52,25 @@ const clock = (ms: number, zone: string) => {
   return when.toFormat(uses24h() ? "H:mm" : "h:mm a") + (when.getPossibleOffsets().length > 1 ? " " + when.toFormat("ZZ") : "");
 };
 
+const field = "yyyy-LL-dd'T'HH:mm";
+/** What the field for another time starts from: after the last one offered, and never in the past. */
+const later = (ms: number | undefined, zone: string, by: { days?: number; minutes?: number }) => {
+  const soon = DateTime.now().setZone(zone).plus({ days: 1 }).startOf("hour");
+  const next = ms ? DateTime.fromMillis(ms, { zone }).plus(by) : soon;
+  return (next > DateTime.now() ? next : soon).toFormat(field);
+};
+/** The system's wheel offers every minute; meetings start on a quarter hour. */
+const quarter = (local: string) => {
+  const at = DateTime.fromISO(local);
+  return at.isValid ? at.set({ minute: Math.floor(at.minute / 15) * 15 }).toFormat(field) : "";
+};
+
 /** An invite-only poll in the app, for the person who sent it and for guests. */
 export default function PrivateDetail({ view: v }: { view: PrivateView }) {
   const { m } = v;
   const [person, setPerson] = useState<string>();
   const [other, setOther] = useState(false);
-  const [extra, setExtra] = useState("");
+  const [extra, setExtra] = useState(() => later(m.options[m.options.length - 1], v.zone, { days: 1 }));
   const guest = m.members.find((p) => p.id === person);
   const choosing = !v.host && !v.closed;
   const id = m.id, revision = m.revision;
@@ -66,10 +81,13 @@ export default function PrivateDetail({ view: v }: { view: PrivateView }) {
       <NavBar title={say("调整时段", "Change times")} onBack={() => v.setEditing(false)} pinned />
       <p className="page-sub">{say("点一下移除时段。重新征集会清除上一轮选择和截止日期。", "Tap a time to remove it. Reopening clears earlier answers and the deadline.")}</p>
       <div className="ios-rows private-add">
-        <input aria-label={say("增加时段", "Add a time")} type="datetime-local" step={900} value={extra} onChange={(e) => setExtra(e.target.value)} />
-        <button type="button" className="btn" disabled={!extra} onClick={() => v.addTime(extra) && setExtra("")}>
-          <Icon name="plus" size={18} /> {say("增加", "Add")}
-        </button>
+        <label className="ios-line">
+          <span className="ios-line-label">{say("开始时间", "Starts")}</span>
+          <input type="datetime-local" step={900} value={extra} onChange={(e) => setExtra(quarter(e.target.value))} />
+        </label>
+        <RowButton icon="plus" label={say("增加这个时间", "Add this time")} chevron={false} onClick={() => {
+          if (extra && v.addTime(extra)) setExtra(later(DateTime.fromISO(extra, { zone: v.zone }).toMillis(), v.zone, { minutes: Math.max(15, m.minutes) }));
+        }} />
       </div>
       <Times v={v} remove />
       <BottomBar>
@@ -119,22 +137,23 @@ export default function PrivateDetail({ view: v }: { view: PrivateView }) {
             <span className="dot" />
             {v.cancelled ? say("已取消", "Cancelled") : v.confirmed ? t("Time set") : v.closed ? say("已截止", "Closed") : say("收集中", "Collecting")}
           </span>
-          {m.deadline > 0 && m.state === "open" && <span className="deadline">{localTime(m.deadline)}{say(" 截止", " deadline")}</span>}
+          {m.deadline > 0 && m.state === "open" && <span className="deadline">{moment(m.deadline)}{say(" 截止", " deadline")}</span>}
           {!v.host && m.status !== "waiting" && <span>{replyLabel(m.status)}</span>}
         </p>
       </header>
+      {v.retry && <OfflineNote retry={v.retry} />}
 
       {v.confirmed && (
         <section className="poll-set">
           <small>{say("已定时间", "Confirmed")}</small>
-          <strong>{localTime(m.start, v.zone)} – {clock(m.start + m.minutes * 60000, v.zone)}</strong>
+          <strong>{localRange(m.start, m.start + m.minutes * 60000, v.zone)}</strong>
           {m.status !== "declined" && <>
             {m.link && (
               <a className="btn" target="_blank" rel="noopener noreferrer" href={m.link}>
                 <Icon name="video" size={18} /> {t("Join on {service}", { service: t(meetingService(m.link)) })}
               </a>
             )}
-            <button type="button" className="btn" onClick={v.addToCalendar}><Icon name="calendar" size={18} /> {say("加入日历", "Add to calendar")}</button>
+            <button type="button" className="btn" onClick={v.addToCalendar}><Icon name="calendar" size={18} /> {say("添加到日历", "Add to calendar")}</button>
           </>}
         </section>
       )}
@@ -151,7 +170,7 @@ export default function PrivateDetail({ view: v }: { view: PrivateView }) {
             {m.members.map((p) => (
               <button type="button" className="ios-line" key={p.id} disabled={v.ended} onClick={() => { tick(); setPerson(p.id); }}>
                 <Avatar person={p} />
-                <span className="ios-line-label">{p.name}{p.zone && <small>{tzInfo(p.zone).city} · {localTime(m.start || m.first, p.zone)}</small>}</span>
+                <span className="ios-line-label">{p.name}{p.zone && <small>{tzInfo(p.zone).city} · {moment(m.start || m.first, p.zone)}</small>}</span>
                 <span className="ios-line-value">{replyLabel(p.status)}</span>
                 {!v.ended && <Icon name="chevronRight" size={16} className="ios-line-chevron" />}
               </button>

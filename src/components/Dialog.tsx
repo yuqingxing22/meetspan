@@ -52,6 +52,9 @@ export default function Dialog({ title, onClose, busy, alert, className = "", ch
           <button type="button" className="btn btn-ghost btn-sm icon-only" aria-label={t("Close")} disabled={busy} onClick={onClose}>
             <Icon name="x" size={18} />
           </button>
+          {nativeUI.sheet && !alert && (
+            <button type="button" className="sheet-done" onClick={() => (document.activeElement as HTMLElement | null)?.blur()}>{t("Done")}</button>
+          )}
         </div>
         {children}
       </div>
