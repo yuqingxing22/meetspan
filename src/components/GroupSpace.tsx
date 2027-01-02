@@ -11,6 +11,9 @@ import { Avatar, GroupAvatar } from "./Avatar";
 import { meetingService } from "../lib/meetingLink";
 import { localClock, localDay } from "./Inbox";
 import { useToast } from "../lib/useToast";
+import { ask } from "../lib/ask";
+import { isNative } from "../lib/native";
+import { nativeUI } from "../lib/nativeUI";
 
 export const groupReplyLabel = (reply: string) =>
   ({
@@ -21,11 +24,16 @@ export const groupReplyLabel = (reply: string) =>
     link: say("会议链接", "Meeting link"),
     poll: say("发起了排期", "Started a poll"),
   }[reply] || "");
-export default function GroupSpace() {
+export default function GroupSpace({ adding, setAdding }: { adding: boolean; setAdding: (v: boolean) => void }) {
   const { data, uid, run } = useSocial();
   const [params, setParams] = useSearchParams();
   const id = params.get("group");
   const [creating, setCreating] = useState(false);
+  useEffect(() => {
+    if (!adding) return;
+    setCreating(true);
+    setAdding(false);
+  }, [adding, setAdding]);
   const [name, setName] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
   const key = useRef(crypto.randomUUID());
@@ -54,13 +62,13 @@ export default function GroupSpace() {
   const joined = data?.groups?.filter((g) => g.status === "active") ?? [];
   return (
     <div className="ms-stack">
-      <div className="ms-between">
+      {!isNative && <div className="ms-between">
         <h2>{say("我的小组", "My groups")}</h2>
         <button className="btn btn-primary" onClick={() => setCreating(true)}>
           <Icon name="plus" />
           {say("建立小组", "New group")}
         </button>
-      </div>
+      </div>}
       {id && !group && (
         <p role="status">
           {say(
@@ -79,6 +87,7 @@ export default function GroupSpace() {
               "Create a group to plan your next meeting together."
             )}
           </p>
+          {isNative && <button className="btn btn-primary" onClick={() => setCreating(true)}>{say("建立小组", "New group")}</button>}
         </section>
       )}
       {invited.map((g) => (
@@ -195,7 +204,7 @@ export default function GroupSpace() {
     </div>
   );
 }
-export function GroupRoom({ id }: { id: string }) {
+export function GroupRoom({ id, name }: { id: string; name: string }) {
   const { run, uid, data, refresh } = useSocial();
   const [group, setGroup] = useState<GroupDetail>();
   const [error, setError] = useState("");
@@ -338,52 +347,23 @@ export function GroupRoom({ id }: { id: string }) {
   const addable = (data?.contacts ?? []).filter(
     (p) => ![...(group?.members ?? []), ...(group?.invitations ?? [])].some((m) => m.id === p.id)
   );
-  return (
-    <div className="ms-stack">
-      {!sheet && problem}
-      {!group && !error && <p role="status">{say("正在加载…", "Loading…")}</p>}
-      {group && (
-        <>
-          <div className="ms-between group-head">
-            <button className="group-members" onClick={() => setSettings(true)}>
-              <span className="ms-avatars">
-                {group.members.slice(0, 4).map((p) => (
-                  <Avatar key={p.id} person={p} />
-                ))}
-              </span>
-              <span>
-                {group.members.length}
-                {group.members.length === 1 ? say(" 位成员", " member") : say(" 位成员", " members")}
-                <small>
-                  {say("查看与设置", "Settings")}
-                  {group.muted ? say(" · 已静音", " · Muted") : ""}
-                </small>
-              </span>
-              <Icon name="chevronRight" />
-            </button>
-            <Link className="btn btn-primary" to={"/new?group=" + id}>
-              <Icon name="plus" />
-              {say("一起约时间", "Plan together")}
-            </Link>
-          </div>
-          {!group.messages.length ? (
-            <section className="card ms-quiet">
-              <span className="ms-symbol"><Icon name="calendar" size={26} /></span>
-              <p>{say("还没有排期", "No polls yet")}</p>
-              <small>
-                {say("发起一场排期，在这里一起确认时间。", "Start a poll to agree on a time here.")}
-              </small>
-            </section>
-          ) : (
-            <section
-              ref={thread}
-              className="card ms-stack group-thread"
-              onScroll={() => {
-                const el = thread.current;
-                if (el) followLatest.current = el.scrollHeight - el.scrollTop - el.clientHeight < 64;
-              }}
-              aria-label={say("排期交流", "Group conversation")}
-            >
+  const replies = ["ack", "works", "reschedule", "more", "link"] as const;
+  // A changed reply is a new one, not a retry of the last.
+  function choose(change: () => void) {
+    change();
+    key.current = crypto.randomUUID();
+  }
+  const send = () =>
+    void act({
+      op: "groupSend",
+      id,
+      key: key.current,
+      meeting: target,
+      reply,
+      link: reply === "link" ? link.trim() : "",
+    });
+  const conversation = group && (
+    <>
               {hasEarlier && group.messages.length >= 100 && (
                 <button className="btn" disabled={busy} onClick={() => void older()}>
                   {say("查看更早交流", "Earlier messages")}
@@ -439,79 +419,10 @@ export function GroupRoom({ id }: { id: string }) {
                   </Fragment>
                 );
               })}
-            </section>
-          )}
-          {!!choices.length && (
-            <fieldset disabled={busy} className="ms-stack ms-body group-compose">
-              {choices.length > 1 ? (
-                <label className="ms-field">
-                  {say("回复哪场排期", "Reply about")}
-                  <select
-                    value={target}
-                    onChange={(e) => {
-                      setMeeting(e.target.value);
-                      key.current = crypto.randomUUID();
-                    }}
-                  >
-                    {choices.map(([value, title]) => (
-                      <option key={value} value={value}>
-                        {title}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              ) : (
-                <p className="ms-hint">{say("回复：", "Reply about: ") + choices[0][1]}</p>
-              )}
-              <div className="group-replies" role="group" aria-label={say("选择回复", "Choose a reply")}>
-                {(["ack", "works", "reschedule", "more", "link"] as const).map((r) => (
-                  <button
-                    className="btn btn-sm"
-                    aria-pressed={reply === r}
-                    key={r}
-                    onClick={() => {
-                      setReply(r);
-                      key.current = crypto.randomUUID();
-                    }}
-                  >
-                    {groupReplyLabel(r)}
-                  </button>
-                ))}
-              </div>
-              {reply === "link" && (
-                <label className="ms-field">
-                  {say("会议链接", "Meeting link")}
-                  <input
-                    type="url"
-                    value={link}
-                    onChange={(e) => {
-                      setLink(e.target.value);
-                      key.current = crypto.randomUUID();
-                    }}
-                    placeholder="https://meet.google.com/…"
-                  />
-                </label>
-              )}
-              <button
-                className="btn btn-primary"
-                disabled={!target || (reply === "link" && !link.trim())}
-                onClick={() =>
-                  void act({
-                    op: "groupSend",
-                    id,
-                    key: key.current,
-                    meeting: target,
-                    reply,
-                    link: reply === "link" ? link.trim() : "",
-                  })
-                }
-              >
-                {say("发送", "Send")}
-              </button>
-            </fieldset>
-          )}
-        </>
-      )}
+    </>
+  );
+  const dialogs = (
+    <>
       {settings && group && !member && (
         <Dialog
           title={say("成员与设置", "Members & settings")}
@@ -591,14 +502,17 @@ export function GroupRoom({ id }: { id: string }) {
             <div className="ms-menu">
               <button
                 data-danger
-                onClick={() => {
-                  if (
-                    confirm(
-                      owner
-                        ? say("解散小组并删除群内交流？", "Dissolve the group and delete its conversation?")
-                        : say("退出小组？", "Leave this group?")
-                    )
-                  )
+                onClick={async () => {
+                  if (await ask(owner ? {
+                    title: say("解散小组？", "Dissolve this group?"),
+                    body: say("小组和群内交流会一起删除，无法恢复。", "The group and its conversation will be deleted. This can’t be undone."),
+                    yes: say("解散", "Dissolve"),
+                    danger: true,
+                  } : {
+                    title: say("退出小组？", "Leave this group?"),
+                    yes: say("退出", "Leave"),
+                    danger: true,
+                  }))
                     void act({ op: owner ? "groupDelete" : "groupLeave", id });
                 }}
               >
@@ -625,8 +539,8 @@ export function GroupRoom({ id }: { id: string }) {
             <div className="ms-menu">
               {owner && (
                 <button
-                  onClick={() => {
-                    if (confirm(say("移除这位成员？", "Remove this member?"))) {
+                  onClick={async () => {
+                    if (await ask({ title: say("移除这位成员？", "Remove this member?"), yes: say("移除", "Remove"), danger: true })) {
                       void act({ op: "groupRemove", id, person: member.id });
                       setMember(undefined);
                     }
@@ -637,8 +551,8 @@ export function GroupRoom({ id }: { id: string }) {
                 </button>
               )}
               <button
-                onClick={() => {
-                  if (confirm(say("将此账号提交人工审核？", "Report this account for review?")))
+                onClick={async () => {
+                  if (await ask({ title: say("举报这个账号？", "Report this account?"), body: say("我们会人工审核。", "We’ll review it."), yes: say("举报", "Report") }))
                     void act({ op: "report", peer: member.id });
                 }}
               >
@@ -647,15 +561,16 @@ export function GroupRoom({ id }: { id: string }) {
               </button>
               <button
                 data-danger
-                onClick={() => {
-                  if (
-                    confirm(
-                      say(
-                        "屏蔽后将移除好友和双方互发的邀请，并退出共同小组。你创建的小组会移除对方。",
-                        "Block this person, revoke mutual invitations and leave shared groups? They will be removed from groups you own."
-                      )
-                    )
-                  )
+                onClick={async () => {
+                  if (await ask({
+              title: say("屏蔽这个人？", "Block this person?"),
+              body: say(
+                "屏蔽后将移除好友和双方互发的邀请，并退出共同小组。你创建的小组会移除对方。",
+                "This removes the friendship and invitations between you, and you leave shared groups. They will be removed from groups you own.",
+              ),
+              yes: say("屏蔽", "Block"),
+              danger: true,
+            }))
                     void act({ op: "block", peer: member.id });
                 }}
               >
@@ -666,6 +581,119 @@ export function GroupRoom({ id }: { id: string }) {
           </fieldset>
         </Dialog>
       )}
+    </>
+  );
+  if (nativeUI.Room) return (
+    <nativeUI.Room view={{
+      id, name: group?.name ?? name, group, messages: conversation, problem: !sheet && problem, loading: !group && !error,
+      polls: choices, target, setTarget: (v) => choose(() => setMeeting(v)),
+      replies: replies.map((r) => ({ id: r, label: groupReplyLabel(r) })), reply, setReply: (r) => choose(() => setReply(r)),
+      link, setLink: (v) => choose(() => setLink(v)), send, busy, openSettings: () => setSettings(true), followLatest, dialogs,
+    }} />
+  );
+  return (
+    <div className="ms-stack">
+      {!sheet && problem}
+      {!group && !error && <p role="status">{say("正在加载…", "Loading…")}</p>}
+      {group && (
+        <>
+          <div className="ms-between group-head">
+            <button className="group-members" onClick={() => setSettings(true)}>
+              <span className="ms-avatars">
+                {group.members.slice(0, 4).map((p) => (
+                  <Avatar key={p.id} person={p} />
+                ))}
+              </span>
+              <span>
+                {group.members.length}
+                {group.members.length === 1 ? say(" 位成员", " member") : say(" 位成员", " members")}
+                <small>
+                  {say("查看与设置", "Settings")}
+                  {group.muted ? say(" · 已静音", " · Muted") : ""}
+                </small>
+              </span>
+              <Icon name="chevronRight" />
+            </button>
+            <Link className="btn btn-primary" to={"/new?group=" + id}>
+              <Icon name="plus" />
+              {say("一起约时间", "Plan together")}
+            </Link>
+          </div>
+          {!group.messages.length ? (
+            <section className="card ms-quiet">
+              <span className="ms-symbol"><Icon name="calendar" size={26} /></span>
+              <p>{say("还没有排期", "No polls yet")}</p>
+              <small>
+                {say("发起一场排期，在这里一起确认时间。", "Start a poll to agree on a time here.")}
+              </small>
+            </section>
+          ) : (
+            <section
+              ref={thread}
+              className="card ms-stack group-thread"
+              onScroll={() => {
+                const el = thread.current;
+                if (el) followLatest.current = el.scrollHeight - el.scrollTop - el.clientHeight < 64;
+              }}
+              aria-label={say("排期交流", "Group conversation")}
+            >
+              {conversation}
+            </section>
+          )}
+          {!!choices.length && (
+            <fieldset disabled={busy} className="ms-stack ms-body group-compose">
+              {choices.length > 1 ? (
+                <label className="ms-field">
+                  {say("回复哪场排期", "Reply about")}
+                  <select
+                    value={target}
+                    onChange={(e) => choose(() => setMeeting(e.target.value))}
+                  >
+                    {choices.map(([value, title]) => (
+                      <option key={value} value={value}>
+                        {title}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : (
+                <p className="ms-hint">{say("回复：", "Reply about: ") + choices[0][1]}</p>
+              )}
+              <div className="group-replies" role="group" aria-label={say("选择回复", "Choose a reply")}>
+                {replies.map((r) => (
+                  <button
+                    className="btn btn-sm"
+                    aria-pressed={reply === r}
+                    key={r}
+                    onClick={() => choose(() => setReply(r))}
+                  >
+                    {groupReplyLabel(r)}
+                  </button>
+                ))}
+              </div>
+              {reply === "link" && (
+                <label className="ms-field">
+                  {say("会议链接", "Meeting link")}
+                  <input
+                    type="url"
+                    value={link}
+                    onChange={(e) => choose(() => setLink(e.target.value))}
+                    placeholder="https://meet.google.com/…"
+                  />
+                </label>
+              )}
+              <button
+                className="btn btn-primary"
+                disabled={!target || (reply === "link" && !link.trim())}
+                onClick={send}
+              >
+                {say("发送", "Send")}
+              </button>
+            </fieldset>
+          )}
+        </>
+      )}
+      {dialogs}
     </div>
   );
 }

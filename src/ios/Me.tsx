@@ -9,9 +9,11 @@ import { avatarColor, initial } from "../lib/avatar";
 import { usePrefs } from "../lib/prefs";
 import { say, useSocial } from "../lib/social";
 import { useUser } from "../lib/useUser";
-import { AllPolls, Preferences, type PreferencePanel } from "../pages/Settings";
+import { Preferences, type PreferencePanel } from "../pages/Settings";
 import MySchedule from "../pages/MySchedule";
 import SettingsTemplates from "../pages/SettingsTemplates";
+import { NavBar } from "./kit";
+import ManagePolls from "./ManagePolls";
 
 type Panel = PreferencePanel | "schedule" | "templates" | "polls";
 interface Row {
@@ -62,11 +64,10 @@ export default function Me() {
     header.current?.focus({ preventScroll: true });
   }, [panel]);
 
+  if (panel === "polls") return <ManagePolls title={row!.label} />;
   if (panel && panel !== "tour") return (
     <div className="ios-me ios-detail" data-panel={panel} key={panel}>
-      <Link className="ios-back" to="/settings" replace onClick={tick}>
-        <Icon name="chevronLeft" />{title}
-      </Link>
+      <NavBar title={panel === "account" ? profile : row?.label} back="/settings" stacked />
       <h1 className="page-title" ref={header} tabIndex={-1}>{panel === "account" ? profile : row?.label}</h1>
       {panel === "account" && !user && (
         auth === "error" ? <ConnectionNotice /> : <p role="status">{t("Loading…")}</p>
@@ -75,7 +76,7 @@ export default function Me() {
         <button className="btn" onClick={() => void refresh()}>{say("资料同步失败，点此重试", "Profile sync failed. Tap to retry.")}</button>
       )}
       {panel === "schedule" ? <MySchedule embedded /> : panel === "templates" ? <SettingsTemplates /> :
-        panel === "polls" ? <AllPolls /> : <Preferences panel={panel} />}
+        <Preferences panel={panel} />}
     </div>
   );
 
@@ -93,7 +94,7 @@ export default function Me() {
       </Link>
       {groups.map((group, index) => (
         <section className="ios-settings-section" key={group[0].id}>
-          <h2>{[say("显示与地区", "Display & region"), say("排期偏好", "Scheduling"), say("帮助", "Help")][index]}</h2>
+          <h2>{[say("通用", "General"), say("排期偏好", "Scheduling"), say("帮助", "Help")][index]}</h2>
           <div className="ios-group">
           {group.map(({ id, icon, label, value, color }) => (
             <Link className="ios-row" key={id} onClick={tick}

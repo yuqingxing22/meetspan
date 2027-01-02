@@ -36,6 +36,7 @@ import { getLang, t } from "../lib/i18n";
 import { pollDatesLabel } from "../lib/pollLabel";
 import { meetingService } from "../lib/meetingLink";
 import { getPrefs } from "../lib/prefs";
+import { nativeUI } from "../lib/nativeUI";
 
 type SaveState = "idle" | "saving" | "saved" | "error";
 
@@ -248,45 +249,8 @@ function Participate() {
   else if (saveState === "saving" || dirty) status = { text: t("Saving…"), tone: "busy" };
   else if (saveState === "saved") status = { text: t(none ? "Saved · No times work" : "Saved automatically"), tone: "ok" };
 
-  const floating = offscreen && (status.tone === "warn" || status.tone === "busy" || recent);
-  return (
-    <div>
-      {node}
-      {organizerToken && (
-        <div className="notice notice-info notice-row">
-          <span>{t("This is what your guests see. To add your own times, go back to your organizer page.")}</span>
-          <Link className="btn btn-sm" to={`/o/${pollId}?k=${organizerToken}`}>
-            {t("Back to my organizer page")} <Icon name="arrowRight" size={14} />
-          </Link>
-        </div>
-      )}
-      <div className="page-head">
-        <div className="invited-by">
-          {meta.organizerName ? (
-            <span className="avatar avatar-sm" aria-hidden="true" style={{ background: avatarColor(meta.organizerUid) }}>
-              {initial(meta.organizerName)}
-            </span>
-          ) : <Icon name="calendar" size={18} />}
-          <span>{meta.organizerName ? t("{name} invited you", { name: meta.organizerName }) : t("Meeting invitation")}</span>
-        </div>
-        <h1 className="page-title">{meta.title || t("When are you free?")}</h1>
-        <p className="page-sub">
-          {datesLabel}
-          {datesLabel ? " · " : ""}
-          {t(respondedCount === 1 ? "1 person has responded" : "{n} people have responded", { n: respondedCount })}
-          {!closed && meta.deadline && (
-            <>
-              {" · "}
-              <span className={deadlinePassed ? "deadline passed" : "deadline"}>
-                {t(deadlinePassed ? "Deadline was {date}" : "Please respond by {date}", {
-                  date: DateTime.fromISO(meta.deadline).toFormat("cccc, LLL d"),
-                })}
-              </span>
-            </>
-          )}
-        </p>
-      </div>
-
+  const outcome = (
+    <>
       {invitationError(meta, displaySessions) ? (
         <div role="alert" className="notice notice-warn">
           {t("The meeting dates conflict. Check with the organizer before adding this meeting to your calendar.")}
@@ -376,44 +340,261 @@ function Participate() {
           {t("This poll is closed, so your times are read-only now.")}
         </div>
       )}
+    </>
+  );
+  const nameField = (
+    <label className="inline-field">
+      <span>{t("Name")}</span>
+      <input
+        ref={nameRef}
+        type="text"
+        value={codename}
+        placeholder={t("Name or nickname")}
+        autoComplete="nickname"
+        required
+        onChange={(e) => edit(setCodename)(e.target.value)}
+      />
+    </label>
+  );
+  const zoneField = (
+    <TimezonePicker value={tz} onChange={closed ? setTz : edit(setTz)} label={t("Times shown in")} />
+  );
+  const emailField = (
+    <label className="inline-field email-field">
+      <span>{t("Email address")}</span>
+      <input
+        ref={emailRef}
+        type="email"
+        value={email}
+        placeholder={t("Optional")}
+        autoComplete="email"
+        aria-invalid={emailTouched && invalidEmail}
+        aria-describedby="email-help"
+        onBlur={() => setEmailTouched(true)}
+        onChange={(e) => { emailEdited.current = true; edit(setEmail)(e.target.value); }}
+      />
+      <small id="email-help" className={emailTouched && invalidEmail ? "error-text" : "muted"} aria-live="polite">
+        {emailTouched && invalidEmail ? t("Use name@example.com or leave blank.") : t("Only the organizer can see your email.")}
+      </small>
+    </label>
+  );
+  const fillBox = (
+      <div className="fill-box">
+        <ScheduleFill
+          hideSetup
+          slots={meta.slots}
+          selected={selected}
+          maybe={maybe}
+          onFill={(next, nextMaybe) => {
+            setSelected(next);
+            setMaybe(nextMaybe);
+            setDirty(true);
+          }}
+        />
+        <CalendarImport
+          slots={meta.slots}
+          granularityMin={meta.granularityMin}
+          tz={meta.organizerTz}
+          weekly={meta.dateMode === "weekly"}
+          selected={selected}
+          maybe={maybe}
+          onFill={(next, nextMaybe) => {
+            setSelected(next);
+            setMaybe(nextMaybe);
+            setDirty(true);
+          }}
+        />
+      </div>
+  );
+  const noTimes = (
+      <label className="no-times">
+        <input type="checkbox" checked={none} onChange={(e) => {
+          edit(setNone)(e.target.checked);
+          if (e.target.checked && !codename.trim()) nameRef.current?.focus();
+        }} />
+        <span>{t("None of these times work for me")}</span>
+      </label>
+  );
+  const board = (mode?: "mine" | "group") => (
+    <AvailabilityBoard
+      slots={meta.slots}
+      granularityMin={meta.granularityMin}
+      tz={tz}
+      weekdayOnly={meta.dateMode === "weekly"}
+      selected={selected}
+      maybe={maybe}
+      onChange={(next, nextMaybe) => {
+        if (closed) return;
+        setSelected(next);
+        if (nextMaybe) setMaybe(nextMaybe);
+        setDirty(true);
+      }}
+      editable={mode ? mode === "mine" && !closed : !closed}
+      paintOnly={mode === "mine"}
+      participants={participants}
+      myId={pid}
+      nameOf={nameOf}
+      focusMs={focusMs}
+      onFocusSlot={setFocusMs}
+    />
+  );
+  const cards = (
+    <>
+      {focusMs !== null && (
+        <div className="card side-card">
+          <div className="eyebrow">{t("Who’s available")}</div>
+          <div className="side-title">{formatSlot(focusMs, tz, meta.dateMode === "weekly")}</div>
+          <div className="side-sub">
+            {t("{n} of {total} free", { n: everyone.filter((p) => p.slots.has(focusMs)).length, total: everyone.length })}
+          </div>
+          <DayBand
+            startMs={focusMs}
+            people={everyone.map((p) => ({
+              id: p.id,
+              name: p.name,
+              tz: p.tz,
+              away: !p.slots.has(focusMs) && !p.maybe.has(focusMs),
+              color: p.isMe ? "var(--inverse)" : undefined,
+            }))}
+          />
+          <ul className="people">
+            {everyone.map((p) => {
+              const free = p.slots.has(focusMs);
+              const ifNeeded = !free && p.maybe.has(focusMs);
+              const local = DateTime.fromMillis(focusMs, { zone: p.tz });
+              const sameZone = p.tz === tz;
+              const comfort = windowComfort(focusMs, focusMs + meta.granularityMin * 60_000, p.tz);
+              return (
+                <li key={p.id}>
+                  <span className="avatar" style={p.isMe ? { background: "var(--inverse)", color: "var(--on-inverse)" } : { background: avatarColor(p.id) }}>
+                    {initial(p.name)}
+                  </span>
+                  <span className="people-main">
+                    <span className="people-name">{p.name}</span>
+                    <span className="people-sub">
+                      {sameZone
+                        ? t("Same time zone as you")
+                        : t("{time} in {city}", { time: local.toFormat("h:mm a ccc"), city: p.city })}
+                      {comfort !== "day" && (
+                        <span className={`comfort comfort-${comfort}`}>
+                          {comfort === "night" && <Icon name="moon" size={12} />}
+                          {comfortLabel(focusMs, p.tz, comfort)}
+                        </span>
+                      )}
+                    </span>
+                  </span>
+                  <span className={`badge ${free ? "badge-ok" : ifNeeded ? "badge-brand" : "badge-muted"}`}>
+                    {free ? t("Free") : ifNeeded ? t("If needed") : t("Busy")}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+
+      {finalSessions.length === 0 && <div className="card side-card">
+        <div className="eyebrow">{t("Best 1-hour slot so far")}</div>
+        {best ? (
+          <>
+            <div className="side-title">{formatRange(best.startMs, best.endMs, tz, meta.dateMode === "weekly")}</div>
+            <div className="bar">
+              <span style={{ width: `${(best.freeIds.length / Math.max(everyone.length, 1)) * 100}%` }} />
+            </div>
+            <div className="side-sub">
+              {t("{n} of {total} people free", { n: best.freeIds.length, total: everyone.length })}
+            </div>
+          </>
+        ) : (
+          <div className="side-sub">{t("No overlap yet. It shows up as people mark their times.")}</div>
+        )}
+      </div>}
+
+      <div className="card side-card">
+        <div className="eyebrow">{t("Responded · {n}", { n: everyone.length })}</div>
+        {everyone.length === 0 ? (
+          <div className="side-sub">{t("Nobody yet. You could be first.")}</div>
+        ) : (
+          <ul className="people">
+            {everyone.map((p) => (
+              <li key={p.id}>
+                <span className="avatar" style={p.isMe ? { background: "var(--inverse)", color: "var(--on-inverse)" } : { background: avatarColor(p.id) }}>
+                  {initial(p.name)}
+                </span>
+                <span className="people-name people-main">{p.name}</span>
+                <span className="people-sub">{p.city}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </>
+  );
+
+  if (nativeUI.Reply) return (
+    <nativeUI.Reply view={{
+      title: meta.title || t("When are you free?"), closed, host: meta.organizerName, hostId: meta.organizerUid,
+      dates: datesLabel, replies: respondedCount, deadline: meta.deadline, deadlinePassed,
+      manage: organizerToken ? `/o/${pollId}?k=${organizerToken}` : undefined,
+      outcome, decided: finalSessions.length > 0, name: codename.trim(), city: myCity, email: email.trim(),
+      nameField, zoneField, emailField, status,
+      missing: !hasAnswer ? undefined : !codename.trim() ? "name" : dirty && invalidEmail ? "email" : undefined,
+      retry: saveState === "error" && !dirty ? () => setDirty(true) : undefined,
+      saved: saveState === "saved" && !dirty, fillBox, none,
+      setNone: hasTimes ? undefined : edit(setNone),
+      mine: board("mine"), group: board("group"), cards, toast: node,
+    }} />
+  );
+
+  const floating = offscreen && (status.tone === "warn" || status.tone === "busy" || recent);
+  return (
+    <div>
+      {node}
+      {organizerToken && (
+        <div className="notice notice-info notice-row">
+          <span>{t("This is what your guests see. To add your own times, go back to your organizer page.")}</span>
+          <Link className="btn btn-sm" to={`/o/${pollId}?k=${organizerToken}`}>
+            {t("Back to my organizer page")} <Icon name="arrowRight" size={14} />
+          </Link>
+        </div>
+      )}
+      <div className="page-head">
+        <div className="invited-by">
+          {meta.organizerName ? (
+            <span className="avatar avatar-sm" aria-hidden="true" style={{ background: avatarColor(meta.organizerUid) }}>
+              {initial(meta.organizerName)}
+            </span>
+          ) : <Icon name="calendar" size={18} />}
+          <span>{meta.organizerName ? t("{name} invited you", { name: meta.organizerName }) : t("Meeting invitation")}</span>
+        </div>
+        <h1 className="page-title">{meta.title || t("When are you free?")}</h1>
+        <p className="page-sub">
+          {datesLabel}
+          {datesLabel ? " · " : ""}
+          {t(respondedCount === 1 ? "1 person has responded" : "{n} people have responded", { n: respondedCount })}
+          {!closed && meta.deadline && (
+            <>
+              {" · "}
+              <span className={deadlinePassed ? "deadline passed" : "deadline"}>
+                {t(deadlinePassed ? "Deadline was {date}" : "Please respond by {date}", {
+                  date: DateTime.fromISO(meta.deadline).toFormat("cccc, LLL d"),
+                })}
+              </span>
+            </>
+          )}
+        </p>
+      </div>
+
+      {outcome}
 
       <div className="identity-bar">
-        {!closed && (
-          <label className="inline-field">
-            <span>{t("Name")}</span>
-            <input
-              ref={nameRef}
-              type="text"
-              value={codename}
-              placeholder={t("Name or nickname")}
-              autoComplete="nickname"
-              required
-              onChange={(e) => edit(setCodename)(e.target.value)}
-            />
-          </label>
-        )}
+        {!closed && nameField}
         <div className="inline-tz">
-          <TimezonePicker value={tz} onChange={closed ? setTz : edit(setTz)} label={t("Times shown in")} />
+          {zoneField}
         </div>
         {!closed && (
           <>
-            <label className="inline-field email-field">
-              <span>{t("Email address")}</span>
-              <input
-                ref={emailRef}
-                type="email"
-                value={email}
-                placeholder={t("Optional")}
-                autoComplete="email"
-                aria-invalid={emailTouched && invalidEmail}
-                aria-describedby="email-help"
-                onBlur={() => setEmailTouched(true)}
-                onChange={(e) => { emailEdited.current = true; edit(setEmail)(e.target.value); }}
-              />
-              <small id="email-help" className={emailTouched && invalidEmail ? "error-text" : "muted"} aria-live="polite">
-                {emailTouched && invalidEmail ? t("Use name@example.com or leave blank.") : t("Only the organizer can see your email.")}
-              </small>
-            </label>
+            {emailField}
             <div ref={saveSlot} className="save-slot">
               <div className={`save-pill ${status.tone}${floating ? " floating" : ""}`} role="status">
                 <span className="dot" />
@@ -435,154 +616,13 @@ function Participate() {
 
       <div className="poll-layout">
         <section className="card poll-main">
-          {!closed && (
-            <div className="fill-box">
-              <ScheduleFill
-                hideSetup
-                slots={meta.slots}
-                selected={selected}
-                maybe={maybe}
-                onFill={(next, nextMaybe) => {
-                  setSelected(next);
-                  setMaybe(nextMaybe);
-                  setDirty(true);
-                }}
-              />
-              <CalendarImport
-                slots={meta.slots}
-                granularityMin={meta.granularityMin}
-                tz={meta.organizerTz}
-                weekly={meta.dateMode === "weekly"}
-                selected={selected}
-                maybe={maybe}
-                onFill={(next, nextMaybe) => {
-                  setSelected(next);
-                  setMaybe(nextMaybe);
-                  setDirty(true);
-                }}
-              />
-            </div>
-          )}
-          {!closed && !hasTimes && (
-            <label className="no-times">
-              <input type="checkbox" checked={none} onChange={(e) => {
-                edit(setNone)(e.target.checked);
-                if (e.target.checked && !codename.trim()) nameRef.current?.focus();
-              }} />
-              <span>{t("None of these times work for me")}</span>
-            </label>
-          )}
-          <AvailabilityBoard
-            slots={meta.slots}
-            granularityMin={meta.granularityMin}
-            tz={tz}
-            weekdayOnly={meta.dateMode === "weekly"}
-            selected={selected}
-            maybe={maybe}
-            onChange={(next, nextMaybe) => {
-              if (closed) return;
-              setSelected(next);
-              if (nextMaybe) setMaybe(nextMaybe);
-              setDirty(true);
-            }}
-            editable={!closed}
-            participants={participants}
-            myId={pid}
-            nameOf={nameOf}
-            focusMs={focusMs}
-            onFocusSlot={setFocusMs}
-          />
+          {!closed && fillBox}
+          {!closed && !hasTimes && noTimes}
+          {board()}
         </section>
 
         <aside className="poll-side">
-          {focusMs !== null && (
-            <div className="card side-card">
-              <div className="eyebrow">{t("Who’s available")}</div>
-              <div className="side-title">{formatSlot(focusMs, tz, meta.dateMode === "weekly")}</div>
-              <div className="side-sub">
-                {t("{n} of {total} free", { n: everyone.filter((p) => p.slots.has(focusMs)).length, total: everyone.length })}
-              </div>
-              <DayBand
-                startMs={focusMs}
-                people={everyone.map((p) => ({
-                  id: p.id,
-                  name: p.name,
-                  tz: p.tz,
-                  away: !p.slots.has(focusMs) && !p.maybe.has(focusMs),
-                  color: p.isMe ? "var(--inverse)" : undefined,
-                }))}
-              />
-              <ul className="people">
-                {everyone.map((p) => {
-                  const free = p.slots.has(focusMs);
-                  const ifNeeded = !free && p.maybe.has(focusMs);
-                  const local = DateTime.fromMillis(focusMs, { zone: p.tz });
-                  const sameZone = p.tz === tz;
-                  const comfort = windowComfort(focusMs, focusMs + meta.granularityMin * 60_000, p.tz);
-                  return (
-                    <li key={p.id}>
-                      <span className="avatar" style={p.isMe ? { background: "var(--inverse)", color: "var(--on-inverse)" } : { background: avatarColor(p.id) }}>
-                        {initial(p.name)}
-                      </span>
-                      <span className="people-main">
-                        <span className="people-name">{p.name}</span>
-                        <span className="people-sub">
-                          {sameZone
-                            ? t("Same time zone as you")
-                            : t("{time} in {city}", { time: local.toFormat("h:mm a ccc"), city: p.city })}
-                          {comfort !== "day" && (
-                            <span className={`comfort comfort-${comfort}`}>
-                              {comfort === "night" && <Icon name="moon" size={12} />}
-                              {comfortLabel(focusMs, p.tz, comfort)}
-                            </span>
-                          )}
-                        </span>
-                      </span>
-                      <span className={`badge ${free ? "badge-ok" : ifNeeded ? "badge-brand" : "badge-muted"}`}>
-                        {free ? t("Free") : ifNeeded ? t("If needed") : t("Busy")}
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          )}
-
-          {finalSessions.length === 0 && <div className="card side-card">
-            <div className="eyebrow">{t("Best 1-hour slot so far")}</div>
-            {best ? (
-              <>
-                <div className="side-title">{formatRange(best.startMs, best.endMs, tz, meta.dateMode === "weekly")}</div>
-                <div className="bar">
-                  <span style={{ width: `${(best.freeIds.length / Math.max(everyone.length, 1)) * 100}%` }} />
-                </div>
-                <div className="side-sub">
-                  {t("{n} of {total} people free", { n: best.freeIds.length, total: everyone.length })}
-                </div>
-              </>
-            ) : (
-              <div className="side-sub">{t("No overlap yet. It shows up as people mark their times.")}</div>
-            )}
-          </div>}
-
-          <div className="card side-card">
-            <div className="eyebrow">{t("Responded · {n}", { n: everyone.length })}</div>
-            {everyone.length === 0 ? (
-              <div className="side-sub">{t("Nobody yet. You could be first.")}</div>
-            ) : (
-              <ul className="people">
-                {everyone.map((p) => (
-                  <li key={p.id}>
-                    <span className="avatar" style={p.isMe ? { background: "var(--inverse)", color: "var(--on-inverse)" } : { background: avatarColor(p.id) }}>
-                      {initial(p.name)}
-                    </span>
-                    <span className="people-name people-main">{p.name}</span>
-                    <span className="people-sub">{p.city}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
+          {cards}
         </aside>
       </div>
     </div>

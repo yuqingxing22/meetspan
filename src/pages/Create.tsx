@@ -37,6 +37,9 @@ import { canShare, isLocalPreview, inviteLink, organizerLink as buildOrganizerLi
 import { hourLabel, useHourOptions } from "../components/useHourOptions";
 import { getLang, t } from "../lib/i18n";
 import { rememberCustomHours, setPrefs, usePrefs } from "../lib/prefs";
+import { ask } from "../lib/ask";
+import { nativeUI } from "../lib/nativeUI";
+import type { RecognizedEntry } from "../lib/smartEntry";
 
 type PickMode = "dates" | "weekly";
 
@@ -141,18 +144,29 @@ export default function Create() {
   useEffect(()=>{
     if(!uid || uid!==social.uid || restored===uid || params.get("from") || params.get("tour")) return;
     const old=readDraft(uid);
+    const replaceGroup = !!groupId && old?.group !== groupId;
     const sameRecipient=old?.recipients.length===1 && old.recipients[0]===to;
-    const replaceGroup = groupId && old && old.group !== groupId;
-    const keepPrior = replaceGroup && !window.confirm(say("用这个小组替换未发送的邀请草稿？取消可恢复原草稿。", "Replace your unsent draft with this group invitation? Cancel to restore the draft."));
-    if(old && (!replaceGroup || keepPrior) && !edited.current && (!to || sameRecipient || !window.confirm(say("要用新邀请覆盖未发送的草稿吗？取消可恢复原草稿。","Replace the unsent draft with a new invitation? Cancel to restore it.")))) {
-      groupInitialized.current = old.group || "";
-      setGroupId(old.group || "");setPrivate(true);setTitle(old.title);setDates(old.dates);setRecipients(old.recipients);
-      setDuration(old.minutes);setStartHour(old.startHour);setEndHour(old.endHour);setPreset("custom");
-      setDeadline(old.deadline);setMeetingLink(old.meetingLink);setDetailsOpen(!!(old.meetingLink||old.deadline));
-      linkTouched.current=true;tzTouched.current=true;setTzState(old.tz);nonce.current=old.key;
-      show(say("已恢复未发送的邀请草稿","Restored unsent invitation"));
-    }
-    setRestored(uid);
+    let live = true;
+    void (async () => {
+      const replace = !!old && !edited.current && (replaceGroup || (!!to && !sameRecipient)) && await ask({
+        title: say("用新邀请替换未发送的草稿？", "Replace your unsent draft?"),
+        body: say("上次有一份邀请还没发送。", "You have an invitation you haven’t sent yet."),
+        yes: say("替换", "Replace"), no: say("恢复原草稿", "Restore draft"),
+      });
+      if (!live) return;
+      if (old && !replace && !edited.current) {
+        groupInitialized.current = old.group || "";
+        setGroupId(old.group || "");setPrivate(true);setTitle(old.title);setDates(old.dates);setRecipients(old.recipients);
+        setDuration(old.minutes);setStartHour(old.startHour);setEndHour(old.endHour);setPreset("custom");
+        setDeadline(old.deadline);setMeetingLink(old.meetingLink);setDetailsOpen(!!(old.meetingLink||old.deadline));
+        linkTouched.current=true;tzTouched.current=true;setTzState(old.tz);nonce.current=old.key;
+        show(say("已恢复未发送的邀请草稿","Restored unsent invitation"));
+      }
+      setRestored(uid);
+    })();
+    return () => { live = false; };
+    // A group picked on this page is not a new invitation.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   },[uid,social.uid,restored,to,params,show]);
   useEffect(()=>{
     if(privatePoll && uid && uid===restored && !sent.current && !busy && !params.get("tour")) {
@@ -362,6 +376,38 @@ export default function Create() {
   }), [resolvedDates, lang]);
   const moreCount = Math.max(0, resolvedDates.length - 7);
 
+  /** What was read from a message or a photo goes into the draft, never straight into a poll. */
+  function fill(entry: RecognizedEntry, window?: { start: number; end: number }) {
+    edited.current = true;
+    if (entry.title) setTitle(entry.title);
+    if (entry.dates.length) { setDates(entry.dates); setPickMode("dates"); setCalendarRevision(n => n + 1); }
+    if (entry.explicitZone) { tzTouched.current = true; setTzState(entry.zone); }
+    if (window) { setStartHour(window.start); setEndHour(window.end); setPreset("custom"); }
+    if (entry.minutes && [30, 60, 90, 120].includes(entry.minutes)) setDuration(entry.minutes);
+    if (entry.link) { setMeetingLink(entry.link); setDetailsOpen(true); linkTouched.current = true; }
+    show(say("已填入草稿，请核对后创建。", "Draft filled. Review it before creating your poll."));
+  }
+  function pickGroup(id: string) {
+    setGroupId(id);
+    groupInitialized.current = id;
+    setRecipients(social.data?.groups?.find(g => g.id === id)?.members.filter(p => p.id !== uid).map(p => p.id) || []);
+    nonce.current = newAdminToken();
+  }
+  async function changePrivate(value: boolean) {
+    if (value === privatePoll) return;
+    if (!value && recipients.length && !(await ask({
+      title: say("改用邀请链接？", "Switch to an invite link?"),
+      body: say("收到链接的人都能参与，已选的邀请对象会清空。", "Anyone with the link can join, and the people you picked will be cleared."),
+      yes: say("改用链接", "Use a link"),
+    }))) return;
+    if (!value && uid) saveDraft(uid);
+    if (!value) setRecipients([]);
+    setPrivate(value);
+    setPickMode("dates");
+    setDraftError("");
+    nonce.current = newAdminToken();
+  }
+
   async function handleCreate() {
     if (!canCreate || !uid || navigator.onLine === false) return;
     edited.current = true;
@@ -492,6 +538,12 @@ export default function Create() {
       );
     }
 
+    if (nativeUI.Created) return (
+      <nativeUI.Created view={{
+        id: created.pollId, token: created.token, title: created.title, summary: `${daysText} · ${hoursText}`,
+        invite: participantLink, manage: organizerLink, mail: mailNote, show, toast: node,
+      }} />
+    );
     return (
       <div className="narrow">
         <div className="created-hero">
@@ -668,6 +720,32 @@ export default function Create() {
     );
   }
 
+  if (nativeUI.Create) return (
+    <nativeUI.Create form={{
+      title, setTitle, name: organizerName, setName: setOrganizerName, tz, setTz,
+      weekly: pickMode === "weekly", setWeekly: (v) => setPickMode(v ? "weekly" : "dates"),
+      dates, setDates: (v) => { setDates(v); setLastPick(null); }, pickDay: (iso) => pickDay(iso, false),
+      calendarKey: `${tz}-${calendarRevision}`, weekdayLeft, quickPick,
+      weekdays, toggleWeekday, firstWeek, setFirstWeek, repeatEnd, setRepeatEnd,
+      firstDate: [...resolvedDates].sort()[0],
+      start: startHour, end: endHour,
+      setHours: (start, end) => {
+        setStartHour(start);
+        setEndHour(end);
+        setPreset(PRESETS.find((p) => p.start === start && p.end === end)?.id ?? "custom");
+      },
+      presets: PRESETS.map((p) => ({ start: p.start, end: p.end, label: t(p.label) })), recentHours,
+      deadline, setDeadline, link: meetingLink, setLink: setMeetingLink,
+      onLinkValidity: (ok) => { linkTouched.current = true; setLinkOk(ok); },
+      invited: privatePoll, setInvited: (v) => void changePrivate(v), group: groupId, setGroup: pickGroup,
+      people: recipients, setPeople: setRecipients, minutes, setMinutes: setDuration,
+      fill, edited: () => edited.current, touch: () => { edited.current = true; },
+      hoursText, endError, failed: isFirebaseConfigured && auth === "error",
+      dayCount, canCreate, busy, createLabel, notice: notice ? t(notice) : undefined,
+      problem: privatePoll ? draftError : undefined, create: () => void handleCreate(), toast: node,
+    }} />
+  );
+
   return (
     <div>
       <div className="page-head create-head">
@@ -680,16 +758,7 @@ export default function Create() {
 
       {isFirebaseConfigured && auth === "error" && <ConnectionNotice draft />}
 
-      <SmartEntry zone={tz} apply={(entry, window) => {
-        edited.current = true;
-        if (entry.title) setTitle(entry.title);
-        if (entry.dates.length) { setDates(entry.dates); setPickMode("dates"); setCalendarRevision(n => n + 1); }
-        if (entry.explicitZone) { tzTouched.current = true; setTzState(entry.zone); }
-        if (window) { setStartHour(window.start); setEndHour(window.end); setPreset("custom"); }
-        if (entry.minutes && [30, 60, 90, 120].includes(entry.minutes)) setDuration(entry.minutes);
-        if (entry.link) { setMeetingLink(entry.link); setDetailsOpen(true); linkTouched.current = true; }
-        show(say("已填入草稿，请核对后创建。", "Draft filled. Review it before creating your poll."));
-      }} />
+      <SmartEntry zone={tz} apply={fill} />
       <div className="create-layout">
         <fieldset
           className="create-main"
@@ -703,17 +772,8 @@ export default function Create() {
         >
           <section className="card" data-tour="basics">
             <StepHead n={1} title={t("The basics")} />
-            <Recipients groupId={groupId} onGroupChange={id => {
-              setGroupId(id); groupInitialized.current = id;
-              setRecipients(social.data?.groups?.find(g => g.id === id)?.members.filter(p => p.id !== uid).map(p => p.id) || []);
-              nonce.current = newAdminToken();
-            }} privatePoll={privatePoll} ids={recipients} setIds={setRecipients} minutes={minutes} setMinutes={setDuration}
-              change={value=>{
-                if(value===privatePoll) return;
-                if(!value && !window.confirm(say("切换后持链接的人都能参与，并清除私密邀请草稿。继续吗？","Switch to a shareable link and clear the private draft?"))) return;
-                if(!value && uid) saveDraft(uid);
-                setPrivate(value);setPickMode("dates");setDraftError("");nonce.current=newAdminToken();
-              }}/>
+            <Recipients groupId={groupId} onGroupChange={pickGroup} privatePoll={privatePoll} ids={recipients}
+              setIds={setRecipients} minutes={minutes} setMinutes={setDuration} change={value => void changePrivate(value)}/>
             {/* A div, not a label: clicks in the suggestion list must not refocus the input. */}
             <div className="field">
               <label className="field-label" htmlFor="poll-title">{t("Meeting name (optional)")}</label>

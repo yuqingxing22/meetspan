@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { DateTime } from "luxon";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { subscribeUserChanges, isFirebaseConfigured } from "../firebase";
@@ -9,11 +9,26 @@ import { usePrefs } from "../lib/prefs";
 import Icon from "../components/Icon";
 import { Release } from "../components/Release";
 import SignInButtons from "../components/SignInButtons";
-import Tour from "../components/Tour";
-import { Inbox } from "../components/Inbox";
+import { nativeUI } from "../lib/nativeUI";
+import CreateFlow from "./CreateFlow";
+import CreatedScreen from "./CreatedScreen";
+import Guide from "./Guide";
+import { AskHost, BottomBar, going, NavBar } from "./kit";
+import PollDetail from "./PollDetail";
+import PrivateDetail from "./PrivateDetail";
+import Room from "./Room";
+import Notices from "./Notices";
+import PollsHome from "./PollsHome";
+import ReplyFlow from "./ReplyFlow";
 import { Sky } from "./Sky";
 import "./native.css";
+import "./screens.css";
 
+Object.assign(nativeUI, {
+  Home: PollsHome, Create: CreateFlow, Created: CreatedScreen, Poll: PollDetail, Reply: ReplyFlow, Private: PrivateDetail, Room, Notices, NavBar, BottomBar,
+} satisfies typeof nativeUI);
+
+const roots = ["/", "/contacts", "/notifications", "/settings"];
 const welcomeKey = "meetspan.welcome.v1";
 
 function needsWelcome(path: string) {
@@ -49,20 +64,6 @@ function Welcome({ done }: { done: () => void }) {
   );
 }
 
-function EmptyPolls() {
-  const { data } = useSocial();
-  if (data?.cards.length) return null;
-  return (
-    <section className="ios-empty">
-      <Sky small />
-      <h2>{say("还没有排期", "No polls yet")}</h2>
-      <p>{say("选几个合适的日期，让大家在各自的时区里选时间。", "Pick a few dates. Everyone can reply in their own time zone.")}</p>
-      <Link className="ios-tutorial" to="/new?tour=1">
-        <Icon name="help" size={17} />{say("看看怎么用", "Take a quick tour")}
-      </Link>
-    </section>
-  );
-}
 
 function Today() {
   const { tz } = usePrefs();
@@ -117,7 +118,6 @@ interface Props {
 
 export default function NativeShell({ pageKey, unread, touring, toggleTour }: Props) {
   const { pathname, search } = useLocation();
-  const { data } = useSocial();
   const [entry, setEntry] = useState<"checking" | "welcome" | "app">(() => needsWelcome(pathname) ? "checking" : "app");
   function finish() {
     try { localStorage.setItem(welcomeKey, "1"); } catch { /* Session only */ }
@@ -131,6 +131,27 @@ export default function NativeShell({ pageKey, unread, touring, toggleTour }: Pr
       else setEntry("welcome");
     });
   }, [entry]);
+  // Screens slide in over the one below and back out the way they came.
+  const last = useRef(pathname);
+  const move = useRef("none");
+  if (last.current !== pathname) {
+    const deeper = Number(!roots.includes(pathname)), before = Number(!roots.includes(last.current));
+    move.current = pathname === "/new" ? "up" : going.back || deeper < before ? "back" : deeper ? "push" : "tab";
+    last.current = pathname;
+    going.back = false;
+  }
+  // Going back returns to where the list was, not to its top.
+  const places = useRef(new Map<string, number>());
+  useLayoutEffect(() => {
+    const place = places.current.get(pathname);
+    const frame = place && move.current === "back" ? requestAnimationFrame(() => window.scrollTo(0, place)) : 0;
+    const save = () => places.current.set(pathname, window.scrollY);
+    window.addEventListener("scroll", save, { passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", save);
+    };
+  }, [pathname]);
   const legal = pathname === "/privacy" || pathname === "/terms";
   const fromWelcome = legal && new URLSearchParams(search).has("welcome") && entry !== "app";
   useEffect(() => {
@@ -141,26 +162,23 @@ export default function NativeShell({ pageKey, unread, touring, toggleTour }: Pr
   if (home && entry === "checking") return null;
   if (home && entry === "welcome") return <Welcome done={finish} />;
 
-  const details = legal || ["/faq", "/support", "/about"].includes(pathname);
-  const invited = pathname.startsWith("/private/");
-  const back = fromWelcome ? "/" : details ? "/settings?tab=about" : invited ? "/notifications" : pathname === "/new" ? "/" : null;
-  const showInbox = home && data?.me && (data.cards.length > 0 || data.requests.some(r => r.incoming));
+  const info = ({ "/faq": t("FAQ"), "/support": t("Support"), "/about": t("About MeetSpan"),
+    "/privacy": t("Privacy policy"), "/terms": t("Terms of use") } as Record<string, string>)[pathname];
   return (
     <>
       {!fromWelcome && <Release banner />}
-      {back && <Link className="ios-back" to={back} replace><Icon name="chevronLeft" />{pathname === "/new" ? say("排期", "Polls") : say("返回", "Back")}</Link>}
-      <div key={pageKey} className="page-enter ios-page" data-screen={pathname.split("/")[1] || "home"}>
+      <div key={pageKey} className="ios-page" data-move={move.current} data-screen={pathname.split("/")[1] || "home"}>
+        {info && <NavBar title={info} back={fromWelcome ? "/" : "/settings?tab=about"} />}
+        {/* Until a poll has loaded, or if it is gone, there is still a way back. */}
+        {/^\/(o|p|private)\//.test(pathname) && <div className="ios-nav-spare"><NavBar title="" back="/" /></div>}
         {home && <Today />}
-        {showInbox && <Inbox compact />}
         <Suspense fallback={<p role="status" className="muted">{t("Loading…")}</p>}>
-          <Outlet context={{ emptyHome: <EmptyPolls /> }} />
-          {touring && <Tour onClose={() => {
-            toggleTour(false);
-            window.scrollTo({ top: 0, behavior: "instant" });
-          }} />}
+          <Outlet />
+          {touring && <Guide onClose={() => toggleTour(false)} />}
         </Suspense>
       </div>
       {!fromWelcome && <TabBar unread={unread} />}
+      <AskHost />
     </>
   );
 }

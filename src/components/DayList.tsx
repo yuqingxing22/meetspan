@@ -1,10 +1,12 @@
 import { useMemo, useRef, useState } from "react";
+import { DateTime } from "luxon";
 import { slotRange } from "../lib/slots";
 import Icon from "./Icon";
 import { useGridModel } from "./useGridModel";
 import { t } from "../lib/i18n";
 import { markSlots, type Mark } from "./slotStroke";
-import { tick } from "../lib/native";
+import { isNative, tick } from "../lib/native";
+import { say } from "../lib/social";
 
 interface Props {
   slots: number[];
@@ -140,6 +142,62 @@ export default function DayList({
   if (!col) return null;
   const anyToday = todays.some((ms) => selected.has(ms) || maybe?.has(ms));
   const allToday = todays.length > 0 && todays.every((ms) => selected.has(ms));
+  // In the app a day reads as morning, afternoon and evening, each one tap to take whole.
+  const parts = [
+    { name: say("上午", "Morning"), from: 0 }, { name: say("下午", "Afternoon"), from: 12 }, { name: say("晚上", "Evening"), from: 18 },
+  ].map(({ name, from }, i, list) => ({
+    name,
+    slots: todays.filter((ms) => {
+      const { hour } = DateTime.fromMillis(ms, { zone: tz });
+      return hour >= from && hour < (list[i + 1]?.from ?? 24);
+    }),
+  })).filter((part) => part.slots.length > 0);
+  const row = (ms: number, i: number) => {
+    const mine = selected.has(ms);
+    const ifNeeded = !mine && !!maybe?.has(ms);
+    const taken = !mine && !ifNeeded && !!busy?.has(ms);
+    const n = othersFree.get(ms) ?? 0;
+    return (
+      <button
+        type="button"
+        key={ms}
+        className={`slot-row${mine ? " on" : ifNeeded ? " maybe" : taken ? " busy" : ""}`}
+        data-slot={ms}
+        data-index={i}
+        aria-pressed={mine ? true : ifNeeded ? "mixed" : false}
+        onClick={(e) => {
+          if (e.detail && suppressClick.current) return;
+          toggle(ms);
+        }}
+      >
+        <span
+          className="slot-check"
+          onPointerDown={(e) => onHandleDown(e, i)}
+          onPointerMove={onHandleMove}
+          onPointerUp={onHandleUp}
+          onPointerCancel={onHandleUp}
+          onLostPointerCapture={onHandleUp}
+        >
+          <Icon name="check" size={14} strokeWidth={3} />
+        </span>
+        <span className="slot-time">
+          {dayRanges[i]}
+          {ifNeeded && <span className="slot-tag">{t("If needed")}</span>}
+          {taken && <span className="slot-tag slot-tag-busy">{t("Busy on calendar")}</span>}
+        </span>
+        {othersTotal > 0 && (
+          <span className="slot-others">
+            <span className="slot-bar">
+              <span style={{ width: `${(n / othersTotal) * 100}%` }} />
+            </span>
+            <span className={n === othersTotal ? "slot-count all" : "slot-count"}>
+              {n}/{othersTotal}
+            </span>
+          </span>
+        )}
+      </button>
+    );
+  };
 
   return (
     <div className="daylist">
@@ -182,7 +240,9 @@ export default function DayList({
       </div>
       <div className="daylist-head">
         <span>
-          {maybe
+          {isNative
+            ? say("点一下有空，再点勉强可以，再点取消。按住方框往下拖可连选。", "Tap for free, again for if needed, again to clear. Drag down the boxes to mark several.")
+            : maybe
             ? t("Tap once for Free, twice for If needed and again to clear. Drag down the boxes to select more than one.")
             : t("Tap a time or drag along the boxes to select several slots.")}
         </span>
@@ -192,52 +252,21 @@ export default function DayList({
         // A delayed touch click belongs to the preceding stroke until the next press.
         if (e.isPrimary && !drag.current) suppressClick.current = false;
       }}>
-        {todays.map((ms, i) => {
-          const mine = selected.has(ms);
-          const ifNeeded = !mine && !!maybe?.has(ms);
-          const taken = !mine && !ifNeeded && !!busy?.has(ms);
-          const n = othersFree.get(ms) ?? 0;
+        {isNative ? parts.map((part) => {
+          const all = part.slots.every((ms) => selected.has(ms));
           return (
-            <button
-              type="button"
-              key={ms}
-              className={`slot-row${mine ? " on" : ifNeeded ? " maybe" : taken ? " busy" : ""}`}
-              data-slot={ms}
-              data-index={i}
-              aria-pressed={mine ? true : ifNeeded ? "mixed" : false}
-              onClick={(e) => {
-                if (e.detail && suppressClick.current) return;
-                toggle(ms);
-              }}
-            >
-              <span
-                className="slot-check"
-                onPointerDown={(e) => onHandleDown(e, i)}
-                onPointerMove={onHandleMove}
-                onPointerUp={onHandleUp}
-                onPointerCancel={onHandleUp}
-                onLostPointerCapture={onHandleUp}
-              >
-                <Icon name="check" size={14} strokeWidth={3} />
-              </span>
-              <span className="slot-time">
-                {dayRanges[i]}
-                {ifNeeded && <span className="slot-tag">{t("If needed")}</span>}
-                {taken && <span className="slot-tag slot-tag-busy">{t("Busy on calendar")}</span>}
-              </span>
-              {othersTotal > 0 && (
-                <span className="slot-others">
-                  <span className="slot-bar">
-                    <span style={{ width: `${(n / othersTotal) * 100}%` }} />
-                  </span>
-                  <span className={n === othersTotal ? "slot-count all" : "slot-count"}>
-                    {n}/{othersTotal}
-                  </span>
-                </span>
-              )}
-            </button>
+            <section key={part.name} className="slot-part">
+              <header>
+                <h3>{part.name}</h3>
+                <button type="button" onClick={() => paint(part.slots, all ? "clear" : "yes")}
+                  aria-label={part.name + " · " + (all ? t("Clear") : say("全选", "Select all"))}>
+                  {all ? t("Clear") : say("全选", "Select all")}
+                </button>
+              </header>
+              <div>{part.slots.map((ms) => row(ms, todays.indexOf(ms)))}</div>
+            </section>
           );
-        })}
+        }) : todays.map(row)}
       </div>
       {!isLast && (
         <button type="button" className="btn btn-block" onClick={() => selectDay(day + 1)}>

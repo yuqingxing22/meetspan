@@ -9,7 +9,9 @@ import { Gate, Identity } from "../components/PersonalSettings";
 import { useSocial, say, reason } from "../lib/social";
 import { getLang, uses24h } from "../lib/i18n";
 import { copyText, useToast } from "../lib/useToast";
-import { canShare, shareLink, SITE_URL } from "../lib/native";
+import { canShare, isNative, shareLink, SITE_URL, tick } from "../lib/native";
+import { ask } from "../lib/ask";
+import { nativeUI } from "../lib/nativeUI";
 import type { Command, Contact, Person } from "../lib/socialTypes";
 
 export default function Contacts() {
@@ -17,47 +19,57 @@ export default function Contacts() {
   const { data, uid } = useSocial();
   const friends = params.get("tab") === "friends" || params.has("code") || params.has("requests");
   const count = data?.requests.filter((r) => r.incoming).length || 0;
+  const [adding, setAdding] = useState(false);
   const room = friends ? undefined : data?.groups?.find((g) => g.id === params.get("group") && g.status === "active");
+  if (room && nativeUI.Room) return <GroupRoom key={uid + room.id} id={room.id} name={room.name} />;
   if (room)
     return (
-      <Gate
-        title={room.name}
-        back={
-          <Link className="ms-back" to="/contacts">
-            <Icon name="chevronLeft" />
-            {say("小组", "Groups")}
-          </Link>
-        }
-      >
-        <GroupRoom key={uid + room.id} id={room.id} />
+      <Gate title={room.name} back={{ to: "/contacts", label: say("小组", "Groups") }}>
+        <GroupRoom key={uid + room.id} id={room.id} name={room.name} />
       </Gate>
     );
+  const requests = (
+    <Link
+      className={isNative ? "bar-btn request-icon" : "btn request-icon"}
+      to="/contacts?tab=friends&requests=1"
+      title={say("好友申请", "Friend requests")}
+      aria-label={say("好友申请", "Friend requests") + (count ? " · " + count : "")}
+    >
+      <Icon name="userCheck" size={isNative ? 22 : 20} />
+      {count > 0 && <b className="group-count">{count}</b>}
+    </Link>
+  );
   return (
-    <Gate title={say("一起", "Together")}>
+    <Gate
+      title={say("一起", "Together")}
+      actions={isNative && <>
+        {requests}
+        <button
+          type="button"
+          className="bar-btn bar-add"
+          aria-label={friends ? say("添加好友", "Add friend") : say("建立小组", "New group")}
+          onClick={() => { tick(); setAdding(true); }}
+        >
+          <Icon name="plus" size={22} />
+        </button>
+      </>}
+    >
       <nav className="ms-between together-nav" aria-label={say("一起", "Together")}>
         <div className="ms-switch">
-          <Link aria-current={!friends ? "page" : undefined} to="/contacts">
+          <Link aria-current={!friends ? "page" : undefined} to="/contacts" replace={isNative}>
             {say("小组", "Groups")}
           </Link>
-          <Link aria-current={friends ? "page" : undefined} to="/contacts?tab=friends">
+          <Link aria-current={friends ? "page" : undefined} to="/contacts?tab=friends" replace={isNative}>
             {say("好友", "Friends")}
           </Link>
         </div>
-        <Link
-          className="btn request-icon"
-          to="/contacts?tab=friends&requests=1"
-          title={say("好友申请", "Friend requests")}
-          aria-label={say("好友申请", "Friend requests") + (count ? " · " + count : "")}
-        >
-          <Icon name="userCheck" size={20} />
-          {count > 0 && <b className="group-count">{count}</b>}
-        </Link>
+        {!isNative && requests}
       </nav>
-      {friends ? <Directory key={uid} /> : <GroupSpace key={uid} />}
+      {friends ? <Directory key={uid} adding={adding} setAdding={setAdding} /> : <GroupSpace key={uid} adding={adding} setAdding={setAdding} />}
     </Gate>
   );
 }
-function Directory() {
+function Directory({ adding, setAdding }: { adding: boolean; setAdding: (v: boolean) => void }) {
   const { run, data, refresh } = useSocial(),
     { node, show } = useToast();
   const [params, setParams] = useSearchParams();
@@ -66,6 +78,11 @@ function Directory() {
   const [sheet, setSheet] = useState<"add" | { friend: string } | { request: string } | undefined>(
     incomingCode ? "add" : undefined,
   );
+  useEffect(() => {
+    if (!adding) return;
+    setSheet("add");
+    setAdding(false);
+  }, [adding, setAdding]);
   // Toasts sit under an open sheet, so messages for it appear inside it.
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false),
@@ -131,10 +148,7 @@ function Directory() {
         <button
           type="button"
           onClick={async () => {
-            if (
-              window.confirm(say("将此账号提交人工审核？", "Report this account for review?")) &&
-              (await act({ op: "report", peer: p.id }))
-            )
+            if ((await ask({ title: say("举报这个账号？", "Report this account?"), body: say("我们会人工审核。", "We’ll review it."), yes: say("举报", "Report") })) && (await act({ op: "report", peer: p.id })))
               setNote(say("举报已提交", "Report submitted"));
           }}
         >
@@ -144,15 +158,16 @@ function Directory() {
         <button
           type="button"
           data-danger
-          onClick={() => {
-            if (
-              window.confirm(
-                say(
-                  "屏蔽后将移除好友和双方互发的邀请，并退出共同小组。你创建的小组会移除对方。",
-                  "Block this person, revoke mutual invitations and leave shared groups? They will be removed from groups you own.",
-                ),
-              )
-            )
+          onClick={async () => {
+            if (await ask({
+              title: say("屏蔽这个人？", "Block this person?"),
+              body: say(
+                "屏蔽后将移除好友和双方互发的邀请，并退出共同小组。你创建的小组会移除对方。",
+                "This removes the friendship and invitations between you, and you leave shared groups. They will be removed from groups you own.",
+              ),
+              yes: say("屏蔽", "Block"),
+              danger: true,
+            }))
               void finish({ op: "block", peer: p.id }, say("已屏蔽", "Blocked"));
           }}
         >
@@ -241,6 +256,9 @@ function Directory() {
         <Dialog title={friend.alias || friend.name} busy={busy} onClose={close}>
           <div className="ms-stack">
             {message}
+            {isNative && (
+              <Link className="btn btn-primary" to={"/new?to=" + encodeURIComponent(friend.id)}>{say("约时间", "Invite")}</Link>
+            )}
             <Labels
               key={JSON.stringify(friend)}
               person={friend}
@@ -249,12 +267,13 @@ function Directory() {
             <div className="ms-menu">
               <button
                 type="button"
-                onClick={() => {
-                  if (
-                    window.confirm(
-                      say("移除好友？已有的排期邀请仍然有效。", "Remove friend? Existing invitations stay valid."),
-                    )
-                  )
+                onClick={async () => {
+                  if (await ask({
+                    title: say("移除好友？", "Remove friend?"),
+                    body: say("已有的排期邀请仍然有效。", "Existing invitations stay valid."),
+                    yes: say("移除", "Remove"),
+                    danger: true,
+                  }))
                     void finish({ op: "remove", peer: friend.id }, say("已移除好友", "Friend removed"));
                 }}
               >
@@ -367,7 +386,7 @@ function Directory() {
           </div>
         </Dialog>
       )}
-      <div className="ms-between">
+      {!isNative && <div className="ms-between">
         <h2>
           {say("我的好友", "My friends")}
           {contacts.length > 0 && " · " + contacts.length}
@@ -376,8 +395,17 @@ function Directory() {
           <Icon name="userPlus" size={18} />
           {say("添加好友", "Add friend")}
         </button>
-      </div>
-      {groups.length > 0 && (
+      </div>}
+      {isNative && groups.length > 0 && (
+        <div className="flow-chips" role="group" aria-label={say("分组", "Label")}>
+          {["", ...groups].map((g) => (
+            <button type="button" key={g} aria-pressed={(groups.includes(group) ? group : "") === g} onClick={() => { tick(); setGroup(g); }}>
+              {g || say("全部", "All")}
+            </button>
+          ))}
+        </div>
+      )}
+      {!isNative && groups.length > 0 && (
         <select aria-label={say("分组", "Label")} value={group} onChange={(e) => setGroup(e.target.value)}>
           <option value="">{say("所有分组", "All labels")}</option>
           {groups.map((g) => (
@@ -395,6 +423,7 @@ function Directory() {
               "Share a code with someone you know, then approve their request from the icon above.",
             )}
           </p>
+          {isNative && <button className="btn btn-primary" onClick={() => setSheet("add")}>{say("添加好友", "Add friend")}</button>}
         </section>
       ) : (
         <div className="card ms-list">
@@ -402,6 +431,14 @@ function Directory() {
             .filter((c) => !groups.includes(group) || c.groupName === group)
             .map((c) => (
               <div key={c.id} className="ms-item ms-person">
+                {isNative && (
+                  <button
+                    type="button"
+                    className="row-cover"
+                    aria-label={say("管理好友：", "Manage friend: ") + (c.alias || c.name)}
+                    onClick={() => setSheet({ friend: c.id })}
+                  />
+                )}
                 <Identity
                   person={{ ...c, name: (c.favorite ? "★ " : "") + (c.alias || c.name) }}
                   sub={[
@@ -422,13 +459,13 @@ function Directory() {
                 <Link className="btn btn-sm" to={"/new?to=" + encodeURIComponent(c.id)}>
                   {say("约时间", "Invite")}
                 </Link>
-                <button
+                {!isNative && <button
                   className="btn btn-ghost icon-only"
                   aria-label={say("管理好友：", "Manage friend: ") + (c.alias || c.name)}
                   onClick={() => setSheet({ friend: c.id })}
                 >
                   <Icon name="more" size={20} />
-                </button>
+                </button>}
                 </span>
               </div>
             ))}
@@ -487,7 +524,7 @@ function Labels({ person, save }: { person: Contact; save: (c: Command) => void 
         onChange={setFavorite}
       />
       <button
-        className="btn btn-primary"
+        className={isNative ? "btn" : "btn btn-primary"}
         onClick={() => save({ op: "label", peer: person.id, alias, groupName, favorite })}
       >
         {say("保存", "Save")}

@@ -59,6 +59,7 @@ import { getLang, joinNames, t } from "../lib/i18n";
 import { pollDatesLabel } from "../lib/pollLabel";
 import { meetingService } from "../lib/meetingLink";
 import { usePrefs } from "../lib/prefs";
+import { nativeUI } from "../lib/nativeUI";
 
 const DURATIONS = [
   { min: 30, label: "30 min" },
@@ -414,6 +415,25 @@ function Organizer() {
     window.setTimeout(() => setCopied(false), 1600);
   }
 
+  async function share() {
+    tap();
+    await shareLink({
+      title: meta!.title || t("Meeting poll"),
+      text: t("Choose the times you’re free in your own time zone. No sign-up needed."),
+      url: invite,
+    });
+  }
+  function toggleOpen() {
+    if (open) setCloseOpen(true);
+    else reopenPoll(pollId, managementToken)
+      .then(() => show(t("Poll reopened")))
+      .catch(() => show(t("Couldn’t update the poll. Check your connection and try again.")));
+  }
+  function askDelete() {
+    setDeleteError(null);
+    setDeleteOpen(true);
+  }
+
   const open = meta.status === "open";
   const canEdit = !!isAdmin && open;
   // Two views of one poll: "times" (the organizer marks their own
@@ -562,132 +582,8 @@ function Organizer() {
   const lockedLabel = displaySessions
     .map((s) => formatRange(s.startMs, s.endMs, meta.organizerTz))
     .join(" · ");
-
-  return (
-    <div>
-      <div className="page-head page-head-row page-head-sticky">
-        <div>
-          <div className="title-row">
-            <h1 className="page-title">{meta.title || t("Meeting poll")}</h1>
-            <span className={`status-pill ${open ? "ok" : "muted"}`}>
-              <span className="dot" />
-              {open ? t("Collecting responses") : t("Closed")}
-            </span>
-          </div>
-          <p className="page-sub">
-            {datesLabel}
-            {datesLabel ? " · " : ""}
-            {hoursLabel} · {t("Your time zone: {zone}", { zone: `${zone.city} (${zone.abbr})` })}
-            {open && meta.deadline && (
-              <>
-                {" · "}
-                <span className={deadlinePassed ? "deadline passed" : "deadline"}>
-                  {t(deadlinePassed ? "Deadline passed {date}" : "Respond by {date}", {
-                    date: DateTime.fromISO(meta.deadline).toFormat("ccc, LLL d"),
-                  })}
-                </span>
-              </>
-            )}
-          </p>
-        </div>
-        <div className="head-actions">
-          <button
-            type="button"
-            hidden={open && !participants.length && view === "dashboard"}
-            className={`btn ${copied ? "btn-success" : ""}`}
-            onClick={copyInvite}
-            aria-label={t("Copy invite link")}
-          >
-            <Icon name={copied ? "check" : "copy"} />
-            <span className="copy-invite-label">{copied ? t("Copied") : t("Copy invite link")}</span>
-          </button>
-          {canShare && (
-            <button
-              type="button"
-              className="icon-btn icon-btn-lg"
-              aria-label={t("Share invite link")}
-              title={t("Share invite link")}
-              onClick={() => {
-                tap();
-                void shareLink({
-                  title: meta.title || t("Meeting poll"),
-                  text: t("Choose the times you’re free in your own time zone. No sign-up needed."),
-                  url: invite,
-                });
-              }}
-            >
-              <Icon name="share" size={18} />
-            </button>
-          )}
-          <div className="menu-root">
-            <button
-              type="button"
-              className="icon-btn icon-btn-lg"
-              aria-label={t("Show invite QR code")}
-              aria-haspopup="dialog"
-              title={t("Show invite QR code")}
-              onClick={() => setQrOpen((o) => !o)}
-            >
-              <Icon name="qr" size={18} />
-            </button>
-          </div>
-          {isAdmin && (
-            <button
-              type="button"
-              className="icon-btn icon-btn-lg"
-              aria-label={t("Poll settings")}
-              title={t("Poll settings")}
-              onClick={() => setEditOpen(true)}
-            >
-              <Icon name="settings" size={18} />
-            </button>
-          )}
-          {isAdmin && (
-            <button
-              type="button"
-              className="icon-btn icon-btn-lg"
-              aria-label={open ? t("Close poll") : t("Reopen poll")}
-              title={open ? t("Close poll: stop taking answers (you can reopen it)") : t("Reopen poll")}
-              onClick={() =>
-                open
-                  ? setCloseOpen(true)
-                  : reopenPoll(pollId, managementToken)
-                      .then(() => show(t("Poll reopened")))
-                      .catch(() => show(t("Couldn’t update the poll. Check your connection and try again.")))
-              }
-            >
-              <Icon name={open ? "lock" : "unlock"} size={18} />
-            </button>
-          )}
-          {isAdmin && mailerEnabled && (
-            <button
-              type="button"
-              className="icon-btn icon-btn-lg icon-btn-danger"
-              aria-label={t("Delete poll…")}
-              title={t("Delete poll…")}
-              onClick={() => {
-                setDeleteError(null);
-                setDeleteOpen(true);
-              }}
-            >
-              <Icon name="trash" size={18} />
-            </button>
-          )}
-          {view === "times" ? (
-            <button type="button" className="btn btn-primary" onClick={() => go("dashboard")}>
-              {t("Dashboard")} <Icon name="arrowRight" />
-            </button>
-          ) : (
-            canEdit && (
-              <button type="button" className="btn btn-dark" onClick={() => go("times")}>
-                <Icon name="calendar" />
-                {hasTimes ? t("Edit my times") : t("Add my times")}
-              </button>
-            )
-          )}
-        </div>
-      </div>
-
+  const notices = (
+    <>
       {isAdmin === false && (
         <div className="notice notice-warn">
           {t("You're viewing without the organizer key, so controls are disabled. Open your private organizer link to manage this poll.")}
@@ -714,363 +610,193 @@ function Organizer() {
           </button>
         </div>
       )}
-      {view === "times" ? (
-        <div className="times-layout">
-          <SetupRail hasMine={timesSaved} onDashboard={() => go("dashboard")} />
-          <section className="card times-main">
-            <div className="results-head">
-              <h2>{t("Your availability")}</h2>
-              <span className="muted small" role="status">{saveLabel}</span>
-            </div>
-            {canEdit && (
-              <div className="fill-box">
-                <ScheduleFill
-                  slots={meta.slots}
-                  selected={mySelected}
-                  maybe={myMaybe}
-                  onFill={(next, nextMaybe) => {
-                    setMySelected(next);
-                    setMyMaybe(nextMaybe);
-                    setAvailDirty(true);
-                  }}
-                />
-                <CalendarImport
-                  slots={meta.slots}
-                  granularityMin={meta.granularityMin}
-                  tz={meta.organizerTz}
-                  weekly={meta.dateMode === "weekly"}
-                  selected={mySelected}
-                  maybe={myMaybe}
-                  onFill={(next, nextMaybe) => {
-                    setMySelected(next);
-                    setMyMaybe(nextMaybe);
-                    setAvailDirty(true);
-                  }}
-                />
-              </div>
+    </>
+  );
+  const fillBox = (
+    <div className="fill-box">
+      <ScheduleFill
+        slots={meta.slots}
+        selected={mySelected}
+        maybe={myMaybe}
+        onFill={(next, nextMaybe) => {
+          setMySelected(next);
+          setMyMaybe(nextMaybe);
+          setAvailDirty(true);
+        }}
+      />
+      <CalendarImport
+        slots={meta.slots}
+        granularityMin={meta.granularityMin}
+        tz={meta.organizerTz}
+        weekly={meta.dateMode === "weekly"}
+        selected={mySelected}
+        maybe={myMaybe}
+        onFill={(next, nextMaybe) => {
+          setMySelected(next);
+          setMyMaybe(nextMaybe);
+          setAvailDirty(true);
+        }}
+      />
+    </div>
+  );
+  const myBoard = (
+    <AvailabilityBoard
+      slots={meta.slots}
+      granularityMin={meta.granularityMin}
+      tz={meta.organizerTz}
+      weekdayOnly={meta.dateMode === "weekly"}
+      selected={mySelected}
+      maybe={myMaybe}
+      onChange={(next, nextMaybe) => {
+        if (!canEdit) return;
+        setMySelected(next);
+        if (nextMaybe) setMyMaybe(nextMaybe);
+        setAvailDirty(true);
+      }}
+      editable={canEdit}
+      paintOnly
+      participants={participants}
+      myId={myId}
+      nameOf={nameOf}
+    />
+  );
+  const everyone = (
+    <AvailabilityBoard
+      slots={meta.slots}
+      granularityMin={meta.granularityMin}
+      tz={meta.organizerTz}
+      weekdayOnly={meta.dateMode === "weekly"}
+      selected={mySelected}
+      onChange={() => {}}
+      editable={false}
+      participants={participants}
+      myId={myId}
+      nameOf={nameOf}
+      highlight={highlight}
+    />
+  );
+  const meetingDetails = (
+      <div className="row">
+        <label className="field">
+          <span className="field-label">{t("Meeting name")}</span>
+          <input
+            type="text"
+            value={meetingName}
+            placeholder={t("e.g. Research sync")}
+            onChange={(e) => setMeetingName(e.target.value)}
+          />
+        </label>
+        <label className="field">
+          <span className="field-label">{t("Sessions per week")}</span>
+          <select
+            value={sessionsPerWeek}
+            onChange={(e) => setSessionsPerWeek(Number(e.target.value))}
+          >
+            {[1, 2, 3, 4, 5].map((n) => (
+              <option key={n} value={n}>
+                {n === 1 ? t("Once") : t("{n} times", { n })}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          <span className="field-label">{t("Meeting type")}</span>
+          <select
+            value={templateId && templates.some((x) => x.id === templateId) ? `custom:${templateId}` : type}
+            onChange={(e) => {
+              const v = e.target.value;
+              if (v.startsWith("custom:")) setTemplateId(v.slice(7));
+              else {
+                setTemplateId(null);
+                setType(v as MeetingType);
+              }
+            }}
+          >
+            <optgroup label={t("Built in")}>
+              {MEETING_TYPES.map((mt) => (
+                <option key={mt.value} value={mt.value}>
+                  {allTemplates.find((x) => x.builtin === mt.value)?.name || t(mt.label)}
+                </option>
+              ))}
+            </optgroup>
+            {templates.length > 0 && (
+              <optgroup label={t("My templates")}>
+                {templates.map((x) => (
+                  <option key={x.id} value={`custom:${x.id}`}>
+                    {x.name || t("Untitled template")}
+                  </option>
+                ))}
+              </optgroup>
             )}
-            <AvailabilityBoard
-              slots={meta.slots}
-              granularityMin={meta.granularityMin}
-              tz={meta.organizerTz}
-              weekdayOnly={meta.dateMode === "weekly"}
-              selected={mySelected}
-              maybe={myMaybe}
-              onChange={(next, nextMaybe) => {
-                if (!canEdit) return;
-                setMySelected(next);
-                if (nextMaybe) setMyMaybe(nextMaybe);
-                setAvailDirty(true);
-              }}
-              editable={canEdit}
-              paintOnly
-              participants={participants}
-              myId={myId}
-              nameOf={nameOf}
-            />
-            <div className="times-foot">
-              <span className="muted small">
-                {t("Your availability is included in the suggested times.")}
-              </span>
-              <button type="button" className="btn btn-primary btn-lg" onClick={() => go("dashboard")}>
-                {t("Done, see the dashboard")} <Icon name="arrowRight" size={18} />
-              </button>
-            </div>
-          </section>
-        </div>
-      ) : (
-        <>
-          {open && othersCount === 0 && participants.length > 0 && !meta.finalized && (
-            <div className="notice notice-info">
-              <span>
-                {t("Only your times are in so far. Suggestions will appear as guests respond.")}
-              </span>
-              <button type="button" className={`btn btn-sm ${copied ? "btn-success" : "btn-primary"}`} onClick={copyInvite}>
-              {copied ? (
-                <>
-                  <Icon name="check" /> {t("Copied")}
-                </>
-              ) : (
-                t("Copy invite link")
-              )}
-            </button>
-            </div>
-          )}
-
-          {participants.length > 0 && (
-          <div className="stats">
-            <div className="stat">
-              <div className="stat-label">{t("Responses")}</div>
-              <div className="stat-row">
-                <span className="stat-value">
-                  <CountUp value={participants.length} />
-                </span>
-                <span className="avatar-stack">
-                  {participants.slice(0, 6).map((p) => (
-                    <span
-                      key={p.id}
-                      className="avatar"
-                      title={p.codename}
-                      style={{ background: avatarColor(p.id) }}
-                    >
-                      {initial(p.codename)}
-                    </span>
-                  ))}
-                </span>
-              </div>
-            </div>
-            <div className="stat">
-              <div className="stat-label">{t("Best overlap")}</div>
-              <div className="stat-value">
-                {topStat && topStat.count > 0 ? `${topStat.count} / ${participants.length}` : "–"}
-              </div>
-              <div className="stat-sub">
-                {topStat && topStat.count > 0
-                  ? formatSlot(movedStarts?.get(topStat.ms) ?? topStat.ms, meta.organizerTz, meta.dateMode === "weekly")
-                  : t("No overlap yet")}
-              </div>
-            </div>
-            <div className="stat">
-              <div className="stat-label">{t("Time zones")}</div>
-              <div className="stat-value">
-                <CountUp value={zones.length} />
-              </div>
-              <div className="stat-sub">
-                {offsets.length > 1
-                  ? t("{a} to {b} · {n} hours apart", {
-                      a: tzInfo(offsets[0].z).city,
-                      b: tzInfo(offsets[offsets.length - 1].z).city,
-                      n: spanHours,
-                    })
-                  : zones.length === 1
-                  ? t("Everyone in {city}", { city: tzInfo(zones[0]).city })
-                  : ""}
-              </div>
-            </div>
-          </div>
-          )}
-
-        {lockedSessions.length > 0 && (
-          <div className="locked-banner">
-            {justLocked && <Confetti />}
-            <span className="locked-icon">
-              <Icon name="check" size={18} strokeWidth={2.6} />
-            </span>
-            <div className="locked-text">
-              <div className="locked-title">{t("Locked in: {time}", { time: lockedLabel })}</div>
-              {participants.length > 1 && (
-                <DayBand
-                  compact
-                  startMs={displaySessions[0].startMs}
-                  people={participants.map((p) => ({
-                    id: p.id,
-                    name: p.codename,
-                    tz: p.tz,
-                    away: displaySessions[0].missing.includes(p.id),
-                  }))}
-                />
-              )}
-              <div className="locked-sub">
-                {t("Send the final time to everyone who left an email, or download a calendar invite.")}
-              </div>
-              {meta.meetingLink ? (
-                <div className="locked-link">
-                  <Icon name="video" size={15} />
-                  <a href={meta.meetingLink} target="_blank" rel="noopener noreferrer">
-                    {t(meetingService(meta.meetingLink))}
-                  </a>
-                  <span>{t("is in the email, the invite and on your guests' page.")}</span>
-                </div>
-              ) : (
-                isAdmin && (
-                  <button type="button" className="locked-link locked-link-add" onClick={() => setEditOpen(true)}>
-                    <Icon name="video" size={15} /> {t("Add a meeting link (Zoom, Meet, Teams…)")}
-                  </button>
-                )
-              )}
-            </div>
-            <button type="button" className="btn btn-on-dark" onClick={() => setShowEmail(true)}>
-              <Icon name="mail" /> {t("Email & calendar invite")}
-            </button>
-          </div>
-        )}
-
-          <div className="org-layout">
-            {result ? (
-              <section className="org-results">
-                {peopleCard}
-                <div className="card">
-                  <div className="results-head">
-                    <h2>{t("Best times")}</h2>
-                    <div className="seg seg-sm" role="group" aria-label={t("Meeting length")}>
-                      {DURATIONS.map((d) => (
-                        <button
-                          type="button"
-                          key={d.min}
-                          className={durationMin === d.min ? "active" : ""}
-                          aria-pressed={durationMin === d.min}
-                          onClick={() => setDurationMin(d.min)}
-                        >
-                          {t(d.label)}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  <p className="hint">
-                    {t("Choose a meeting length to compare times. Suggestions update as people reply.")}
-                  </p>
-                  <details className="more-settings">
-                    <summary>{t("Meeting details")}</summary>
-                    <div className="row">
-                      <label className="field">
-                        <span className="field-label">{t("Meeting name")}</span>
-                        <input
-                          type="text"
-                          value={meetingName}
-                          placeholder={t("e.g. Research sync")}
-                          onChange={(e) => setMeetingName(e.target.value)}
-                        />
-                      </label>
-                      <label className="field">
-                        <span className="field-label">{t("Sessions per week")}</span>
-                        <select
-                          value={sessionsPerWeek}
-                          onChange={(e) => setSessionsPerWeek(Number(e.target.value))}
-                        >
-                          {[1, 2, 3, 4, 5].map((n) => (
-                            <option key={n} value={n}>
-                              {n === 1 ? t("Once") : t("{n} times", { n })}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <label className="field">
-                        <span className="field-label">{t("Meeting type")}</span>
-                        <select
-                          value={templateId && templates.some((x) => x.id === templateId) ? `custom:${templateId}` : type}
-                          onChange={(e) => {
-                            const v = e.target.value;
-                            if (v.startsWith("custom:")) setTemplateId(v.slice(7));
-                            else {
-                              setTemplateId(null);
-                              setType(v as MeetingType);
-                            }
-                          }}
-                        >
-                          <optgroup label={t("Built in")}>
-                            {MEETING_TYPES.map((mt) => (
-                              <option key={mt.value} value={mt.value}>
-                                {allTemplates.find((x) => x.builtin === mt.value)?.name || t(mt.label)}
-                              </option>
-                            ))}
-                          </optgroup>
-                          {templates.length > 0 && (
-                            <optgroup label={t("My templates")}>
-                              {templates.map((x) => (
-                                <option key={x.id} value={`custom:${x.id}`}>
-                                  {x.name || t("Untitled template")}
-                                </option>
-                              ))}
-                            </optgroup>
-                          )}
-                        </select>
-                      </label>
-                    </div>
-                  </details>
-                </div>
-                <ResultPanel
-                  result={result}
-                  meta={meta}
-                  participants={participants}
-                  nameOf={nameOf}
-                  onUse={isAdmin ? onUse : () => show(t("Open your private organizer link to pick a time"))}
-                  onHover={setHoverSessions}
-                  confirmed={lockedSessions}
-                />
-
-                {(common.length > 0 || result.kind === "ok") && (
-                  <CommonTimes
-                    meta={meta}
-                    firstWeekStarts={movedStarts}
-                    participants={participants}
-                    common={common}
-                    durationMin={durationMin}
-                    durationLabel={t(DURATIONS.find((d) => d.min === durationMin)?.label ?? `${durationMin} min`)}
-                    sessionsPerWeek={sessionsPerWeek}
-                    picks={picks}
-                    onPicks={setPicks}
-                    lockedStarts={lockedStarts}
-                    onHover={setHoverSessions}
-                    footer={
-                      <button
-                        type="button"
-                        className="btn btn-primary btn-block"
-                        disabled={pickedSessions.length === 0}
-                        onClick={() => {
-                          if (!isAdmin) {
-                            show(t("Open your private organizer link to pick a time"));
-                            return;
-                          }
-                          if (asOptions) setOptionSessions(pickedSessions);
-                          else onUse(pickedSessions);
-                        }}
-                      >
-                        {pickedSessions.length === 0
-                          ? t("Tick the times you want")
-                          : asOptions
-                          ? optionCount === 1
-                            ? t("Email this time window as an option")
-                            : t("Email these {n} times as options", { n: optionCount })
-                          : t(pickedSessions.length === 1 ? "Review this time" : "Review {n} selected times", {
-                              n: pickedSessions.length,
-                            })}
-                      </button>
-                    }
-                  />
-                )}
-              </section>
-            ) : (
-              <section className="org-results">
-                {peopleCard}
-                <div className="card empty-mini">
-                  <img src={waitArt} alt="" />
-                  <h2>{t(open ? "Waiting for responses" : "This poll closed without any responses.")}</h2>
-                  <p>
-                    {open
-                      ? t("Send the invite link to your group. The best times show up here as soon as people mark when they're free.")
-                      : isAdmin ? t("Reopen the poll to collect responses.") : t("You can still view the proposed dates below.")}
-                  </p>
-                  {open && (
-                    <button type="button" className="btn btn-primary" onClick={copyInvite}>
-                      <Icon name={copied ? "check" : "copy"} /> {t(copied ? "Copied" : "Copy invite link")}
-                    </button>
-                  )}
-                </div>
-              </section>
-            )}
-
-            {(participants.length > 0 || !open) && <section className="card org-grid">
-              <div className="results-head">
-                <h2>{t("Everyone's availability")}</h2>
-              </div>
-              <AvailabilityBoard
-                slots={meta.slots}
-                granularityMin={meta.granularityMin}
-                tz={meta.organizerTz}
-                weekdayOnly={meta.dateMode === "weekly"}
-                selected={mySelected}
-                onChange={() => {}}
-                editable={false}
-                participants={participants}
-                myId={myId}
-                nameOf={nameOf}
-                highlight={highlight}
-              />
-            </section>}
-          </div>
-        </>
-      )}
-
+          </select>
+        </label>
+      </div>
+  );
+  const suggestions = result && (
+    <ResultPanel
+      result={result}
+      meta={meta}
+      participants={participants}
+      nameOf={nameOf}
+      onUse={isAdmin ? onUse : () => show(t("Open your private organizer link to pick a time"))}
+      onHover={setHoverSessions}
+      confirmed={lockedSessions}
+    />
+  );
+  const allTimes = result && (common.length > 0 || result.kind === "ok") && (
+    <CommonTimes
+      meta={meta}
+      firstWeekStarts={movedStarts}
+      participants={participants}
+      common={common}
+      durationMin={durationMin}
+      durationLabel={t(DURATIONS.find((d) => d.min === durationMin)?.label ?? `${durationMin} min`)}
+      sessionsPerWeek={sessionsPerWeek}
+      picks={picks}
+      onPicks={setPicks}
+      lockedStarts={lockedStarts}
+      onHover={setHoverSessions}
+      footer={
+        <button
+          type="button"
+          className="btn btn-primary btn-block"
+          disabled={pickedSessions.length === 0}
+          onClick={() => {
+            if (!isAdmin) {
+              show(t("Open your private organizer link to pick a time"));
+              return;
+            }
+            if (asOptions) setOptionSessions(pickedSessions);
+            else onUse(pickedSessions);
+          }}
+        >
+          {pickedSessions.length === 0
+            ? t("Tick the times you want")
+            : asOptions
+            ? optionCount === 1
+              ? t("Email this time window as an option")
+              : t("Email these {n} times as options", { n: optionCount })
+            : t(pickedSessions.length === 1 ? "Review this time" : "Review {n} selected times", {
+                n: pickedSessions.length,
+              })}
+        </button>
+      }
+    />
+  );
+  const lockedBand = displaySessions.length > 0 && participants.length > 1 && (
+    <DayBand
+      compact
+      startMs={displaySessions[0].startMs}
+      people={participants.map((p) => ({
+        id: p.id,
+        name: p.codename,
+        tz: p.tz,
+        away: displaySessions[0].missing.includes(p.id),
+      }))}
+    />
+  );
+  const dialogs = (
+    <>
       {qrOpen && (
         <Dialog title={t("QR code for the invite link")} className="modal-narrow invite-dialog" onClose={() => setQrOpen(false)}>
           <InviteQR url={invite} title={meta.title} />
@@ -1177,6 +903,327 @@ function Organizer() {
         />
       )}
       {node}
+    </>
+  );
+
+  if (nativeUI.Poll) return (
+    <nativeUI.Poll view={{
+      id: pollId, title: meta.title || t("Meeting poll"), open, mine: !!isAdmin, canEdit, view, go,
+      dates: datesLabel, hours: hoursLabel, zone: zone.city,
+      deadline: meta.deadline, deadlinePassed, replies: participants.length, others: othersCount,
+      copyInvite: () => void copyInvite(), copied, share: () => void share(), remind: () => void remind(),
+      showQR: () => setQrOpen(true), edit: () => setEditOpen(true), toggleOpen,
+      remove: mailerEnabled ? askDelete : undefined,
+      hasTimes, saveLabel, timesSaved, notices, fillBox, myBoard, everyone, people: peopleCard,
+      duration: durationMin, setDuration: setDurationMin, durations: DURATIONS, meetingDetails, suggestions, allTimes,
+      locked: displaySessions.length ? {
+        sessions: displaySessions, tz: meta.organizerTz, band: lockedBand, link: meta.meetingLink,
+        fresh: justLocked, notify: () => setShowEmail(true),
+      } : undefined,
+      dialogs,
+    }} />
+  );
+
+  return (
+    <div>
+      <div className="page-head page-head-row page-head-sticky">
+        <div>
+          <div className="title-row">
+            <h1 className="page-title">{meta.title || t("Meeting poll")}</h1>
+            <span className={`status-pill ${open ? "ok" : "muted"}`}>
+              <span className="dot" />
+              {open ? t("Collecting responses") : t("Closed")}
+            </span>
+          </div>
+          <p className="page-sub">
+            {datesLabel}
+            {datesLabel ? " · " : ""}
+            {hoursLabel} · {t("Your time zone: {zone}", { zone: `${zone.city} (${zone.abbr})` })}
+            {open && meta.deadline && (
+              <>
+                {" · "}
+                <span className={deadlinePassed ? "deadline passed" : "deadline"}>
+                  {t(deadlinePassed ? "Deadline passed {date}" : "Respond by {date}", {
+                    date: DateTime.fromISO(meta.deadline).toFormat("ccc, LLL d"),
+                  })}
+                </span>
+              </>
+            )}
+          </p>
+        </div>
+        <div className="head-actions">
+          <button
+            type="button"
+            hidden={open && !participants.length && view === "dashboard"}
+            className={`btn ${copied ? "btn-success" : ""}`}
+            onClick={copyInvite}
+            aria-label={t("Copy invite link")}
+          >
+            <Icon name={copied ? "check" : "copy"} />
+            <span className="copy-invite-label">{copied ? t("Copied") : t("Copy invite link")}</span>
+          </button>
+          {canShare && (
+            <button
+              type="button"
+              className="icon-btn icon-btn-lg"
+              aria-label={t("Share invite link")}
+              title={t("Share invite link")}
+              onClick={() => void share()}
+            >
+              <Icon name="share" size={18} />
+            </button>
+          )}
+          <div className="menu-root">
+            <button
+              type="button"
+              className="icon-btn icon-btn-lg"
+              aria-label={t("Show invite QR code")}
+              aria-haspopup="dialog"
+              title={t("Show invite QR code")}
+              onClick={() => setQrOpen((o) => !o)}
+            >
+              <Icon name="qr" size={18} />
+            </button>
+          </div>
+          {isAdmin && (
+            <button
+              type="button"
+              className="icon-btn icon-btn-lg"
+              aria-label={t("Poll settings")}
+              title={t("Poll settings")}
+              onClick={() => setEditOpen(true)}
+            >
+              <Icon name="settings" size={18} />
+            </button>
+          )}
+          {isAdmin && (
+            <button
+              type="button"
+              className="icon-btn icon-btn-lg"
+              aria-label={open ? t("Close poll") : t("Reopen poll")}
+              title={open ? t("Close poll: stop taking answers (you can reopen it)") : t("Reopen poll")}
+              onClick={toggleOpen}
+            >
+              <Icon name={open ? "lock" : "unlock"} size={18} />
+            </button>
+          )}
+          {isAdmin && mailerEnabled && (
+            <button
+              type="button"
+              className="icon-btn icon-btn-lg icon-btn-danger"
+              aria-label={t("Delete poll…")}
+              title={t("Delete poll…")}
+              onClick={askDelete}
+            >
+              <Icon name="trash" size={18} />
+            </button>
+          )}
+          {view === "times" ? (
+            <button type="button" className="btn btn-primary" onClick={() => go("dashboard")}>
+              {t("Dashboard")} <Icon name="arrowRight" />
+            </button>
+          ) : (
+            canEdit && (
+              <button type="button" className="btn btn-dark" onClick={() => go("times")}>
+                <Icon name="calendar" />
+                {hasTimes ? t("Edit my times") : t("Add my times")}
+              </button>
+            )
+          )}
+        </div>
+      </div>
+
+      {notices}
+      {view === "times" ? (
+        <div className="times-layout">
+          <SetupRail hasMine={timesSaved} onDashboard={() => go("dashboard")} />
+          <section className="card times-main">
+            <div className="results-head">
+              <h2>{t("Your availability")}</h2>
+              <span className="muted small" role="status">{saveLabel}</span>
+            </div>
+            {canEdit && fillBox}
+            {myBoard}
+            <div className="times-foot">
+              <span className="muted small">
+                {t("Your availability is included in the suggested times.")}
+              </span>
+              <button type="button" className="btn btn-primary btn-lg" onClick={() => go("dashboard")}>
+                {t("Done, see the dashboard")} <Icon name="arrowRight" size={18} />
+              </button>
+            </div>
+          </section>
+        </div>
+      ) : (
+        <>
+          {open && othersCount === 0 && participants.length > 0 && !meta.finalized && (
+            <div className="notice notice-info">
+              <span>
+                {t("Only your times are in so far. Suggestions will appear as guests respond.")}
+              </span>
+              <button type="button" className={`btn btn-sm ${copied ? "btn-success" : "btn-primary"}`} onClick={copyInvite}>
+              {copied ? (
+                <>
+                  <Icon name="check" /> {t("Copied")}
+                </>
+              ) : (
+                t("Copy invite link")
+              )}
+            </button>
+            </div>
+          )}
+
+          {participants.length > 0 && (
+          <div className="stats">
+            <div className="stat">
+              <div className="stat-label">{t("Responses")}</div>
+              <div className="stat-row">
+                <span className="stat-value">
+                  <CountUp value={participants.length} />
+                </span>
+                <span className="avatar-stack">
+                  {participants.slice(0, 6).map((p) => (
+                    <span
+                      key={p.id}
+                      className="avatar"
+                      title={p.codename}
+                      style={{ background: avatarColor(p.id) }}
+                    >
+                      {initial(p.codename)}
+                    </span>
+                  ))}
+                </span>
+              </div>
+            </div>
+            <div className="stat">
+              <div className="stat-label">{t("Best overlap")}</div>
+              <div className="stat-value">
+                {topStat && topStat.count > 0 ? `${topStat.count} / ${participants.length}` : "–"}
+              </div>
+              <div className="stat-sub">
+                {topStat && topStat.count > 0
+                  ? formatSlot(movedStarts?.get(topStat.ms) ?? topStat.ms, meta.organizerTz, meta.dateMode === "weekly")
+                  : t("No overlap yet")}
+              </div>
+            </div>
+            <div className="stat">
+              <div className="stat-label">{t("Time zones")}</div>
+              <div className="stat-value">
+                <CountUp value={zones.length} />
+              </div>
+              <div className="stat-sub">
+                {offsets.length > 1
+                  ? t("{a} to {b} · {n} hours apart", {
+                      a: tzInfo(offsets[0].z).city,
+                      b: tzInfo(offsets[offsets.length - 1].z).city,
+                      n: spanHours,
+                    })
+                  : zones.length === 1
+                  ? t("Everyone in {city}", { city: tzInfo(zones[0]).city })
+                  : ""}
+              </div>
+            </div>
+          </div>
+          )}
+
+        {lockedSessions.length > 0 && (
+          <div className="locked-banner">
+            {justLocked && <Confetti />}
+            <span className="locked-icon">
+              <Icon name="check" size={18} strokeWidth={2.6} />
+            </span>
+            <div className="locked-text">
+              <div className="locked-title">{t("Locked in: {time}", { time: lockedLabel })}</div>
+              {lockedBand}
+              <div className="locked-sub">
+                {t("Send the final time to everyone who left an email, or download a calendar invite.")}
+              </div>
+              {meta.meetingLink ? (
+                <div className="locked-link">
+                  <Icon name="video" size={15} />
+                  <a href={meta.meetingLink} target="_blank" rel="noopener noreferrer">
+                    {t(meetingService(meta.meetingLink))}
+                  </a>
+                  <span>{t("is in the email, the invite and on your guests' page.")}</span>
+                </div>
+              ) : (
+                isAdmin && (
+                  <button type="button" className="locked-link locked-link-add" onClick={() => setEditOpen(true)}>
+                    <Icon name="video" size={15} /> {t("Add a meeting link (Zoom, Meet, Teams…)")}
+                  </button>
+                )
+              )}
+            </div>
+            <button type="button" className="btn btn-on-dark" onClick={() => setShowEmail(true)}>
+              <Icon name="mail" /> {t("Email & calendar invite")}
+            </button>
+          </div>
+        )}
+
+          <div className="org-layout">
+            {result ? (
+              <section className="org-results">
+                {peopleCard}
+                <div className="card">
+                  <div className="results-head">
+                    <h2>{t("Best times")}</h2>
+                    <div className="seg seg-sm" role="group" aria-label={t("Meeting length")}>
+                      {DURATIONS.map((d) => (
+                        <button
+                          type="button"
+                          key={d.min}
+                          className={durationMin === d.min ? "active" : ""}
+                          aria-pressed={durationMin === d.min}
+                          onClick={() => setDurationMin(d.min)}
+                        >
+                          {t(d.label)}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <p className="hint">
+                    {t("Choose a meeting length to compare times. Suggestions update as people reply.")}
+                  </p>
+                  <details className="more-settings">
+                    <summary>{t("Meeting details")}</summary>
+                    {meetingDetails}
+                  </details>
+                </div>
+                {suggestions}
+
+                {allTimes}
+              </section>
+            ) : (
+              <section className="org-results">
+                {peopleCard}
+                <div className="card empty-mini">
+                  <img src={waitArt} alt="" />
+                  <h2>{t(open ? "Waiting for responses" : "This poll closed without any responses.")}</h2>
+                  <p>
+                    {open
+                      ? t("Send the invite link to your group. The best times show up here as soon as people mark when they're free.")
+                      : isAdmin ? t("Reopen the poll to collect responses.") : t("You can still view the proposed dates below.")}
+                  </p>
+                  {open && (
+                    <button type="button" className="btn btn-primary" onClick={copyInvite}>
+                      <Icon name={copied ? "check" : "copy"} /> {t(copied ? "Copied" : "Copy invite link")}
+                    </button>
+                  )}
+                </div>
+              </section>
+            )}
+
+            {(participants.length > 0 || !open) && <section className="card org-grid">
+              <div className="results-head">
+                <h2>{t("Everyone's availability")}</h2>
+              </div>
+              {everyone}
+            </section>}
+          </div>
+        </>
+      )}
+
+      {dialogs}
     </div>
   );
 }

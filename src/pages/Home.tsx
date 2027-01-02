@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate, useOutletContext } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { DateTime } from "luxon";
 import DayBand from "../components/DayBand";
 import HeroBand from "../components/HeroBand";
@@ -16,6 +16,7 @@ import { googleFirstName, useUser } from "../lib/useUser";
 import { copyText, useToast } from "../lib/useToast";
 import { inviteLink, isNative, tap } from "../lib/native";
 import { t } from "../lib/i18n";
+import { nativeUI } from "../lib/nativeUI";
 import LandingCopy from "../components/LandingCopy";
 
 /**
@@ -33,14 +34,12 @@ export default function Home() {
           <button type="button" className="btn btn-sm" onClick={state.retry}>{t("Try again")}</button>
         </div>
       )}
-      {state.cards.length ? <Hub {...state} /> : <Landing />}
+      {nativeUI.Home ? <nativeUI.Home state={state} /> : state.cards.length ? <Hub {...state} /> : <Landing />}
     </>
   );
 }
 
 function Landing() {
-  const content = useOutletContext<{ emptyHome?: React.ReactElement } | undefined>();
-  if (content?.emptyHome) return content.emptyHome;
   return (
     <div className="landing">
       <section className="landing-hero">
@@ -130,11 +129,7 @@ function Hub({ cards, loading, total, more, showMore }: ReturnType<typeof usePol
 
   return (
     <div className="hub">
-      {isNative ? (
-        fresh > 0 && <p className="ios-replies" role="status">
-          {t(fresh === 1 ? "1 new reply since your last visit" : "{n} new replies since your last visit", { n: fresh })}
-        </p>
-      ) : <header className="hub-head">
+      <header className="hub-head">
         <div>
           <p className="hub-hello">{name ? t(`${greeting()}, {name}`, { name }) : t(greeting())}</p>
           <h1 className="page-title">
@@ -146,7 +141,7 @@ function Hub({ cards, loading, total, more, showMore }: ReturnType<typeof usePol
         <Link to="/new" className="btn btn-primary btn-lg hub-new" onClick={tap}>
           <Icon name="plus" size={18} /> {t("New poll")}
         </Link>
-      </header>}
+      </header>
 
       {active.length > 0 && (
         <Section title={t("Collecting replies")} count={active.length}>

@@ -44,7 +44,7 @@ html.native body { background: var(--bg); }
 .ios-app .ios-page .page-sub { line-height: 1.52; margin-top: 9px; color: var(--text-dim); }
 .ios-app .btn { min-height: 44px; }
 .ios-app .btn-primary { border-radius: 15px; }
-.ios-app .ios-back, .ios-tutorial, .ios-skip, .ios-legal a {
+.ios-tutorial, .ios-skip, .ios-legal a {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -57,7 +57,6 @@ html.native body { background: var(--bg); }
   border: 0;
   text-decoration: none;
 }
-.ios-app .ios-back { margin: -10px auto 4px -5px; gap: 2px; }
 
 .ios-app .content:has(.ios-dock)::after {
   content: "";
@@ -237,10 +236,6 @@ html.native body { background: var(--bg); }
 .ios-detail .setting-name { font-size: 1rem; }
 .ios-detail .setting-note { font-size: .875rem; }
 .ios-detail .setting-input { font-size: max(1rem, 16px); }
-.native .tour .btn { min-height: 44px; }
-.native .tour .tour-pop { border-radius: 22px; }
-.native .tour .tour-actions .btn-primary { padding-inline: 16px; }
-.native .tour .tour-actions .btn:focus-visible { outline-offset: 2px; }
 @media (min-width: 700px) {
   .ios-app .content { padding-top: calc(32px + var(--safe-top)) !important; }
   .ios-welcome { padding-bottom: 4vh; }

@@ -1,0 +1,211 @@
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { useNavigate } from "react-router-dom";
+import Dialog from "../components/Dialog";
+import Icon, { type IconName } from "../components/Icon";
+import { setAskHost, type Question } from "../lib/ask";
+import { tick } from "../lib/native";
+import { say } from "../lib/social";
+
+/** Set as a bar's back button is used, so the next screen slides in from the left. */
+export const going = { back: false };
+
+interface BarProps {
+  title: ReactNode;
+  /** Route of the screen above this one. */
+  back?: string;
+  /** Reachable from several screens: return to the one it was opened from. */
+  stacked?: boolean;
+  onBack?: () => void;
+  /** "close" for a full-screen task, "back" for a screen in a stack. */
+  kind?: "back" | "close";
+  /** Show the title from the start, for screens without a large title. */
+  pinned?: boolean;
+  children?: ReactNode;
+}
+
+/**
+ * The bar at the top of every screen below a tab: one way out on the left,
+ * the title once the large one has scrolled away, actions on the right.
+ * A swipe in from the left edge does the same as the back button.
+ */
+export function NavBar({ title, back, stacked, onBack, kind = "back", pinned, children }: BarProps) {
+  const navigate = useNavigate();
+  const mark = useRef<HTMLSpanElement>(null);
+  const bar = useRef<HTMLElement>(null);
+  const [scrolled, setScrolled] = useState(false);
+  const leave = () => {
+    tick();
+    if (onBack) return onBack();
+    going.back = true;
+    if (stacked && window.history.state?.idx > 0) navigate(-1);
+    else navigate(back ?? "/", { replace: true });
+  };
+  const latest = useRef(leave);
+  latest.current = leave;
+
+  useEffect(() => {
+    if (!mark.current || typeof IntersectionObserver === "undefined") return;
+    const seen = new IntersectionObserver(([e]) => setScrolled(!e.isIntersecting));
+    seen.observe(mark.current);
+    return () => seen.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (kind !== "back") return;
+    let start: { x: number; y: number; page: HTMLElement | null; moved: boolean } | undefined;
+    const settle = () => {
+      if (start?.page) start.page.style.transform = "";
+      start = undefined;
+    };
+    const down = (e: TouchEvent) => {
+      const p = e.touches[0];
+      // The shell keeps a spare bar for pages that are still loading.
+      if (e.touches.length > 1 || p.clientX > 24 || !bar.current?.offsetParent || document.querySelector("dialog[open]")) return;
+      start = { x: p.clientX, y: p.clientY, page: document.querySelector(".ios-page"), moved: false };
+    };
+    const move = (e: TouchEvent) => {
+      if (!start) return;
+      const dx = e.touches[0].clientX - start.x;
+      const dy = Math.abs(e.touches[0].clientY - start.y);
+      if (!start.moved && dy > 12 && dy > dx) return settle();
+      if (dx > 8) start.moved = true;
+      if (start.moved && start.page) start.page.style.transform = `translateX(${Math.max(0, dx)}px)`;
+    };
+    const up = (e: TouchEvent) => {
+      const far = !!start?.moved && e.changedTouches[0].clientX - start.x > 84;
+      settle();
+      if (far) latest.current();
+    };
+    window.addEventListener("touchstart", down, { passive: true });
+    window.addEventListener("touchmove", move, { passive: true });
+    window.addEventListener("touchend", up);
+    window.addEventListener("touchcancel", settle);
+    return () => {
+      settle();
+      window.removeEventListener("touchstart", down);
+      window.removeEventListener("touchmove", move);
+      window.removeEventListener("touchend", up);
+      window.removeEventListener("touchcancel", settle);
+    };
+  }, [kind]);
+
+  return (
+    <>
+      <span ref={mark} className="ios-nav-mark" aria-hidden="true" />
+      <header ref={bar} className="ios-nav" data-scrolled={scrolled || undefined} data-pinned={pinned || undefined}>
+        <button
+          type="button"
+          className="bar-btn"
+          aria-label={kind === "close" ? say("关闭", "Close") : say("返回", "Back")}
+          onClick={leave}
+        >
+          <Icon name={kind === "close" ? "x" : "chevronLeft"} size={22} />
+        </button>
+        <span className="ios-nav-title" aria-hidden={!pinned || undefined}>{title}</span>
+        <span className="ios-nav-actions">{children}</span>
+      </header>
+    </>
+  );
+}
+
+/** The one action a full-screen task leads to, always within reach of a thumb. */
+export function BottomBar({ note, children }: { note?: ReactNode; children: ReactNode }) {
+  const [root, setRoot] = useState<Element | null>(null);
+  useEffect(() => setRoot(document.querySelector(".ios-app")), []);
+  return root && createPortal(
+    <div className="ios-bar">
+      <div>
+        {note && <div className="ios-bar-note">{note}</div>}
+        {children}
+      </div>
+    </div>,
+    root,
+  );
+}
+
+export function Segments<T extends string>({ value, options, onChange, label }: {
+  value: T;
+  options: { id: T; label: ReactNode }[];
+  onChange: (next: T) => void;
+  label: string;
+}) {
+  return (
+    <div className="ios-seg" role="group" aria-label={label}>
+      {options.map((o) => (
+        <button
+          type="button"
+          key={o.id}
+          aria-pressed={o.id === value}
+          onClick={() => {
+            if (o.id === value) return;
+            tick();
+            onChange(o.id);
+          }}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** A titled group of rows on one surface. */
+export function Group({ title, note, children }: { title?: ReactNode; note?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="ios-section">
+      {title && <h2>{title}</h2>}
+      <div className="ios-rows">{children}</div>
+      {note && <p className="ios-footnote">{note}</p>}
+    </section>
+  );
+}
+
+export function RowButton({ icon, label, value, onClick, danger, chevron = true }: {
+  icon?: IconName;
+  label: ReactNode;
+  value?: ReactNode;
+  onClick: () => void;
+  danger?: boolean;
+  chevron?: boolean;
+}) {
+  return (
+    <button type="button" className="ios-line" data-danger={danger || undefined} onClick={onClick}>
+      {icon && <Icon name={icon} size={20} className="ios-line-icon" />}
+      <span className="ios-line-label">{label}</span>
+      {value && <span className="ios-line-value">{value}</span>}
+      {chevron && <Icon name="chevronRight" size={16} className="ios-line-chevron" />}
+    </button>
+  );
+}
+
+/** Shows `ask()` questions as an alert in the app's own language. */
+export function AskHost() {
+  const [open, setOpen] = useState<{ q: Question; done: (yes: boolean) => void }>();
+  useEffect(() => {
+    setAskHost((q) => new Promise((resolve) => setOpen((prev) => {
+      prev?.done(false);
+      return { q, done: resolve };
+    })));
+    return () => setAskHost(undefined);
+  }, []);
+  if (!open) return null;
+  const finish = (yes: boolean) => {
+    setOpen(undefined);
+    open.done(yes);
+  };
+  const { title, body, yes, no, danger } = open.q;
+  return (
+    <Dialog title={title} alert className="modal-narrow" onClose={() => finish(false)}>
+      {body && <p className="modal-text">{body}</p>}
+      <div className="btn-row modal-actions">
+        <button type="button" className="btn btn-ghost" onClick={() => finish(false)}>
+          {no ?? say("取消", "Cancel")}
+        </button>
+        <button type="button" className={danger ? "btn btn-danger" : "btn btn-primary"} onClick={() => finish(true)}>
+          {yes}
+        </button>
+      </div>
+    </Dialog>
+  );
+}

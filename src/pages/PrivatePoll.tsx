@@ -10,12 +10,16 @@ import { getLang, uses24h } from "../lib/i18n";
 import { useToast, copyText } from "../lib/useToast";
 import { addToCalendar, isNative, SITE_URL, shareLink, canShare } from "../lib/native";
 import { savePrivateCalendar } from "../lib/privateCalendar";
+import { ask, type Question } from "../lib/ask";
+import { nativeUI } from "../lib/nativeUI";
 import type { PrivateMeeting, Command, Reply } from "../lib/socialTypes";
 
 export default function PrivatePoll() {
   const { id = "" } = useParams();
+  const { data } = useSocial();
+  if (nativeUI.Private && data?.me) return <Detail key={id} id={id} />;
   return (
-    <Gate title={say("受邀排期", "Private poll")} icon="bell">
+    <Gate title={say("受邀排期", "Private poll")} icon="bell" back={nativeUI.NavBar && { to: "/", label: "" }}>
       <Detail key={id} id={id} />
     </Gate>
   );
@@ -57,7 +61,7 @@ function Detail({ id }: { id: string }) {
       ) : (
         !error && <p>{say("正在加载…", "Loading…")}</p>
       )}
-      <Link to="/notifications">{say("查看所有通知", "All notifications")}</Link>
+      {!nativeUI.Private && <Link to="/notifications">{say("查看所有通知", "All notifications")}</Link>}
     </>
   );
 }
@@ -111,8 +115,8 @@ function Meeting({ m, reload }: { m: PrivateMeeting; reload: () => Promise<void>
     if (!group.has(label)) group.set(label, []);
     group.get(label)!.push(t);
   }
-  async function submit(c: Command, notice = say("已更新", "Updated"), confirm = "") {
-    if (busy || (confirm && !window.confirm(confirm))) return;
+  async function submit(c: Command, notice = say("已更新", "Updated"), question?: Question) {
+    if (busy || (question && !(await ask(question)))) return;
     setBusy(true);
     try {
       await run(c);
@@ -126,7 +130,7 @@ function Meeting({ m, reload }: { m: PrivateMeeting; reload: () => Promise<void>
         choose(c.selection);
       }
       if (c.op === "delete" || c.op === "block") {
-        nav("/notifications", { replace: true });
+        nav(nativeUI.Private ? "/" : "/notifications", { replace: true });
         return;
       }
       show(notice);
@@ -151,7 +155,11 @@ function Meeting({ m, reload }: { m: PrivateMeeting; reload: () => Promise<void>
       void submit(
         { op: "confirm", id, revision, start: t },
         say("已确认", "Confirmed"),
-        say("确认会议时间？", "Confirm this time?") + "\n" + localTime(t, zone),
+        {
+          title: say("确定这个时间？", "Confirm this time?"),
+          body: localTime(t, zone) + say("。受邀人会收到通知。", ". Guests will be notified."),
+          yes: say("确定", "Confirm"),
+        },
       );
       return;
     }
@@ -164,6 +172,43 @@ function Meeting({ m, reload }: { m: PrivateMeeting; reload: () => Promise<void>
       show(say("请保持此页面打开", "Keep this page open"));
     }
   }
+  function addTime(local: string) {
+    const value = DateTime.fromISO(local, { zone }).toMillis();
+    if (!(value > Date.now()) || value % 900000) {
+      show(say("请选未来的整刻钟时间", "Choose a future quarter hour"));
+      return false;
+    }
+    setRevised([...new Set([...revised, value])].sort((a, b) => a - b));
+    return true;
+  }
+  const reopen = () =>
+    void submit({ op: "reopen", id, revision, options: revised }, say("已重新征集", "Reopened"), {
+      title: say("重新征集时间？", "Ask for times again?"),
+      body: say("上一轮选择会清除，受邀人会收到通知。", "Earlier answers will be cleared and guests notified."),
+      yes: say("重新征集", "Ask again"),
+    });
+  function snooze() {
+    if (later(m)) nav("/");
+    else show(say("无法保存", "Unable to save"));
+  }
+  const copyLink = async () =>
+    show(
+      (await copyText(link))
+        ? say("已复制，仅受邀账号可打开", "Copied. Invited accounts only.")
+        : say("复制失败", "Copy failed"),
+    );
+  const share = () =>
+    void shareLink({ title: "MeetSpan", text: say("仅受邀账号可打开", "Invited accounts only"), url: link });
+  const openCalendar = () =>
+    void calendar(m).catch(() => show(say("无法打开日历", "Calendar unavailable")));
+  if (nativeUI.Private) return (
+    <nativeUI.Private view={{
+      m, zone, host, confirmed, cancelled, ended, closed, days: [...group], counts, best, chosen, saved,
+      editing: edit, setEditing: setEdit, select, addTime, reopen, canReopen: revised.length > 0, reply,
+      submit: (c, notice, question) => void submit(c, notice, question), snooze,
+      copyLink: () => void copyLink(), share: canShare ? share : undefined, addToCalendar: openCalendar, busy, toast: node,
+    }} />
+  );
   return (
     <fieldset disabled={busy} className="ms-body ms-stack">
       <section className="card ms-stack">
@@ -207,9 +252,7 @@ function Meeting({ m, reload }: { m: PrivateMeeting; reload: () => Promise<void>
                 )}
                 <button
                   className="btn"
-                  onClick={() =>
-                    void calendar(m).catch(() => show(say("无法打开日历", "Calendar unavailable")))
-                  }
+                  onClick={openCalendar}
                 >
                   {say("加入日历", "Add to calendar")}
                 </button>
@@ -226,26 +269,14 @@ function Meeting({ m, reload }: { m: PrivateMeeting; reload: () => Promise<void>
           <div className="ms-actions">
             <button
               className="btn btn-sm"
-              onClick={async () =>
-                show(
-                  (await copyText(link))
-                    ? say("已复制，仅受邀账号可打开", "Copied. Invited accounts only.")
-                    : say("复制失败", "Copy failed"),
-                )
-              }
+              onClick={() => void copyLink()}
             >
               {say("复制私密链接", "Copy private link")}
             </button>
             {canShare && (
               <button
                 className="btn btn-sm"
-                onClick={() =>
-                  void shareLink({
-                    title: "MeetSpan",
-                    text: say("仅受邀账号可打开", "Invited accounts only"),
-                    url: link,
-                  })
-                }
+                onClick={share}
               >
                 {say("分享", "Share")}
               </button>
@@ -286,15 +317,7 @@ function Meeting({ m, reload }: { m: PrivateMeeting; reload: () => Promise<void>
               />
               <button
                 className="btn"
-                onClick={() => {
-                  const value = DateTime.fromISO(extra, { zone }).toMillis();
-                  if (!(value > Date.now()) || value % 900000) {
-                    show(say("请选未来的整刻钟时间", "Choose a future quarter hour"));
-                    return;
-                  }
-                  setRevised([...new Set([...revised, value])].sort((a, b) => a - b));
-                  setExtra("");
-                }}
+                onClick={() => addTime(extra) && setExtra("")}
               >
                 {say("增加", "Add")}
               </button>
@@ -328,13 +351,7 @@ function Meeting({ m, reload }: { m: PrivateMeeting; reload: () => Promise<void>
             <button
               className="btn btn-primary"
               disabled={!revised.length}
-              onClick={() =>
-                void submit(
-                  { op: "reopen", id, revision, options: revised },
-                  say("已重新征集", "Reopened"),
-                  say("清除上一轮选择并通知受邀人？", "Clear previous votes and notify guests?"),
-                )
-              }
+              onClick={reopen}
             >
               {say("重新征集", "Reopen poll")}
             </button>
@@ -353,10 +370,7 @@ function Meeting({ m, reload }: { m: PrivateMeeting; reload: () => Promise<void>
                 ))}
                 <button
                   className="btn"
-                  onClick={() => {
-                    if (later(m)) nav("/");
-                    else show(say("无法保存", "Unable to save"));
-                  }}
+                  onClick={snooze}
                 >
                   {say("1 小时后再处理", "Snooze 1 hour")}
                 </button>
@@ -394,7 +408,7 @@ function Meeting({ m, reload }: { m: PrivateMeeting; reload: () => Promise<void>
                       void submit(
                         { op: "revoke", id, revision, peer: p.id },
                         say("已撤销", "Revoked"),
-                        say("撤销这位受邀人的访问权限？", "Revoke access for this guest?"),
+                        { title: say("撤销这位受邀人的访问权限？", "Revoke access for this guest?"), yes: say("撤销", "Revoke"), danger: true },
                       )
                     }
                   >
@@ -416,7 +430,7 @@ function Meeting({ m, reload }: { m: PrivateMeeting; reload: () => Promise<void>
                     void submit(
                       { op: "cancel", id, revision },
                       say("已取消", "Cancelled"),
-                      say("取消这场排期并通知受邀人？", "Cancel and notify guests?"),
+                      { title: say("取消这场排期并通知受邀人？", "Cancel and notify guests?"), yes: say("取消排期", "Cancel poll"), danger: true },
                     )
                   }
                 >
@@ -431,7 +445,7 @@ function Meeting({ m, reload }: { m: PrivateMeeting; reload: () => Promise<void>
                   void submit(
                     { op: "delete", id, revision },
                     "",
-                    say("为所有人永久删除此排期？", "Permanently delete for everyone?"),
+                    { title: say("为所有人永久删除此排期？", "Permanently delete for everyone?"), yes: say("删除", "Delete"), danger: true },
                   )
                 }
               >
@@ -449,7 +463,7 @@ function Meeting({ m, reload }: { m: PrivateMeeting; reload: () => Promise<void>
               void submit(
                 { op: "report", peer: m.owner },
                 say("举报已提交", "Report submitted"),
-                say("举报发起人？", "Report organizer?"),
+                { title: say("举报发起人？", "Report organizer?"), yes: say("举报", "Report") },
               )
             }
           >
@@ -461,7 +475,7 @@ function Meeting({ m, reload }: { m: PrivateMeeting; reload: () => Promise<void>
               void submit(
                 { op: "block", peer: m.owner },
                 "",
-                say("屏蔽发起人并移除双方邀请？", "Block organizer and remove mutual invitations?"),
+                { title: say("屏蔽发起人并移除双方邀请？", "Block organizer and remove mutual invitations?"), yes: say("屏蔽", "Block"), danger: true },
               )
             }
           >

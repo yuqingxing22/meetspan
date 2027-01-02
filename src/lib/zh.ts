@@ -134,7 +134,6 @@ export const ZH: Record<string, string> = {
   "Terms of use": "使用条款",
   "Sending…": "发送中…",
   "Delete poll…": "删除排期…",
-  "To confirm, type “{word}” below": "请在下面输入“{word}”以确认",
   "Delete poll": "删除排期",
   "Deleting…": "删除中…",
   "Delete this poll?": "确认删除这个排期？",

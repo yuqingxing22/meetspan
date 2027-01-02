@@ -146,7 +146,7 @@ export default function SmartEntry({
     <>
       <button type="button" className="btn smart-entry-trigger" onClick={() => setOpen(true)}>
         <Icon name="sparkles" />
-        {isNative ? say("识别填写", "Fill from text or photo") : say("识别填写", "Fill from text")}
+        {isNative ? say("识别填写", "Autofill") : say("识别填写", "Fill from text")}
       </button>
       {open && (
         <Dialog

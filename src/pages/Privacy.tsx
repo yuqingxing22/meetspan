@@ -64,7 +64,7 @@ const EN: Section[] = [
   {
     h: "Your choices",
     p: [
-      "You can use MeetSpan without signing in or giving an email address. You can sign out at any time, and change or remove your settings and email templates on the Settings page. If you have signed in, you can delete your account yourself under Settings → Account → Delete account: this removes every poll you created (with its replies and email addresses), your own replies in other people’s polls, your weekly schedule, settings and email templates, and the account itself, and it cannot be undone. An organizer can close a poll with the lock button on its organizer page, or delete it for good, with its replies and email addresses, with the delete button there (or several at once under Settings → Your polls). Anyone can ask us to see, correct or delete their data.",
+      "You can use MeetSpan without signing in or giving an email address. You can sign out at any time, and change or remove your settings and email templates on the Settings page. If you have signed in, you can delete your account yourself under Settings → Account → Delete account: this removes every poll you created (with its replies and email addresses), your own replies in other people’s polls, your weekly schedule, settings and email templates, and the account itself, and it cannot be undone. An organizer can close a poll with the lock button on its organizer page, or delete it for good, with its replies and email addresses, with the delete button there (in the iPhone and iPad app, both are under ⋯; or several at once under Settings → Your polls). Anyone can ask us to see, correct or delete their data.",
     ],
   },
   {
@@ -121,7 +121,7 @@ const ZH_SECTIONS: Section[] = [
   },
   {
     h: "你的选择",
-    p: ["你可以不登录、不留邮箱就使用几时见。你随时可以退出登录，也可以在“设置”页面修改或删除自己的设置和邮件模板。如果你登录过，可以在“设置 → 账号 → 删除账号”里自己删除账号：这会删除你创建的所有排期（包括其中的回复和邮箱）、你在别人排期里的回复、你的每周常用时间、设置和邮件模板，以及账号本身，且无法恢复。组织者可以在排期的组织者页面用锁形按钮关闭排期，或用删除按钮把排期连同其中的回复和邮箱永久删除（也可以在“设置 → 我的排期”里一次处理多个）。任何人都可以要求我们查看、更正或删除自己的数据。"],
+    p: ["你可以不登录、不留邮箱就使用几时见。你随时可以退出登录，也可以在“设置”页面修改或删除自己的设置和邮件模板。如果你登录过，可以在“设置 → 账号 → 删除账号”里自己删除账号：这会删除你创建的所有排期（包括其中的回复和邮箱）、你在别人排期里的回复、你的每周常用时间、设置和邮件模板，以及账号本身，且无法恢复。组织者可以在排期的组织者页面用锁形按钮关闭排期，或用删除按钮把排期连同其中的回复和邮箱永久删除（在 iPhone 和 iPad App 里，这两项在右上角的 ⋯ 中；也可以在“设置 → 我的排期”里一次处理多个）。任何人都可以要求我们查看、更正或删除自己的数据。"],
   },
   {
     h: "联系我们",

@@ -6,6 +6,7 @@ import { getPrefs } from "../lib/prefs";
 import { accountKey } from "../lib/accountStorage";
 import type { Card } from "../lib/socialTypes";
 import Icon from "./Icon";
+import { nativeUI } from "../lib/nativeUI";
 
 export function localTime(t: number, zone = getPrefs().tz || undefined) {
   return new Intl.DateTimeFormat(getLang() === "zh" ? "zh-CN" : "en", {
@@ -73,6 +74,7 @@ export function Inbox({ compact = false }: { compact?: boolean }) {
       ? c.changed > c.seen
       : c.status === "waiting" && (!c.deadline || c.deadline > Date.now()) && c.last > Date.now();
   });
+  if (nativeUI.Notices) return <nativeUI.Notices view={{ filters: groups, filter, setFilter, cards: selected }} />;
   return (
     <section className={"card ms-stack ms-inbox" + (compact ? " ms-banner" : "")}>
       <div className="ms-between">

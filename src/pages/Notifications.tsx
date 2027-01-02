@@ -4,13 +4,14 @@ import Icon from "../components/Icon";
 import { Gate } from "../components/PersonalSettings";
 import { Inbox } from "../components/Inbox";
 import { say, useSocial } from "../lib/social";
+import { nativeUI } from "../lib/nativeUI";
 
 export default function Notifications() {
   const { data, uid } = useSocial();
   const groups = data?.groups?.filter(g => g.status === "invited" || g.unread > 0) || [];
   return (
     <Gate title={say("通知", "Notifications")} icon="bell">
-      {groups.length > 0 && (
+      {!nativeUI.Notices && groups.length > 0 && (
         <div className="card ms-list">
           {groups.map((g) => (
             <Link className="ms-item" key={g.id} to={"/contacts?group=" + g.id}>

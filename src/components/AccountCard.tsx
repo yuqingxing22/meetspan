@@ -7,7 +7,7 @@ import { listAnsweredPolls } from "../lib/adminStore";
 import { mailerEnabled } from "../lib/mailer";
 import { canSignIn } from "../lib/native";
 import { useUser } from "../lib/useUser";
-import { getLang, t } from "../lib/i18n";
+import { t } from "../lib/i18n";
 
 /**
  * Settings → Account. An account is optional: it only carries your polls,
@@ -55,7 +55,7 @@ export default function AccountCard() {
               </span>
             </div>
           </div>
-          <div className="btn-row">
+          <div className="btn-row account-actions">
             <button type="button" className="btn btn-sm" onClick={() => void signOutToAnonymous()}>
               {t("Sign out")}
             </button>
@@ -76,11 +76,8 @@ export default function AccountCard() {
 }
 
 function DeleteAccountModal({ onClose }: { onClose: () => void }) {
-  const word = getLang() === "zh" ? "删除" : "delete";
-  const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const confirmed = typed.trim().toLowerCase() === word;
 
   async function run() {
     setBusy(true);
@@ -106,25 +103,12 @@ function DeleteAccountModal({ onClose }: { onClose: () => void }) {
           <li>{t("the account itself")}</li>
         </ul>
         <p className="hint">{t("It can't be undone, and we can't restore anything afterwards.")}</p>
-        <label className="field delete-confirm">
-          <span className="field-label">{t("To confirm, type “{word}” below", { word })}</span>
-          <input
-            type="text"
-            value={typed}
-            autoComplete="off"
-            autoCapitalize="off"
-            onChange={(e) => setTyped(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.nativeEvent.isComposing && confirmed && !busy) void run();
-            }}
-          />
-        </label>
         {error && <p role="alert" className="error-text">{error}</p>}
         <div className="btn-row modal-actions">
           <button type="button" className="btn btn-ghost" disabled={busy} onClick={onClose}>
             {t("Cancel")}
           </button>
-          <button type="button" className="btn btn-danger" disabled={busy || !confirmed} onClick={() => void run()}>
+          <button type="button" className="btn btn-danger" disabled={busy} onClick={() => void run()}>
             {busy ? t("Deleting…") : t("Delete account")}
           </button>
         </div>

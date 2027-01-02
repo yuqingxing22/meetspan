@@ -1,0 +1,217 @@
+import { Link } from "react-router-dom";
+import { DateTime } from "luxon";
+import DayBand from "../components/DayBand";
+import Icon from "../components/Icon";
+import { localTime, replyLabel } from "../components/Inbox";
+import { finalizedSessions } from "../lib/finalized";
+import { getLang, t } from "../lib/i18n";
+import { meetingService } from "../lib/meetingLink";
+import { pollDatesLabel } from "../lib/pollLabel";
+import { usePrefs } from "../lib/prefs";
+import { sessionsInFirstWeek } from "../lib/repeat";
+import { detectTz, formatRange } from "../lib/slots";
+import { say, useSocial } from "../lib/social";
+import { Sky } from "./Sky";
+import { CARD_LIMIT, type PollCard, type usePollCards } from "../lib/usePollCards";
+
+interface Item {
+  key: string;
+  to: string;
+  title: string;
+  /** First possible day, or the chosen one. */
+  at?: DateTime;
+  weekly?: boolean;
+  lines: string[];
+  badge?: { text: string; tone: "new" | "set" | "muted" };
+  section: "todo" | "open" | "done";
+  /** Where it goes in its section: soonest first while open, latest first after. */
+  order: number;
+  next?: { start: number; end: number; link?: string; people: { id: string; name: string; tz: string }[] };
+}
+
+const zh = () => getLang() === "zh";
+const replies = (n: number) => n ? t(n === 1 ? "1 reply" : "{n} replies", { n }) : t("No replies yet");
+
+/** Every time on this screen is in the reader's own zone, so the zone is left out unless it changes midway. */
+function localRange(start: number, end: number, tz: string, weekly?: boolean): string {
+  const range = formatRange(start, end, tz, weekly);
+  const shifts = DateTime.fromMillis(start, { zone: tz }).offset !== DateTime.fromMillis(end, { zone: tz }).offset;
+  return shifts ? range : range.replace(/ \S+$/, "");
+}
+
+function fromPoll(c: PollCard, tz: string): Item {
+  const { meta, participants = [] } = c;
+  const guest = c.role === "guest";
+  const final = meta ? sessionsInFirstWeek(meta, finalizedSessions(meta, participants)) : [];
+  const weekly = meta?.dateMode === "weekly";
+  const first = final[0]?.startMs ?? meta?.slots[0];
+  const over = !!final.length && !weekly && final[final.length - 1].endMs < Date.now();
+  const ended = over || (meta?.status === "closed" && !final.length);
+  const lines = !meta ? [c.failed ? t("Open this poll to try again.") : t("Loading…")]
+    : final.length ? [localRange(final[0].startMs, final[0].endMs, tz, weekly)]
+    : [
+        (guest && meta.organizerName ? t("From {name}", { name: meta.organizerName }) : replies(participants.length))
+          + (meta.deadline && meta.status === "open" ? " · " + DateTime.fromISO(meta.deadline).toFormat(zh() ? "M月d日" : "LLL d") + say("截止", " deadline") : ""),
+        pollDatesLabel(meta, { short: true }),
+      ];
+  return {
+    key: c.pollId,
+    to: guest ? `/p/${c.pollId}` : c.token ? `/o/${c.pollId}?k=${c.token}` : `/o/${c.pollId}`,
+    title: c.title || (meta || c.failed ? t("Untitled poll") : ""),
+    at: first ? DateTime.fromMillis(first, { zone: tz }) : undefined,
+    weekly,
+    lines,
+    badge: c.fresh ? { text: t("+{n} new", { n: c.fresh }), tone: "new" }
+      : over ? { text: say("已结束", "Ended"), tone: "muted" }
+      : final.length ? { text: say("已定", "Set"), tone: "set" }
+      : meta?.status === "closed" ? { text: t("Closed"), tone: "muted" } : undefined,
+    section: ended ? "done" : c.fresh ? "todo" : "open",
+    order: first ?? Infinity,
+    next: final.length && !weekly && !over ? {
+      start: final[0].startMs, end: final[0].endMs, link: meta?.meetingLink,
+      people: participants.map((p) => ({ id: p.id, name: p.codename, tz: p.tz })),
+    } : undefined,
+  };
+}
+
+/** The app's first tab: what needs an answer, the next meeting, then the rest. */
+export default function PollsHome({ state }: { state: ReturnType<typeof usePollCards> }) {
+  const tz = usePrefs().tz || detectTz();
+  const { data } = useSocial();
+  const now = Date.now();
+  const items = state.cards.map((c) => fromPoll(c, tz));
+  for (const c of data?.cards ?? []) {
+    const set = c.state === "confirmed";
+    const end = c.start + c.minutes * 60000;
+    const gone = c.state === "cancelled" || c.status === "declined" || (set ? end < now : c.last < now);
+    const waiting = c.state === "open" && c.status === "waiting" && (!c.deadline || c.deadline > now);
+    const host = c.status === "host";
+    items.push({
+      key: "private-" + c.id,
+      to: "/private/" + c.id,
+      title: c.title,
+      at: DateTime.fromMillis(set ? c.start : c.first, { zone: tz }),
+      lines: [
+        set ? localTime(c.start, tz) : host ? c.available + "/" + c.total + say(" 人已选时间", " people replied") : t("From {name}", { name: c.host }),
+        c.minutes + say(" 分钟 · 仅受邀账号", " min · Invite only"),
+      ],
+      badge: c.state === "cancelled" ? { text: say("已取消", "Cancelled"), tone: "muted" }
+        : gone ? { text: c.status === "declined" ? replyLabel(c.status) : say("已结束", "Ended"), tone: "muted" }
+        : set ? { text: say("已定", "Set"), tone: "set" }
+        : waiting ? { text: replyLabel(c.status), tone: "new" }
+        : host ? undefined : { text: replyLabel(c.status), tone: "muted" },
+      section: gone ? "done" : waiting || c.changed > c.seen ? "todo" : "open",
+      order: set ? c.start : c.first,
+      next: set && !gone ? { start: c.start, end, people: [] } : undefined,
+    });
+  }
+  const requests = data?.requests.filter((r) => r.incoming).length ?? 0;
+  const next = items.filter((i) => i.next).sort((a, b) => a.next!.start - b.next!.start)[0];
+  const pick = (section: Item["section"]) => items
+    .filter((i) => i.section === section && i !== next)
+    .sort((a, b) => section === "done" ? b.order - a.order : a.order - b.order);
+  const todo = pick("todo"), open = pick("open"), done = pick("done");
+  if (!items.length && !requests) return state.loading
+    ? <p role="status" className="ios-footnote">{t("Loading…")}</p>
+    : <Empty />;
+  return (
+    <div className="polls-home">
+      {next && <Next item={next} tz={tz} />}
+      {(todo.length > 0 || requests > 0) && (
+        <section className="ios-section">
+          <h2>{say("等你处理", "Needs attention")}</h2>
+          <div className="ios-rows">
+            {requests > 0 && (
+              <Link className="poll-row" to="/contacts?tab=friends&requests=1">
+                <span className="poll-date" data-icon><Icon name="userCheck" size={22} /></span>
+                <span className="poll-text"><strong>{say("好友申请", "Friend requests")}</strong><small>{say("确认后可以互发邀请", "Accept to invite each other")}</small></span>
+                <b className="poll-badge" data-tone="new">{requests}</b>
+                <Icon name="chevronRight" size={16} className="ios-line-chevron" />
+              </Link>
+            )}
+            {todo.map((i) => <Row key={i.key} item={i} />)}
+          </div>
+        </section>
+      )}
+      {open.length > 0 && <List title={say("进行中", "In progress")} items={open} />}
+      {state.more && (
+        <button type="button" className="btn" onClick={state.showMore}>{t("Show more invitations")}</button>
+      )}
+      {done.length > 0 && <List title={say("已结束", "Past")} items={done} />}
+      {state.total > CARD_LIMIT && (
+        <Link className="btn" to="/settings?tab=polls">{t("All {n} polls", { n: state.total })}</Link>
+      )}
+      {state.loading && <span className="sr-only" role="status">{t("Loading…")}</span>}
+    </div>
+  );
+}
+
+function Empty() {
+  return (
+    <section className="ios-empty">
+      <Sky small />
+      <h2>{say("还没有排期", "No polls yet")}</h2>
+      <p>{say("选几个合适的日期，让大家在各自的时区里选时间。", "Pick a few dates. Everyone can reply in their own time zone.")}</p>
+      <Link className="ios-tutorial" to="/new?tour=1">
+        <Icon name="help" size={17} />{say("看看怎么用", "Take a quick tour")}
+      </Link>
+    </section>
+  );
+}
+
+function List({ title, items }: { title: string; items: Item[] }) {
+  return (
+    <section className="ios-section">
+      <h2>{title}</h2>
+      <div className="ios-rows">{items.map((i) => <Row key={i.key} item={i} />)}</div>
+    </section>
+  );
+}
+
+function Row({ item: i }: { item: Item }) {
+  return (
+    <Link className="poll-row" to={i.to} data-done={i.section === "done" || undefined}>
+      <span className="poll-date" aria-hidden="true">
+        {i.weekly ? <Icon name="repeat" size={22} /> : i.at ? <>
+          <small>{i.at.toFormat(zh() ? "M月" : "LLL")}</small><b>{i.at.toFormat("d")}</b>
+        </> : <Icon name="calendar" size={22} />}
+      </span>
+      <span className="poll-text">
+        <strong>{i.title || t("Loading…")}</strong>
+        {i.lines.filter(Boolean).map((line) => <small key={line}>{line}</small>)}
+      </span>
+      {i.badge && <b className="poll-badge" data-tone={i.badge.tone}>{i.badge.text}</b>}
+      <Icon name="chevronRight" size={16} className="ios-line-chevron" />
+    </Link>
+  );
+}
+
+/** "Tomorrow", "in 3 days": how far off a meeting is, by calendar day. */
+function until(start: number, end: number, tz: string): string {
+  const now = Date.now();
+  if (start <= now && now < end) return say("正在进行", "Happening now");
+  const minutes = Math.ceil((start - now) / 60000);
+  if (minutes < 60) return minutes + say(" 分钟后", " min from now");
+  const days = Math.round(DateTime.fromMillis(start, { zone: tz }).startOf("day")
+    .diff(DateTime.now().setZone(tz).startOf("day"), "days").days);
+  return days <= 0 ? say("今天", "Today") : days === 1 ? say("明天", "Tomorrow") : say(days + " 天后", "In " + days + " days");
+}
+
+function Next({ item: i, tz }: { item: Item; tz: string }) {
+  const { start, end, link, people } = i.next!;
+  return (
+    <section className="poll-set poll-next" aria-label={say("下一场会议", "Next meeting")}>
+      <Link to={i.to}>
+        <small>{say("下一场 · ", "Up next · ") + until(start, end, tz)}</small>
+        <strong>{i.title}</strong>
+        <span>{localRange(start, end, tz)}</span>
+        {people.length > 1 && <DayBand compact startMs={start} people={people} />}
+      </Link>
+      {link && (
+        <a className="btn" href={link} target="_blank" rel="noopener noreferrer">
+          <Icon name="video" size={18} /> {t("Join on {service}", { service: t(meetingService(link)) })}
+        </a>
+      )}
+    </section>
+  );
+}

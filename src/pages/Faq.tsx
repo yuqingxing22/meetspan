@@ -80,9 +80,9 @@ const EN: Item[] = [
   {
     q: "How do friends and groups work?",
     a: [
-      "Sign in and open “Together”. Under Friends, choose “Add friend” to enter someone’s invitation code or share your own. A code works once and expires after 24 hours. You’re connected only after the request is accepted.",
+      "Sign in and open “Together”. Under Friends, choose “Add friend” (the plus button in the app) to enter someone’s invitation code or share your own. A code works once and expires after 24 hours. You’re connected only after the request is accepted.",
       "Create a group for people you meet with often, up to 20 members. Each person chooses whether to join. In a group you can start a poll, send a preset reply such as “That time works” and share a meeting link. There’s no free-form chat.",
-      "To set a private nickname, remove, report or block someone, use the ••• button next to their name.",
+      "To set a private nickname, remove, report or block someone, use the ••• button next to their name. In the app, tap the friend’s row.",
     ],
   },
   {
@@ -109,7 +109,7 @@ const EN: Item[] = [
   {
     q: "How do I remind people to reply?",
     a: [
-      "On the organizer page, choose “Share a reminder” under People. Share the message directly or paste the copied text into a chat or email. You decide who receives it.",
+      "On the organizer page, choose “Share a reminder” under People. In the app, it’s under ⋯. Share the message directly or paste the copied text into a chat or email. You decide who receives it.",
       "When you return to the poll, you can also see how many people replied since your last visit. That count stays on your device.",
     ],
   },
@@ -122,13 +122,13 @@ const EN: Item[] = [
   {
     q: "Can I close a poll?",
     a: [
-      "On the organizer page, select the lock icon and confirm. Guests can still view the poll, but they can’t add or change their times. Use the lock again to reopen it. To close several polls at once, go to Settings → Your polls.",
+      "On the organizer page, select the lock icon and confirm. In the app, tap ⋯ and choose the same option. Guests can still view the poll, but they can’t add or change their times. Do the same to reopen it. To close several polls at once, go to Settings → Your polls (Me → Manage polls in the app).",
     ],
   },
   {
     q: "How do I delete a poll or my data?",
     a: [
-      "Closing a poll keeps the responses. To delete it permanently, select the trash icon on the organizer page and type “delete” to confirm. This removes the poll, replies and any email addresses left by participants. To delete several polls, use Settings → Your polls.",
+      "Closing a poll keeps the responses. To delete it permanently, choose Delete on the organizer page (in the iPhone and iPad app, tap ⋯ first), then confirm. This removes the poll, replies and any email addresses left by participants. To delete several polls, use Settings → Your polls (Me → Manage polls in the app).",
       "If you signed in, Settings → Account → Delete account removes your polls, replies to other polls, weekly schedule, settings and account.",
       "For other requests or if you can’t open the organizer page, write to privacy@meetspan.app with the invite link. We’ll ask you to verify that you created the poll. To remove only your own reply, include the name or email you used.",
     ],
@@ -222,9 +222,9 @@ const ZH: Item[] = [
   {
     q: "好友和小组怎么用？",
     a: [
-      "登录后打开“一起”。在“好友”中选择“添加好友”，输入对方的邀请码，或分享你自己的邀请码。邀请码 24 小时内有效，限用一次。对方接受申请后，你们才会成为好友。",
+      "登录后打开“一起”。在“好友”中选择“添加好友”（App 里点右上角的加号），输入对方的邀请码，或分享你自己的邀请码。邀请码 24 小时内有效，限用一次。对方接受申请后，你们才会成为好友。",
       "经常一起开会的人可以建一个小组，最多 20 人，每个人自己决定是否加入。在小组里可以发起排期，发送“时间合适”等固定回复，也可以分享会议链接。小组不提供自由聊天。",
-      "想设置备注名，或移除、举报、屏蔽某个人，请点对方名字旁边的“•••”按钮。",
+      "想设置备注名，或移除、举报、屏蔽某个人，请点对方名字旁边的“•••”按钮；在 App 里直接点这位好友。",
     ],
   },
   {
@@ -251,7 +251,7 @@ const ZH: Item[] = [
   {
     q: "怎么提醒还没回复的人？",
     a: [
-      "在排期管理页的“参与者”下选择“分享提醒”。你可以直接分享，也可以把复制的提醒粘贴到群聊或邮件里。由你决定发给谁。",
+      "在排期管理页的“参与者”下选择“分享提醒”；在 App 里点右上角的 ⋯，选“提醒大家回复”。你可以直接分享，也可以把复制的提醒粘贴到群聊或邮件里。由你决定发给谁。",
       "再次打开排期时，还能看到自上次查看以来新增的回复数。这个计数只保存在当前设备上。",
     ],
   },
@@ -264,13 +264,13 @@ const ZH: Item[] = [
   {
     q: "可以关闭排期吗？",
     a: [
-      "可以。在排期管理页选择锁形图标并确认，参与者就只能查看排期，无法新增或修改回复。再次选择锁形图标即可重新开放排期。要批量关闭，请前往“设置 → 我的排期”。",
+      "可以。在排期管理页选择锁形图标并确认（App 里点右上角的 ⋯，选“关闭排期”），参与者就只能查看排期，无法新增或修改回复。用同样的方法可以重新开放排期。要批量关闭，请前往“设置 → 我的排期”（App 里是“我的 → 管理排期”）。",
     ],
   },
   {
     q: "怎么删除排期或个人数据？",
     a: [
-      "关闭排期后，已有回复仍会保留。如需永久删除，请在管理页选择垃圾桶图标，输入“删除”确认。排期、所有回复和参与者留下的邮箱会一并删除。要批量删除，请前往“设置 → 我的排期”。",
+      "关闭排期后，已有回复仍会保留。如需永久删除，请在管理页选择“删除”（iPhone 和 iPad 上先点右上角的 ⋯），再点一次确认。排期、所有回复和参与者留下的邮箱会一并删除。要批量删除，请前往“设置 → 我的排期”（App 里是“我的 → 管理排期”）。",
       "如果你已登录，可通过“设置 → 账号 → 删除账号”删除你的排期、你在其他排期中的回复、常用时间、个人设置及账号。",
       "如有其他需求或无法打开管理页，请写信到 privacy@meetspan.app 并附上邀请链接。删除整个排期前，我们会先核实你的组织者身份。如果只想删除自己的回复，请提供填写时用的姓名或邮箱。",
     ],

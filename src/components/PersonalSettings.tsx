@@ -1,3 +1,4 @@
+import { nativeUI } from "../lib/nativeUI";
 import { useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { usePrefs } from "../lib/prefs";
@@ -28,11 +29,15 @@ export function Gate({
   title,
   icon = "users",
   back,
+  actions,
 }: {
   children: ReactNode;
   title: string;
   icon?: "users" | "bell";
-  back?: ReactNode;
+  /** The screen above this one: where it leads and what it is called. */
+  back?: { to: string; label: string };
+  /** Buttons beside the title, in the app. */
+  actions?: ReactNode;
 }) {
   const { uid, data, failed, refresh, restricted } = useSocial();
   const { pathname, search } = useLocation();
@@ -49,8 +54,18 @@ export function Gate({
         : "";
   return (
     <div className="ms-page ms-stack">
-      {back}
-      <h1 className="page-title">{title}</h1>
+      {back && (nativeUI.NavBar ? <nativeUI.NavBar title={title} back={back.to} stacked /> : (
+        <Link className="ms-back" to={back.to}>
+          <Icon name="chevronLeft" />
+          {back.label}
+        </Link>
+      ))}
+      {actions ? (
+        <header className="ios-title">
+          <h1 className="page-title">{title}</h1>
+          {data?.me && <span>{actions}</span>}
+        </header>
+      ) : <h1 className="page-title">{title}</h1>}
       {mobileWeb && deepLink && (
         <a className="btn" href={deepLink}>
           {say("在几时见 App 中打开", "Open in MeetSpan")}
