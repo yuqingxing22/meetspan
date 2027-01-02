@@ -103,6 +103,9 @@ html.native .ios-app :is(.ios-seg, .ms-switch):has(> .thumb) > :is([aria-pressed
 .ios-app .btn { transition: transform .32s var(--spring), background .2s, opacity .2s; }
 .ios-app .btn:active:not(:disabled) { transform: scale(.96); transition-duration: .08s; }
 .slip-row { transition: transform .42s var(--spring); }
+/* At rest nothing of them may show through at the rounded edge. */
+.slip-actions { visibility: hidden; transition: visibility 0s .45s; }
+.slip[data-out] .slip-actions { visibility: visible; transition-delay: 0s; }
 .slip-actions { width: var(--shown, auto); min-width: max-content; justify-content: flex-end; }
 .slip-actions button { flex: 1 0 76px; overflow: hidden; transition: flex-grow .26s var(--spring), opacity .18s; }
 .slip[data-full] .slip-actions button:last-child { flex-grow: 400; }

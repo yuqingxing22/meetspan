@@ -80,9 +80,9 @@ const EN: Item[] = [
   {
     q: "How do friends and groups work?",
     a: [
-      "Sign in and open “Together”. Under Friends, choose “Add friend” (the plus button in the app) to enter someone’s invitation code or share your own. A code works once and expires after 24 hours. You’re connected only after the request is accepted.",
+      "Sign in and open “Together”. Under Friends, choose “Add friend” (the plus button in the app) to share your own invitation code or enter someone else’s. In the app, they can also scan your QR code, and you can paste the whole link they sent. A code works once and expires after 24 hours. You’re connected only after the request is accepted.",
       "Create a group for people you meet with often, up to 20 members. Each person chooses whether to join. In a group you can start a poll, send a preset reply such as “That time works” and share a meeting link. There’s no free-form chat.",
-      "To set a private nickname, remove, report or block someone, use the ••• button next to their name. In the app, tap the friend’s row.",
+      "To set a private nickname or label, or to remove, report or block someone, use the ••• button next to their name. In the app, tap the friend’s row; nicknames and labels are saved as you go.",
     ],
   },
   {
@@ -225,9 +225,9 @@ const ZH: Item[] = [
   {
     q: "好友和小组怎么用？",
     a: [
-      "登录后打开“一起”。在“好友”中选择“添加好友”（App 里点右上角的加号），输入对方的邀请码，或分享你自己的邀请码。邀请码 24 小时内有效，限用一次。对方接受申请后，你们才会成为好友。",
+      "登录后打开“一起”。在“好友”中选择“添加好友”（App 里点右上角的加号），分享你自己的邀请码，或输入对方的邀请码。在 App 里也可以让对方扫二维码，或把对方发来的链接整条粘贴进去。邀请码 24 小时内有效，限用一次。对方接受申请后，你们才会成为好友。",
       "经常一起开会的人可以建一个小组，最多 20 人，每个人自己决定是否加入。在小组里可以发起排期，发送“时间合适”等固定回复，也可以分享会议链接。小组不提供自由聊天。",
-      "想设置备注名，或移除、举报、屏蔽某个人，请点对方名字旁边的“•••”按钮；在 App 里直接点这位好友。",
+      "想设置备注名和分组，或移除、举报、屏蔽某个人，请点对方名字旁边的“•••”按钮；在 App 里直接点这位好友，备注名和分组填好后会自动保存。",
     ],
   },
   {

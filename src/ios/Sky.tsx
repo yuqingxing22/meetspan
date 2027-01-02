@@ -60,3 +60,56 @@ export function Sky({ small = false }: { small?: boolean }) {
     </svg>
   );
 }
+
+function Face({ x, y, size, fill, tilt = 0 }: { x: number; y: number; size: number; fill: string; tilt?: number }) {
+  return (
+    <g transform={`translate(${x} ${y}) rotate(${tilt}) scale(${size / 100})`}>
+      <rect x="-47" y="-43" width="100" height="100" rx="34" fill="#322567" opacity=".12" />
+      <rect x="-50" y="-50" width="100" height="100" rx="34" fill="#fff" stroke="#ececff" strokeWidth="2" />
+      <circle cy="-13" r="17" fill={fill} />
+      <path d="M-31 31Q-31 9 0 9T31 31Q31 36 26 36H-26Q-31 36-31 31Z" fill={fill} />
+    </g>
+  );
+}
+
+const star = "M0-6Q.7-.7 6 0Q.7.7 0 6Q-.7.7 -6 0Q-.7-.7 0-6";
+
+/** Art for a screen with nothing on it yet, drawn like the one on the home screen. */
+export function Scene({ kind }: { kind: "friends" | "groups" | "notices" }) {
+  return (
+    <svg className="ios-sky ios-small" viewBox="0 0 340 210" aria-hidden="true">
+      <ellipse cx="170" cy="186" rx="80" ry="7" fill="var(--brand)" opacity=".1" />
+      {kind !== "friends" && (
+        <g transform="rotate(12 180 110)">
+          <rect x="112" y="40" width="130" height="126" rx="26" fill="var(--brand-soft)" stroke="var(--brand-line)" strokeWidth="2" />
+        </g>
+      )}
+      {kind === "friends" && <>
+        <path d="M112 62Q170 8 228 62" fill="none" stroke="var(--brand)" opacity=".79" strokeWidth="2.2" strokeDasharray="2 7" strokeLinecap="round" />
+        <Face x={112} y={118} size={98} fill="#ff993f" tilt={-8} />
+        <Face x={228} y={118} size={98} fill="#5b50e0" tilt={8} />
+        <circle cx="170" cy="122" r="21" fill="var(--brand)" stroke="var(--bg)" strokeWidth="4" />
+        <path d="M170 113v18M161 122h18" stroke="var(--on-brand)" strokeWidth="3.4" strokeLinecap="round" />
+      </>}
+      {kind === "groups" && <>
+        <Face x={104} y={112} size={72} fill="#0e9a86" tilt={-9} />
+        <Face x={236} y={112} size={72} fill="#ff993f" tilt={9} />
+        <Face x={170} y={110} size={108} fill="#5b50e0" />
+      </>}
+      {kind === "notices" && <>
+        <g transform="rotate(-7 165 105)">
+          <rect x="105" y="47" width="126" height="126" rx="33" fill="#322567" opacity=".12" />
+          <rect x="102" y="40" width="126" height="126" rx="33" fill="#fff" stroke="#ececff" strokeWidth="2" />
+          <path d="M165 68a24 24 0 0 0-24 24c0 21-9 27-9 31h66c0-4-9-10-9-31a24 24 0 0 0-24-24Z" fill="#5b50e0" />
+          <path d="M156 129a9.5 9.5 0 0 0 18 0Z" fill="#ff993f" />
+        </g>
+        <circle cx="229" cy="146" r="22" fill="#1f8f57" stroke="var(--bg)" strokeWidth="4" />
+        <path d="m219.5 146.5 6.5 6.5 12.5-13.5" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+      </>}
+      <path d={star} fill="#ff993f" transform="translate(72 46) scale(1.65)" />
+      <path d={star} fill="var(--brand)" transform="translate(50 66) scale(.83)" />
+      <path d={star} fill="#ffad55" transform="translate(296 58) scale(1.15)" />
+      <path d={star} fill="var(--brand)" transform="translate(282 164) scale(1.2)" />
+    </svg>
+  );
+}

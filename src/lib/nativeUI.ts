@@ -6,10 +6,12 @@ import type { CreateForm } from "../ios/CreateFlow";
 import type { CreatedView } from "../ios/CreatedScreen";
 import type { BottomBar, NavBar, TabTitle } from "../ios/kit";
 import type { NoticesView } from "../ios/Notices";
+import type People from "../ios/People";
 import type { PollView } from "../ios/PollDetail";
 import type { PrivateView } from "../ios/PrivateDetail";
 import type { ReplyView } from "../ios/ReplyFlow";
 import type { RoomView } from "../ios/Room";
+import type { Scene } from "../ios/Sky";
 import type Tell from "../ios/Tell";
 import type { PollCopy } from "./offlineCopy";
 import type { usePollCards } from "./usePollCards";
@@ -41,6 +43,9 @@ export const nativeUI: {
   /** Used in place of the email draft. */
   Tell?: typeof Tell;
   Notices?: ComponentType<{ view: NoticesView }>;
+  /** The sheets and empty lists of "Together". */
+  People?: typeof People;
+  Scene?: typeof Scene;
   /** Choosing a time zone. */
   Zone?: ComponentType<ZonePickerProps>;
   NavBar?: typeof NavBar;

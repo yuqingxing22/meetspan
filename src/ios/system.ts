@@ -3,7 +3,7 @@ import { reducedMotion, tick } from "../lib/native";
 import { getPrefs, subscribePrefs } from "../lib/prefs";
 import { keyboardTop, watchKeyboard } from "../lib/nativeKeyboard";
 import { device } from "../lib/release";
-import { play } from "./spring";
+import { play, SPRING } from "./spring";
 
 /** Text sizes in points: iOS's default body size, and the range the layouts are checked at. */
 const BODY = 17, SMALLEST = 14, LARGEST = BODY * 2;
@@ -167,8 +167,14 @@ function aboveKeyboard(dialog: HTMLDialogElement): () => void {
     const now = Math.max(0, Math.round(window.innerHeight - keyboardTop()));
     if (now === covered) return;
     covered = now;
+    const panel = dialog.querySelector<HTMLElement>(".modal");
+    const top = panel?.getBoundingClientRect().top ?? 0;
     dialog.toggleAttribute("data-typing", now > 0);
     dialog.style.setProperty("--keyboard", now + "px");
+    // It glides to its new place while the keyboard slides, unless it is still on its way in.
+    const shift = panel ? Math.round(top - panel.getBoundingClientRect().top) : 0;
+    if (shift && !reducedMotion() && !panel?.getAnimations?.().length)
+      play(panel, [{ transform: `translateY(${shift}px)` }, { transform: "none" }], { duration: 420, easing: SPRING });
     if (now) requestAnimationFrame(() => {
       const field = document.activeElement;
       if (field && dialog.contains(field)) field.scrollIntoView({ block: "nearest" });

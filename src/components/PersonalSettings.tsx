@@ -73,9 +73,9 @@ export function Gate({
       )}
       {!uid ? (
         <section className="card ms-empty ms-stack">
-          <span className="ms-symbol">
+          {nativeUI.Scene ? <nativeUI.Scene kind={icon === "users" ? "friends" : "notices"} /> : <span className="ms-symbol">
             <Icon name={icon} size={30} />
-          </span>
+          </span>}
           <h2>
             {icon === "users"
               ? say("用邀请码添加熟人", "Connect by invitation")

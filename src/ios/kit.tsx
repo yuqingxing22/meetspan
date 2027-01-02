@@ -280,7 +280,7 @@ export function OfflineNote({ at, now = Date.now(), retry }: { at?: number; now?
   const zone = getPrefs().tz || detectTz();
   const made = DateTime.fromMillis(at ?? now, { zone });
   const today = made.hasSame(DateTime.fromMillis(now, { zone }), "day");
-  const time = made.toFormat(today ? "h:mm a" : getLang() === "zh" ? "M月d日 h:mm a" : "LLL d, h:mm a");
+  const time = (today ? "" : made.toFormat("LLL d") + say(" ", ", ")) + made.toFormat("h:mm a");
   return (
     <div className="offline-note" role="status">
       <span><b>{navigator.onLine === false ? say("没有网络", "No connection") : say("暂时无法更新", "Can’t update right now")}</b>{at ? say("显示的是 " + time + " 的内容", "Showing what was here at " + time) : say("显示的是上次打开时的内容", "Showing what was here last time")}</span>

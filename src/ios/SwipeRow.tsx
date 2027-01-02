@@ -53,6 +53,7 @@ export default function SwipeRow({ actions, open: enter, id, children }: {
     const place = (x: number, slide: boolean) => {
       el.style.transition = slide ? "" : "none";
       el.style.transform = x ? `translateX(${x}px)` : "";
+      slip.toggleAttribute("data-out", !!x);
     };
     const close = () => set(false);
     const set = (next: boolean) => {

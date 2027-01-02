@@ -26,6 +26,7 @@ export const groupReplyLabel = (reply: string) =>
   }[reply] || "");
 export default function GroupSpace({ adding, setAdding }: { adding: boolean; setAdding: (v: boolean) => void }) {
   const { data, uid, run } = useSocial();
+  const People = nativeUI.People;
   const [params, setParams] = useSearchParams();
   const id = params.get("group");
   const [creating, setCreating] = useState(false);
@@ -38,10 +39,13 @@ export default function GroupSpace({ adding, setAdding }: { adding: boolean; set
   const [selected, setSelected] = useState<string[]>([]);
   const key = useRef(crypto.randomUUID());
   const [busy, setBusy] = useState(false);
+  // A toast would sit underneath the sheet.
+  const [note, setNote] = useState("");
   const { node, show } = useToast();
   async function act(command: Command) {
     if (busy) return;
     setBusy(true);
+    setNote("");
     try {
       const result = await run(command);
       if (command.op === "groupCreate") {
@@ -52,7 +56,8 @@ export default function GroupSpace({ adding, setAdding }: { adding: boolean; set
         setParams({ group: result.id! });
       }
     } catch (e) {
-      show(reason(e));
+      if (People && creating) setNote(reason(e));
+      else show(reason(e));
     } finally {
       setBusy(false);
     }
@@ -77,7 +82,22 @@ export default function GroupSpace({ adding, setAdding }: { adding: boolean; set
           )}
         </p>
       )}
-      {!data?.groups?.length && (
+      {!data?.groups?.length && (People ? (
+        <People.Blank
+          kind="groups"
+          title={say("常约的人，放在一起", "Keep your regulars together")}
+          text={data?.contacts.length
+            ? say("建一个小组，下次选好日期就能一起约，不用逐个邀请。", "Make a group, and next time you invite everyone at once.")
+            : say("小组由好友组成。先添加好友，再把常约的人放进一个小组。", "Groups are made of friends. Add a few, then put the ones you meet often in a group.")}
+        >
+          {data?.contacts.length ? (
+            <button className="btn btn-primary" onClick={() => setCreating(true)}>{say("建立小组", "New group")}</button>
+          ) : <>
+            <Link className="btn btn-primary" to="/contacts?tab=friends&add=1">{say("添加好友", "Add friend")}</Link>
+            <button className="ios-tutorial" onClick={() => setCreating(true)}>{say("先建好小组", "Make a group first")}</button>
+          </>}
+        </People.Blank>
+      ) : (
         <section className="card ms-empty">
           <span className="ms-symbol"><Icon name="users" size={28} /></span>
           <h2>{say("常约的人，放在一起", "Keep your regulars together")}</h2>
@@ -87,9 +107,8 @@ export default function GroupSpace({ adding, setAdding }: { adding: boolean; set
               "Create a group to plan your next meeting together."
             )}
           </p>
-          {isNative && <button className="btn btn-primary" onClick={() => setCreating(true)}>{say("建立小组", "New group")}</button>}
         </section>
-      )}
+      ))}
       {invited.map((g) => (
         <section className="card ms-stack" key={g.id}>
           <div className="ms-person">
@@ -139,7 +158,14 @@ export default function GroupSpace({ adding, setAdding }: { adding: boolean; set
           ))}
         </div>
       )}
-      {creating && (
+      {creating && People && (
+        <People.NewGroup
+          contacts={data?.contacts ?? []} name={name} setName={setName} chosen={selected} setChosen={setSelected} busy={busy} note={note}
+          create={() => void act({ op: "groupCreate", key: key.current, name, recipients: selected })}
+          onClose={() => { setCreating(false); setNote(""); }}
+        />
+      )}
+      {creating && !People && (
         <Dialog
           title={say("建立小组", "New group")}
           busy={busy}
@@ -421,17 +447,68 @@ export function GroupRoom({ id, name }: { id: string; name: string }) {
               })}
     </>
   );
-  const dialogs = (
+  const closeSheet = (shut: () => void) => () => {
+    shut();
+    setError("");
+    setNote("");
+  };
+  async function leave() {
+    if (await ask(owner ? {
+      title: say("解散小组？", "Dissolve this group?"),
+      body: say("小组和群内交流会一起删除，无法恢复。", "The group and its conversation will be deleted. This can’t be undone."),
+      yes: say("解散", "Dissolve"),
+      danger: true,
+    } : {
+      title: say("退出小组？", "Leave this group?"),
+      yes: say("退出", "Leave"),
+      danger: true,
+    }))
+      void act({ op: owner ? "groupDelete" : "groupLeave", id });
+  }
+  async function removeMember(person: string) {
+    if (await ask({ title: say("移除这位成员？", "Remove this member?"), yes: say("移除", "Remove"), danger: true })) {
+      void act({ op: "groupRemove", id, person });
+      setMember(undefined);
+    }
+  }
+  async function report(peer: string) {
+    if (await ask({ title: say("举报这个账号？", "Report this account?"), body: say("我们会人工审核。", "We’ll review it."), yes: say("举报", "Report") }))
+      void act({ op: "report", peer });
+  }
+  async function block(peer: string) {
+    if (await ask({
+      title: say("屏蔽这个人？", "Block this person?"),
+      body: say(
+        "屏蔽后将移除好友和双方互发的邀请，并退出共同小组。你创建的小组会移除对方。",
+        "This removes the friendship and invitations between you, and you leave shared groups. They will be removed from groups you own.",
+      ),
+      yes: say("屏蔽", "Block"),
+      danger: true,
+    }))
+      void act({ op: "block", peer });
+  }
+  const People = nativeUI.People;
+  const dialogs = People && group ? (
+    member ? (
+      <People.Stranger
+        person={member} busy={busy} note={error ? <span className="error-text" role="alert">{error}</span> : note} onClose={closeSheet(() => setMember(undefined))}
+        remove={owner ? () => void removeMember(member.id) : undefined} report={() => void report(member.id)} block={() => void block(member.id)}
+      />
+    ) : settings && (
+      <People.Members
+        group={group} uid={uid} friends={!!data?.contacts.length} addable={addable} busy={busy}
+        note={error ? <span className="error-text" role="alert">{error}</span> : note} onClose={closeSheet(() => setSettings(false))}
+        mute={(muted) => act({ op: "groupMute", id, muted })} open={setMember} leave={() => void leave()}
+        withdraw={(person) => void act({ op: "groupRemove", id, person })} invite={(person) => void act({ op: "groupInvite", id, person })}
+      />
+    )
+  ) : (
     <>
       {settings && group && !member && (
         <Dialog
           title={say("成员与设置", "Members & settings")}
           busy={busy}
-          onClose={() => {
-            setSettings(false);
-            setError("");
-            setNote("");
-          }}
+          onClose={closeSheet(() => setSettings(false))}
         >
           <fieldset disabled={busy} className="ms-body ms-stack">
             {problem}
@@ -500,22 +577,7 @@ export function GroupRoom({ id, name }: { id: string; name: string }) {
               </section>
             )}
             <div className="ms-menu">
-              <button
-                data-danger
-                onClick={async () => {
-                  if (await ask(owner ? {
-                    title: say("解散小组？", "Dissolve this group?"),
-                    body: say("小组和群内交流会一起删除，无法恢复。", "The group and its conversation will be deleted. This can’t be undone."),
-                    yes: say("解散", "Dissolve"),
-                    danger: true,
-                  } : {
-                    title: say("退出小组？", "Leave this group?"),
-                    yes: say("退出", "Leave"),
-                    danger: true,
-                  }))
-                    void act({ op: owner ? "groupDelete" : "groupLeave", id });
-                }}
-              >
+              <button data-danger onClick={() => void leave()}>
                 <Icon name={owner ? "trash" : "leave"} size={19} />
                 {owner ? say("解散小组", "Dissolve group") : say("退出小组", "Leave group")}
               </button>
@@ -527,53 +589,23 @@ export function GroupRoom({ id, name }: { id: string; name: string }) {
         <Dialog
           title={member.name}
           busy={busy}
-          onClose={() => {
-            setMember(undefined);
-            setError("");
-            setNote("");
-          }}
+          onClose={closeSheet(() => setMember(undefined))}
         >
           <fieldset disabled={busy} className="ms-body ms-stack">
             {problem}
             {note && <p className="notice" role="status">{note}</p>}
             <div className="ms-menu">
               {owner && (
-                <button
-                  onClick={async () => {
-                    if (await ask({ title: say("移除这位成员？", "Remove this member?"), yes: say("移除", "Remove"), danger: true })) {
-                      void act({ op: "groupRemove", id, person: member.id });
-                      setMember(undefined);
-                    }
-                  }}
-                >
+                <button onClick={() => void removeMember(member.id)}>
                   <Icon name="userMinus" size={19} />
                   {say("移出小组", "Remove from group")}
                 </button>
               )}
-              <button
-                onClick={async () => {
-                  if (await ask({ title: say("举报这个账号？", "Report this account?"), body: say("我们会人工审核。", "We’ll review it."), yes: say("举报", "Report") }))
-                    void act({ op: "report", peer: member.id });
-                }}
-              >
+              <button onClick={() => void report(member.id)}>
                 <Icon name="flag" size={19} />
                 {say("举报", "Report")}
               </button>
-              <button
-                data-danger
-                onClick={async () => {
-                  if (await ask({
-              title: say("屏蔽这个人？", "Block this person?"),
-              body: say(
-                "屏蔽后将移除好友和双方互发的邀请，并退出共同小组。你创建的小组会移除对方。",
-                "This removes the friendship and invitations between you, and you leave shared groups. They will be removed from groups you own.",
-              ),
-              yes: say("屏蔽", "Block"),
-              danger: true,
-            }))
-                    void act({ op: "block", peer: member.id });
-                }}
-              >
+              <button data-danger onClick={() => void block(member.id)}>
                 <Icon name="ban" size={19} />
                 {say("屏蔽", "Block")}
               </button>

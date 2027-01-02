@@ -211,6 +211,14 @@ function Dashboard({ v }: { v: PollView }) {
                 <Icon name="share" size={18} /> {say("分享邀请链接", "Share invite link")}
               </button>
             )}
+            {v.open && (
+              <div className="bar-pair">
+                <button type="button" className="btn" onClick={v.copyInvite}>
+                  <Icon name={v.copied ? "check" : "copy"} size={18} /> {v.copied ? say("已复制", "Copied") : say("复制链接", "Copy link")}
+                </button>
+                <button type="button" className="btn" onClick={v.showQR}><Icon name="qr" size={18} /> {say("二维码", "QR code")}</button>
+              </div>
+            )}
           </section>
         )}
       </div>

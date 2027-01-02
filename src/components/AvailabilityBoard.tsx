@@ -279,7 +279,7 @@ export default function AvailabilityBoard({
                       ? ` · ${t("if needed: {names}", { names: focusStat.maybe.map(nameOfWithMe).join(", ") })}`
                       : ""
                   }`
-                : t("Select a time to see who’s free.")}
+                : !nativeUI.Poll && t("Select a time to see who’s free.")}
             </div>
           )}
         </>

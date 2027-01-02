@@ -10,6 +10,11 @@
 /* ---------- Typing in a sheet ---------- */
 .native .modal-backdrop[open][data-typing] { padding-bottom: var(--keyboard); }
 .native .modal-backdrop[data-typing] .modal { --dialog-bottom: 12px; scroll-padding: 76px 0 84px; }
+/* The sheet reaches down behind the keyboard, so nothing shows through while that slides in. */
+@media (max-width: 699px) {
+  .native .modal-backdrop[open][data-typing]:not(.sheet-leaving) { background: linear-gradient(to top, var(--surface) calc(var(--keyboard) + 140px), transparent 0); }
+  .native [data-typing] .modal { box-shadow: none; }
+}
 .sheet-done { display: none; grid-column: 3; grid-row: 1; justify-self: end; min-width: 44px; min-height: 44px; margin-right: -6px; padding: 0 6px; border: 0; background: none; font: inherit; font-weight: 650; white-space: nowrap; color: var(--brand-ink); }
 [data-typing] .modal:has(textarea:focus) .sheet-done { display: block; }
 @media (max-height: 700px) { .native [data-typing] .modal > .modal-actions { position: static; } }

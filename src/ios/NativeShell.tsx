@@ -20,10 +20,11 @@ import PollDetail from "./PollDetail";
 import PrivateDetail from "./PrivateDetail";
 import Room from "./Room";
 import Notices from "./Notices";
+import People from "./People";
 import PollsHome from "./PollsHome";
 import ReplyFlow from "./ReplyFlow";
 import Saved, { Opening } from "./Saved";
-import { Sky } from "./Sky";
+import { Scene, Sky } from "./Sky";
 import { setSprings } from "./spring";
 import { forgetScreens, isRoot, Screen, screenOf } from "./stack";
 import Tell from "./Tell";
@@ -35,12 +36,13 @@ import "./native.css";
 import "./screens.css";
 import "./system.css";
 import "./sheets.css";
+import "./people.css";
 import "./motion.css";
 
 setSprings();
 
 Object.assign(nativeUI, {
-  Home: PollsHome, Create: CreateFlow, Created: CreatedScreen, Poll: PollDetail, Result: Best, Times: AllTimes, Reply: ReplyFlow, Private: PrivateDetail, Saved, Opening, Tell, Thumb, turnDay, swipeDays, Room, Notices, Zone: ZoneField, NavBar, BottomBar, TabTitle, sheet,
+  Home: PollsHome, Create: CreateFlow, Created: CreatedScreen, Poll: PollDetail, Result: Best, Times: AllTimes, Reply: ReplyFlow, Private: PrivateDetail, Saved, Opening, Tell, Thumb, turnDay, swipeDays, Room, Notices, People, Scene, Zone: ZoneField, NavBar, BottomBar, TabTitle, sheet,
 } satisfies typeof nativeUI);
 
 const roots = ["/", "/contacts", "/notifications", "/settings"];

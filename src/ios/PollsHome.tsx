@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { DateTime } from "luxon";
+import { Avatar } from "../components/Avatar";
 import DayBand from "../components/DayBand";
 import Icon from "../components/Icon";
 import { replyLabel } from "../components/Inbox";
@@ -11,6 +12,7 @@ import { mailerEnabled } from "../lib/mailer";
 import { meetingService } from "../lib/meetingLink";
 import { inviteLink, shareLink, tap } from "../lib/native";
 import { copyOwner, keepPrivate, privateCopy } from "../lib/offlineCopy";
+import { currentUid } from "../firebase";
 import { pollDatesLabel } from "../lib/pollLabel";
 import { usePrefs } from "../lib/prefs";
 import { datesPassed, deadlinePassed, readyToDecide } from "../lib/progress";
@@ -20,6 +22,7 @@ import { say, useSocial } from "../lib/social";
 import { deletePolls } from "../lib/useMyPolls";
 import { useToast } from "../lib/useToast";
 import { OfflineNote } from "./kit";
+import Ready from "./Ready";
 import { Sky } from "./Sky";
 import SwipeRow from "./SwipeRow";
 import { useRefresh } from "./system";
@@ -36,6 +39,12 @@ interface Item {
   weekly?: boolean;
   /** One line: who and by when, or the time that was chosen. */
   note: string;
+  /** The deadline or the dates on their own. */
+  when?: string;
+  /** Who has replied so far. */
+  people?: { id: string; name: string }[];
+  /** Mine, open, and nobody else has replied. */
+  quiet?: boolean;
   /** Only invited accounts can open it. */
   closed?: boolean;
   badge?: { text: string; tone: "new" | "set" | "muted" };
@@ -62,13 +71,16 @@ function fromPoll(c: PollCard, tz: string): Item {
   const ended = over || passed || (meta?.status === "closed" && !final.length);
   const ready = !!meta && !guest && readyToDecide(meta, participants);
   // The first day is already on the left, so the dates only follow when there is no deadline to say.
+  const when = !meta ? "" : meta.deadline && meta.status === "open"
+    ? deadlinePassed(meta) ? say("已截止", "deadline passed") : say("", "due ") + DateTime.fromISO(meta.deadline).toFormat("LLL d") + say("截止", "")
+    : pollDatesLabel(meta, { short: true, tz });
   const note = !meta ? (c.failed ? t("Open this poll to try again.") : t("Loading…"))
     : final.length ? localRange(final[0].startMs, final[0].endMs, tz, weekly)
     : [
-        guest && meta.organizerName ? t("From {name}", { name: meta.organizerName }) : replies(participants.length),
-        meta.deadline && meta.status === "open"
-          ? deadlinePassed(meta) ? say("已截止", "deadline passed") : say("", "due ") + DateTime.fromISO(meta.deadline).toFormat(zh() ? "M月d日" : "LLL d") + say("截止", "")
-          : pollDatesLabel(meta, { short: true, tz }),
+        guest && meta.organizerName ? t("From {name}", { name: meta.organizerName })
+          // Their faces come first, so the number can be short.
+          : zh() && participants.length ? participants.length + " 人" : replies(participants.length),
+        when,
       ].filter(Boolean).join(" · ");
   return {
     key: c.pollId,
@@ -77,6 +89,7 @@ function fromPoll(c: PollCard, tz: string): Item {
     at: first ? DateTime.fromMillis(first, { zone: tz }) : undefined,
     weekly,
     note,
+    when,
     badge: ready ? { text: say("可以定了", "Ready to set"), tone: "new" }
       : c.fresh ? { text: t("+{n} new", { n: c.fresh }), tone: "new" }
       : over ? { text: say("已结束", "Ended"), tone: "muted" }
@@ -85,6 +98,9 @@ function fromPoll(c: PollCard, tz: string): Item {
       : passed ? { text: say("日期已过", "Dates passed"), tone: "muted" } : undefined,
     section: ended ? "done" : c.fresh || ready ? "todo" : "open",
     order: first ?? Infinity,
+    people: guest || final.length ? undefined : participants.map((p) => ({ id: p.id, name: p.codename })),
+    quiet: !!meta && !guest && !ended && !final.length && meta.status === "open" && !(meta.deadline && deadlinePassed(meta))
+      && !!c.participants && participants.every((p) => p.ownerUid === currentUid()),
     mine: guest || !meta ? undefined : c,
     next: upcoming ? {
       start: upcoming.startMs, end: upcoming.endMs, link: meta?.meetingLink, weekly,
@@ -169,8 +185,10 @@ export default function PollsHome({ state }: { state: ReturnType<typeof usePollC
         <span role="alert">{t("Some polls or replies couldn’t be loaded.")}</span>
         <button type="button" className="btn btn-sm" onClick={state.retry}>{t("Try again")}</button>
       </div>);
+  // With nothing coming up, the newest poll still waiting for a first reply leads.
+  const quiet = next ? undefined : items.filter((i) => i.quiet).sort((a, b) => b.mine!.createdAt - a.mine!.createdAt)[0];
   const pick = (section: Item["section"]) => items
-    .filter((i) => i.section === section && i !== next)
+    .filter((i) => i.section === section && i !== next && i !== quiet)
     .sort((a, b) => section === "done" ? b.order - a.order : a.order - b.order);
   const todo = pick("todo"), open = pick("open"), done = pick("done");
   const box = useRowMotion<HTMLDivElement>([...todo, ...open, ...done].map((i) => i.key).join());
@@ -180,8 +198,9 @@ export default function PollsHome({ state }: { state: ReturnType<typeof usePollC
   return (
     <div className="polls-home" ref={box}>
       {offline}
-      {(next || todo.length > 0 || requests > 0) && <div className="polls-now">
+      {(next || quiet || todo.length > 0 || requests > 0) && <div className="polls-now">
         {next && <Next item={next} tz={tz} />}
+        {quiet && <Quiet item={quiet} />}
         {(todo.length > 0 || requests > 0) && (
           <section className="ios-section">
             <h2>{say("等你处理", "Needs attention")}</h2>
@@ -209,6 +228,7 @@ export default function PollsHome({ state }: { state: ReturnType<typeof usePollC
           <Link className="btn" to="/settings?tab=polls">{t("All {n} polls", { n: state.total })}</Link>
         )}
       </div>}
+      {!offline && !state.loading && items.length < 4 && <Ready />}
       {state.loading && <span className="sr-only" role="status">{t("Loading…")}</span>}
       {node}
     </div>
@@ -252,7 +272,8 @@ function Row({ item: i, remove }: { item: Item; remove: (c: PollCard) => void })
         <strong>{i.title || t("Loading…")}</strong>
         <small>
           {i.closed && <><Icon name="lock" size={13} /><span className="sr-only">{say("仅受邀账号 · ", "Invite only · ")}</span></>}
-          {i.note}
+          {!!i.people?.length && <Faces people={i.people} />}
+          {i.note.split(" · ").map((part, n, all) => <Fragment key={n}>{n > 0 && " "}<span>{part}{n < all.length - 1 && " ·"}</span></Fragment>)}
         </small>
       </span>
       {i.badge && <b className="poll-badge" data-tone={i.badge.tone}>{i.badge.text}</b>}
@@ -264,16 +285,38 @@ function Row({ item: i, remove }: { item: Item; remove: (c: PollCard) => void })
     <SwipeRow id={i.key} open={{ label: say("打开", "Open"), icon: "calendar", onSelect: () => navigate(i.to) }} actions={[
       ...(mine.meta?.status === "open" ? [{
         label: say("分享", "Share"), icon: "share" as const,
-        onSelect: () => void shareLink({
-          title: i.title,
-          text: t("Choose the times you’re free in your own time zone. No sign-up needed."),
-          url: inviteLink(mine.pollId),
-        }),
+        onSelect: () => invite(i),
       }] : []),
       ...(mailerEnabled ? [{ label: t("Delete"), icon: "trash" as const, danger: true, onSelect: () => remove(mine) }] : []),
     ]}>
       {link}
     </SwipeRow>
+  );
+}
+
+const Faces = ({ people }: { people: { id: string; name: string }[] }) => (
+  <span className="faces" aria-hidden="true">{people.slice(0, 3).map((p) => <Avatar key={p.id} person={p} />)}</span>
+);
+
+const invite = (i: Item) => void shareLink({
+  title: i.title,
+  text: t("Choose the times you’re free in your own time zone. No sign-up needed."),
+  url: inviteLink(i.mine!.pollId),
+});
+
+/** A poll nobody else has answered yet: sending it is the next step. */
+function Quiet({ item: i }: { item: Item }) {
+  return (
+    <section className="poll-set poll-quiet" aria-label={say("等大家回复", "Waiting for replies")}>
+      <Link to={i.to}>
+        <small>{say("等大家回复", "Waiting for replies")}</small>
+        <strong>{i.title}</strong>
+        <span>{i.people?.length ? <><Faces people={i.people} />{say("只有你填了时间", "Only you have replied")}</> : say("还没有人回复", "No replies yet")}{i.when && " · " + i.when}</span>
+      </Link>
+      <button type="button" className="btn" onClick={() => { tap(); invite(i); }}>
+        <Icon name="share" size={18} /> {say("分享邀请链接", "Share invite link")}
+      </button>
+    </section>
   );
 }
 

@@ -5,6 +5,7 @@ import { replyLabel } from "../components/Inbox";
 import { say, useSocial } from "../lib/social";
 import type { Card } from "../lib/socialTypes";
 import { DateTile, moment, Segments } from "./kit";
+import { Blank } from "./People";
 
 export interface NoticesView {
   filters: string[];
@@ -79,11 +80,11 @@ export default function Notices({ view: v }: { view: NoticesView }) {
         </div>
       )}
       {!people && !v.cards.length && (
-        <section className="ios-blank">
-          <span className="ms-symbol"><Icon name={v.filter === 0 ? "check" : "calendar"} size={26} /></span>
-          <h2>{v.filter === 0 ? say("都处理好了", "You’re all caught up") : say("这里还没有排期", "No polls here yet")}</h2>
-          {v.filter === 0 && <p>{say("新邀请、改期和确认结果会出现在这里。", "New invitations, changes and confirmed times appear here.")}</p>}
-        </section>
+        <Blank
+          kind="notices"
+          title={v.filter === 0 ? say("都处理好了", "You’re all caught up") : say("这里还没有排期", "No polls here yet")}
+          text={v.filter === 0 ? say("新邀请、改期和确认结果会出现在这里。", "New invitations, changes and confirmed times appear here.") : undefined}
+        />
       )}
     </div>
   );

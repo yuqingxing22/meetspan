@@ -1,0 +1,127 @@
+/* Friends and groups: the sheets, and lists with nobody in them yet. Loaded after motion.css. */
+
+/* ---------- People in rows ---------- */
+.person-line { min-height: 60px; padding-block: 8px; }
+.person-line > .ms-avatar { width: 42px; height: 42px; font-size: 1.06rem; }
+.ios-app .person-line > .ms-avatar { font-size: min(1.06rem, 21px); }
+.person-line + .person-line::before { left: 70px; }
+.ios-app .person-line .btn { flex: none; padding-inline: 16px; }
+label.person-line { cursor: pointer; }
+
+/* ---------- Groups of rows inside a sheet ---------- */
+.native .modal .ios-section { margin-top: 20px; }
+.native .modal .ios-rows { background: var(--surface-2); }
+.native .modal .ios-rows > .ms-toggle { font-size: 1rem; }
+.native .modal .ios-rows > :is(.ms-toggle, .field-line) + :is(.ms-toggle, .field-line, .label-chips) { background: linear-gradient(var(--border), var(--border)) 16px 0 / calc(100% - 32px) .5px no-repeat; }
+.native .modal .field-line + .field-line::before, .native .modal .ms-toggle + .field-line::before { display: none; }
+.native .modal .ios-rows .btn:not(.btn-primary) { background: var(--surface-3); color: var(--brand-ink); }
+.sheet-note { margin: 12px 4px; text-align: center; line-height: 1.5; color: var(--text-dim); }
+.sheet-note:empty { display: none; }
+
+/* ---------- One person ---------- */
+.native .face-sheet .modal-head h2 { opacity: 0; }
+.face-head { display: grid; justify-items: center; gap: 4px; margin: -4px 0 18px; text-align: center; }
+.face { display: grid; place-items: center; width: 84px; height: 84px; margin-bottom: 8px; border-radius: 50%; color: #fff; font-size: 34px; font-weight: 650; line-height: 1; }
+.face-head strong { color: var(--ink); font-size: 1.36rem; font-weight: 700; line-height: 1.3; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.face-head p { margin: 0; line-height: 1.5; color: var(--text-dim); text-wrap: balance; }
+.native .modal .btn-block { min-height: 52px; }
+.native .modal .btn-block + .btn-block { margin-top: 10px; }
+.field-line { cursor: text; }
+.field-line .ios-line-label { flex: none; }
+.native .field-line input { flex: 1; min-width: 0; min-height: 44px; margin: -6px 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--text); font: inherit; font-size: max(1rem, 16px); text-align: end; }
+.field-line input:focus { outline: none; }
+.field-line:focus-within .ios-line-label { color: var(--brand-ink); }
+.native .modal .label-chips { margin: 0; padding: 10px 16px 12px; }
+.native .modal .label-chips button { background-color: var(--surface-3); }
+.native .modal .label-chips button[aria-pressed="true"] { background-color: var(--brand-soft); }
+
+/* ---------- Adding someone ---------- */
+/* Both ways of adding someone fill the same sheet, so switching does not make it jump. */
+.native .add-sheet { min-height: min(654px, 84dvh); }
+/* Above the keyboard there is less room than that: the sheet would leave through the top. */
+.native [data-typing] .add-sheet { min-height: 0; }
+@media (max-width: 699px) { [data-typing] .face-sheet .face { display: none; } }
+.native .add-sheet .ios-seg { margin: 2px 0 18px; }
+.code-card { display: grid; justify-items: center; gap: 4px; margin-bottom: 14px; padding: 20px 16px 16px; border-radius: 28px; background: var(--brand-soft); text-align: center; }
+.code-card > span { display: grid; padding: 14px; margin-bottom: 10px; border-radius: 22px; background: #fff; }
+.code-card strong { color: var(--ink); font-size: 1.5rem; font-weight: 700; letter-spacing: .07em; user-select: all; -webkit-user-select: all; }
+.code-card small { font-size: .9rem; line-height: 1.5; color: var(--text-body); }
+.code-none { display: grid; justify-items: center; text-align: center; }
+.code-none .ios-small { width: min(220px, 58vw); height: auto; }
+.ios-empty h2 { text-wrap: balance; }
+.code-none h3 { text-wrap: balance; margin: 10px 0 0; font-size: 1.24rem; line-height: 1.35; color: var(--ink); }
+.code-none p { max-width: 24em; margin: 8px 0 22px; line-height: 1.6; color: var(--text-dim); text-wrap: balance; }
+.native .modal .code-input { display: block; width: 100%; min-height: 64px; padding: 0 12px; border: 0; border-radius: 22px; background: var(--surface-2); box-shadow: none; color: var(--text); font: inherit; font-size: 1.4rem; font-weight: 650; letter-spacing: .1em; text-align: center; }
+.native .modal .code-input::placeholder { font-size: 1.05rem; font-weight: 500; letter-spacing: 0; color: var(--text-dim); }
+.native :is(.code-input, .name-input):focus { outline: none; box-shadow: inset 0 0 0 1.5px var(--brand); }
+.code-input ~ .face-head { margin-top: 26px; }
+.code-input ~ .ios-footnote { text-align: center; text-wrap: balance; }
+
+/* ---------- Requests ---------- */
+.ask-card { position: relative; padding-bottom: 14px; }
+.ask-card + .ask-card::before { content: ""; position: absolute; inset: 0 16px auto; height: .5px; background: var(--border); }
+.ask-card .bar-pair { padding-inline: 16px; }
+.native .modal .ask-card .btn { min-height: 46px; border-radius: 999px; }
+.ask-more { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin-right: -10px; border: 0; border-radius: 50%; background: none; color: var(--text-dim); }
+.ask-more:active { background: var(--press); }
+
+/* ---------- A new group ---------- */
+.group-faces { display: flex; justify-content: center; margin: 2px 0 16px; }
+.group-faces .ms-avatar { width: 64px; height: 64px; font-size: 25px; box-shadow: 0 0 0 3px var(--surface); animation: face-in .42s var(--bounce) backwards; }
+.group-faces .ms-avatar + .ms-avatar { margin-left: -16px; }
+.group-faces .ms-avatar:not([style]) { background: var(--brand-soft); color: var(--brand-ink); font-size: 20px; }
+@keyframes face-in { from { opacity: 0; transform: scale(.5); } }
+.native .modal .name-input { display: block; width: 100%; min-height: 58px; padding: 0 16px; border: 0; border-radius: 20px; background: var(--surface-2); box-shadow: none; color: var(--text); font: inherit; font-size: 1.2rem; font-weight: 650; text-align: center; }
+.native .name-input::placeholder { font-weight: 500; color: var(--text-dim); }
+
+/* ---------- Nobody here yet ---------- */
+.ios-empty .ios-tutorial { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; border: 0; background: none; color: var(--brand-ink); font: inherit; font-size: .95rem; }
+.ios-app .ms-empty .ios-small { width: min(250px, 35vh, 88%); height: auto; }
+/* The picture stays where it is from one tab to the next. */
+.ios-page:is([data-screen="contacts"], [data-screen="notifications"]) .ios-empty { justify-content: flex-start; min-height: 0; padding-top: min(8dvh, 72px); }
+.ios-empty .btn { min-height: 52px; min-width: min(100%, 230px); }
+
+/* ---------- Home ---------- */
+/* A line that is too long breaks between its parts, not inside one. */
+.poll-text small > span:not(.sr-only):not(.faces) { display: inline-block; max-width: 100%; }
+/* Who has replied, in front of how many. */
+.faces { display: inline-flex; margin: -2px 7px -2px 0; vertical-align: middle; }
+/* The line clips what is taller than itself. */
+.poll-text .faces { margin: 1px 7px -3px 0; vertical-align: top; }
+.ios-app .poll-text .faces .ms-avatar { width: 18px; height: 18px; font-size: 9.5px; }
+.ios-app .faces .ms-avatar { width: 20px; height: 20px; font-size: 10.5px; box-shadow: 0 0 0 1.5px var(--surface); }
+.faces .ms-avatar + .ms-avatar { margin-left: -6px; }
+.poll-set .faces .ms-avatar { box-shadow: 0 0 0 1.5px var(--brand-soft); }
+.ready-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-left: 16px; }
+.ready-head h2 { margin: 0; font-size: .94rem; font-weight: 600; color: var(--text-dim); }
+.ready-head button { flex: none; min-height: 44px; padding: 0 16px; border: 0; background: none; color: var(--brand-ink); font: inherit; font-size: .94rem; font-weight: 600; }
+.ready-head button:active { opacity: .55; }
+.ready .ios-line { min-height: 62px; }
+
+/* ---------- Waiting for the first reply ---------- */
+.poll-wait .bar-pair { width: min(100%, 340px); margin-top: 6px; }
+.poll-wait > .btn { width: min(100%, 340px); }
+.ios-app .poll-wait .bar-pair .btn { min-width: 0; padding-inline: 10px; border-radius: 999px; }
+
+/* ---------- Large text ---------- */
+[data-type="large"] .field-line input { flex-basis: 100%; text-align: start; }
+[data-type="large"] .person-line .ios-line-label { flex-basis: calc(100% - 60px); }
+[data-type="large"] .person-line:is(label, button), [data-type="large"] .ask-card .person-line { flex-wrap: nowrap; }
+[data-type="large"] .person-line:is(label, button) .ios-line-label, [data-type="large"] .ask-card .ios-line-label { flex-basis: 0; }
+[data-type="large"] .add-sheet .ios-seg button { font-size: min(.94rem, 25px); }
+[data-type="large"] .code-card strong { font-size: 1.15rem; }
+[data-type="large"] .native .code-input, [data-type="large"].native .code-input { font-size: 1.1rem; letter-spacing: .04em; }
+[data-type="large"] .ready-head { flex-wrap: wrap; }
+[data-type="large"] .ready-head button { padding: 0; }
+/* A count is short enough to stay beside its row. */
+[data-type="large"] .poll-row:has(> .poll-date[data-icon]) { flex-wrap: nowrap; }
+[data-type="large"] .poll-row:has(> .poll-date[data-icon]) > .poll-text { flex-basis: 0; }
+[data-type="large"] .poll-row:has(> .poll-date[data-icon]) > .poll-badge { margin-left: 0; }
+
+/* On a small phone the button comes before the picture. */
+@media (max-height: 700px) {
+  .ios-page:is([data-screen="contacts"], [data-screen="notifications"]) .ios-empty { padding-top: 0; }
+  .ios-page:is([data-screen="contacts"], [data-screen="notifications"]) .ios-empty .ios-small { width: 170px; margin-bottom: 6px; }
+}
+
+@media (prefers-reduced-motion: reduce) { .group-faces .ms-avatar { animation: none; } }

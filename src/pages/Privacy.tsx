@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { getLang, t } from "../lib/i18n";
 
-const UPDATED = "2027-01-01";
+const UPDATED = "2027-01-02";
 const CONTACT = "privacy@meetspan.app";
 
 interface Section {
@@ -38,7 +38,7 @@ const EN: Section[] = [
       "Google Calendar (optional): if you choose to import from Google Calendar, MeetSpan asks Google only for free/busy information (the times you’re busy, not event titles or details). It is used in your browser to pre-fill your availability, and the calendar data itself isn’t stored by us. MeetSpan’s use and transfer of information received from Google APIs to any other app will adhere to the Google API Services User Data Policy, including the Limited Use requirements. We don’t use Google user data for advertising, and we don’t sell it or allow people to read it.",
       "Creating the meeting in Google Calendar (optional, organizers): if you choose “Create the event” after confirming a time, MeetSpan asks Google for permission to manage events on calendars you own. It uses that permission for one thing: to add the meeting you just confirmed to your own calendar, with a Google Meet link if you want one, and with the guests who left an email address as invitees, so that Google sends them the invitation. MeetSpan does not read, change or delete your other events. The request goes straight from your browser to Google; the access is kept in memory only and is gone when you close the page. The Meet link is saved on the poll so your guests can see it. The same Google API Services User Data Policy and Limited Use commitments apply.",
       "Your phone’s calendar (the iPhone and iPad app): “Add to Calendar” opens your device’s own new-event screen, filled in with the meeting time. You decide whether to save it. MeetSpan does not read, copy or upload anything from your calendar.",
-      "Technical data: an anonymous sign-in ID so that you can edit your own replies, and a few things kept in your browser or in the app on your device (language, which polls and replies are yours, and how many replies each of your polls had when you last looked, so MeetSpan can point out new ones).",
+      "Technical data: an anonymous sign-in ID so that you can edit your own replies, and a few things kept in your browser or in the app on your device (language, which polls and replies are yours, and how many replies each of your polls had when you last looked, so MeetSpan can point out new ones; in the app, also whether you hid the tips on the home screen).",
       "A copy for when you’re offline (the iPhone and iPad app): the app keeps the polls, invitations, friends and groups it last showed you on your device, including names, times and meeting links, so they open at once and without a connection. The copy stays on the device and is removed when you sign out, switch accounts or delete your account. The website keeps no such copy.",
       "Error reports: if a page hits an error, your browser sends us the error message, which page it happened on (without poll IDs or links), and the browser and operating system name. They contain no names, emails or poll content, we use them only to fix bugs, and we delete them after 14 days.",
     ],
@@ -101,7 +101,7 @@ const ZH_SECTIONS: Section[] = [
       "Google 日历（可选）：如果你选择从 Google 日历导入，几时见只向 Google 请求忙闲信息（你什么时候忙，不包括日程标题和内容）。这些信息只在你的浏览器里用来预填你的空闲时间，我们不会保存日历数据本身。几时见对从 Google API 获得的信息的使用和转移，将遵守 Google API Services User Data Policy（Google API 服务用户数据政策），包括其中的 Limited Use（有限使用）要求。我们不会把 Google 用户数据用于广告，不会出售，也不允许他人阅读这些数据。",
       "在 Google 日历里创建会议（可选，仅组织者）：如果你在确定时间后选择“创建日程”，几时见会向 Google 请求管理你自己日历上日程的权限。这个权限只用来做一件事：把你刚确定的会议加到你自己的日历里，按你的选择附上 Google Meet 链接，并把留下邮箱的参与者设为受邀人，由 Google 向他们发送邀请。几时见不会读取、修改或删除你的其他日程。请求由你的浏览器直接发给 Google；访问权限只保存在内存里，关闭页面后即失效。Meet 链接会保存到排期里，方便参与者看到。上面所说的 Google API 服务用户数据政策和有限使用承诺同样适用。",
       "手机日历（iPhone 和 iPad App）：“添加到日历”会打开设备自带的新建日程界面，并填好会议时间，由你决定是否保存。几时见不会读取、复制或上传你日历里的任何内容。",
-      "技术信息：一个匿名登录 ID，用来让你能修改自己的回复；以及保存在你的浏览器里或设备上的 App 里的少量信息（语言、哪些排期和回复是你的，以及你上次查看时每个排期有多少回复，用来提示新增的回复）。",
+      "技术信息：一个匿名登录 ID，用来让你能修改自己的回复；以及保存在你的浏览器里或设备上的 App 里的少量信息（语言、哪些排期和回复是你的，以及你上次查看时每个排期有多少回复，用来提示新增的回复；在 App 里还有你是否收起了首页的提示）。",
       "离线副本（iPhone 和 iPad App）：App 会在你的设备上保留上次显示过的排期、邀请、好友和小组，包括名字、时间和会议链接，这样打开更快，没有网络时也能查看。副本只留在这台设备上，退出登录、切换账号或删除账号时会清除。网页版不保存这样的副本。",
       "错误报告：如果页面出错，你的浏览器会把错误信息、出错的页面（不含排期 ID 和链接）以及浏览器和操作系统名称发给我们。其中不包含名字、邮箱或排期内容，只用于修复问题，14 天后删除。",
     ],
